@@ -1955,7 +1955,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.1', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.2', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6039,6 +6039,7 @@ async function checkResults() {
   for (let k = todo.length - 1; k >= 0; k--) if (isBlockedNow(todo[k])) { resInfo[todo[k]] = { st: 'unk', why: 'blocked', skipped: true }; todo.splice(k, 1); }
   const jpTube = new Set(regionSources().filter(x => /🇰🇷|🇯🇵|🇨🇳|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(x[0]) && /xvideos|xnxx/.test(x[2])).map(x => x[2]));   // 원래 제목(번역 전)으로 받기
   paintAllRes();
+  HARD_VARS.clear();
   let i = 0;
   const worker = async () => {
     while (i < todo.length && run === resRun) {
@@ -6054,6 +6055,35 @@ async function checkResults() {
     }
   };
   await Promise.all(Array.from({ length: 12 }, worker));
+  // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
+  if (run === resRun && hardLv === 3) {
+    const extra = [];
+    for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
+      const q = HREF_Q.get(u), info = resInfo[u];
+      if (!q || !info || info.st !== 'yes') continue;
+      const enc = encodeURIComponent(q), vs = [];
+      for (const lv of [1, 2]) {
+        const q2 = hardWrapLv(q, null, lv);
+        if (q2 === q || !u.includes(enc)) continue;
+        const v = u.replace(enc, encodeURIComponent(q2));
+        HREF_Q.set(v, q2); vs.push(v);
+        if (!resInfo[v]) extra.push([v, u]);
+      }
+      if (vs.length) HARD_VARS.set(u, vs);
+    }
+    let k = 0;
+    const w2 = async () => {
+      while (k < extra.length && run === resRun) {
+        const [v, base] = extra[k++];
+        try {
+          const r = await fetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || '')).then(x => x.json());
+          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        } catch { resInfo[v] = { st: 'unk' }; }
+        schedulePreview();
+      }
+    };
+    await Promise.all(Array.from({ length: 12 }, w2));
+  }
   if (run === resRun) { seqKey = ''; renderSeqBar(); saveFavSnap(); document.querySelectorAll('.section.open').forEach(sortByRes); }
   if (run === resRun) { const ut = uncTargets();
     if (ut.length && ut.every(([, u]) => (resInfo[u] || {}).st === 'unk')) { uncBlocked = true; pvSig = ''; renderPreview(); } }
@@ -6124,19 +6154,23 @@ const JP_TUBES = [['XVideos', 'en'], ['XNXX', 'jaen'], ['Eporner', 'jaen'], ['Po
    결과가 0이면 서버의 ✂(단어 줄여 다시 찾기)가 알아서 넓혀 줌 */
 let hardLv = store.get('ms.hardLv', 0);
 const HARD_ADD = { en: ['', 'hardcore', 'rough hardcore'], ja: ['', 'ハード', 'ハード 激しい'], zh: ['', '激烈', '重口'] };
-function hardWrap(q, site) {
-  if (!hardLv || !q || (site && (site.linkOnly || site.lang === 'ko' || (typeof STORY_SITES !== 'undefined' && STORY_SITES.has(site.name)))) || findCodes(q).length) return q;
+// v11.2: 🔀 전체(hardLv 3) — 기본 검색을 하고, 결과가 있는 사이트만 하드·극한으로도 한 번 더 찾아서 미리보기에 합침
+const HARD_VARS = new Map();   // 기본 검색 주소 → [하드 주소, 극한 주소]
+function hardWrap(q, site) { return hardWrapLv(q, site, hardLv === 3 ? 0 : hardLv); }
+function hardWrapLv(q, site, lv) {
+  if (!lv || !q || (site && (site.linkOnly || site.lang === 'ko' || (typeof STORY_SITES !== 'undefined' && STORY_SITES.has(site.name)))) || findCodes(q).length) return q;
   const lg = /[\u3040-\u30ff]/.test(q) ? 'ja' : /[\u4e00-\u9fff]/.test(q) ? 'zh' : HANGUL_RE.test(q) ? '' : 'en';
   if (!lg) return q;
   const low = q.toLowerCase();
-  const add = HARD_ADD[lg][hardLv].split(' ').filter(w => w && !low.includes(w.toLowerCase()));
+  const add = HARD_ADD[lg][lv].split(' ').filter(w => w && !low.includes(w.toLowerCase()));
   return add.length ? q + ' ' + add.join(' ') : q;
 }
 function renderHardBar() {
-  $('hardBar').replaceChildren(...[[0, '🎚 기본'], [1, '🔥 하드'], [2, '💥 극한']].map(([v, t]) => {
+  $('hardBar').replaceChildren(...[[0, '🎚 기본'], [1, '🔥 하드'], [2, '💥 극한'], [3, '🔀 전체']].map(([v, t]) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t, className: (hardLv === v ? 'on' : '') + (v === 2 ? ' lv2' : '') });
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', hardLv === v);
-    b.title = ['검색어 그대로', '검색어에 hardcore · ハード · 激烈을 붙여요', '검색어에 rough hardcore · ハード 激しい · 重口를 붙여요'][v];
+    b.title = ['검색어 그대로', '검색어에 hardcore · ハード · 激烈을 붙여요', '검색어에 rough hardcore · ハード 激しい · 重口를 붙여요',
+      '기본 · 하드 · 극한 결과를 모두 합쳐서 보여줘요 (결과가 있는 사이트만 두 번 더 찾아서 조금 오래 걸려요)'][v];
     b.addEventListener('click', () => { if (hardLv === v) return; hardLv = v; store.set('ms.hardLv', v); renderHardBar(); render(); scheduleCheck(); });
     return b;
   }));
@@ -6211,7 +6245,7 @@ function jpSources() {   // [표시 이름, 사이트 이름, 검색 주소]
   return out;
 }
 // ── 🔄 다음 페이지 불러오기 ── (실측: 2페이지가 새 영상을 돌려주는 18곳만)
-const srcItems = u => { const i = resInfo[u] || {}; return (i.items || []).concat(i.more || []); };
+const srcItems = u => { const i = resInfo[u] || {}; return (i.items || []).concat(i.more || [], ...(HARD_VARS.get(u) || []).map(v => (resInfo[v] || {}).items || [])); };
 const setQ = (u, k, v) => { const x = new URL(u); x.searchParams.set(k, v); return x.toString(); };
 const addPath = (u, seg) => { const x = new URL(u); x.pathname = x.pathname.replace(/\/?$/, '/') + seg; return x.toString(); };
 const PAGE_RULES = {
