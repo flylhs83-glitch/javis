@@ -1,0 +1,956 @@
+#!/usr/bin/env python3
+"""자비스 서버 — 도구 화면을 열고, 사이트 검색 결과가 있는지 대신 확인해 줌.
+
+- 127.0.0.1(이 폰 자신)에서만 열림 → 같은 와이파이의 다른 기기는 접속 불가
+- /check?u=<검색 주소> : 그 검색 페이지를 받아서 결과 있음/없음/확인불가를 JSON으로 돌려줌
+- 도구(index.html)에 적힌 사이트 주소로만 요청함 (아무 주소나 대신 받아주는 프록시가 되지 않게)
+"""
+import gzip, html as H, json, os, re, sys, time, zlib
+from html.parser import HTMLParser
+import urllib.parse, urllib.request, urllib.error
+from urllib.parse import urljoin, urlsplit
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+SERVER_VERSION = '3.4'
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SHARED = os.path.expanduser('~/storage/shared')
+PORT = int(os.environ.get('JARVIS_PORT', '8765'))
+TEST = os.environ.get('JARVIS_TEST') == '1'   # 개발용: http://127.0.0.1 사이트도 허용
+
+UA = ('Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36')
+
+NO_RESULT = re.compile(
+    r'no (?:videos?|results?|matches|movies|clips|posts|stories|galleries) (?:were )?found'
+    r'|(?:^|\D)0 (?:results|matches)\b|(?:^|\D)0 videos? (?:found|for|match)|found 0 videos|nothing (?:was )?found|did not match any'
+    r'|no video match|\(no results?\)|no results for|sorry,? (?:we )?(?:could ?n.t|did ?n.t) find|we couldn.t find'
+    r'|there (?:are|were) no (?:videos|results)|your search .{0,40}? returned no'
+    r'|검색\s*결과가\s*없|결과가\s*없습니다|見つかりませんでした|該当する.{0,20}?ありません'
+    r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件', re.I)
+# VPN 출구 국가에서 막힌 화면 (Pornhub 계열 등: 지역 법 때문에 접속 차단 · 연령 인증 강제)
+GEO_BLOCK = re.compile(r'(?:has been|is) disabled in your (?:state|country|region)|not available in your (?:country|region|state)'
+                       r'|access to (?:this site|pornhub|our site) (?:has been|is) (?:disabled|restricted|blocked)'
+                       r'|restricted in your (?:state|country)|unavailable in your (?:country|region)|warning\.or\.kr', re.I)
+BLOCKED = re.compile(r'<title>\s*(?:just a moment|attention required|access denied|ddos-guard)'
+                     r'|cf-chl-|enable javascript and cookies to continue', re.I)
+# 영상·글 상세 페이지로 보이는 링크
+ITEM = re.compile(
+    r'href=["\']([^"\'#]*(?:/video[s]?[/\.-]|view_video|/watch[/?]|/v/\w|/embed/|/movies?/'
+    r'|/clips?/|/gallery/|/s/\w|/comments/|/story/|/novel/|/viewer/|/[a-z]{2,6}-\d{2,6}\b)[^"\']*)["\']',
+    re.I)
+
+# ── 홈 화면 앱 설치용 (manifest + 아이콘) ──
+# ── 🖼 결과 미리보기: 검색 결과 페이지에서 영상 카드(썸네일·제목·길이) 뽑기 ──
+# 사이트마다 화면 구조가 달라서 '링크 안에 썸네일 이미지가 있는 영상 주소'를 공통 규칙으로 찾음
+DUR = re.compile(r'\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b')
+VIDEO_HREF = re.compile(
+    r'/video[s]?[/\.-]|view_video|/watch[/?]|/v/\w|/movies?/|/clips?/|/hdporn/|/porn-video/|/post/|/out/\?l='
+    r'|/[a-z]{2,6}-\d{2,6}\b|/\d{6}[-_]\d{2,3}|/[a-z]\d{4}(?:[-/?]|$)|/\d{5,}(?:/|$)|-\d{5,}(?:/|\.html|$)|/[a-z0-9]{6,}/?$|/s/\w|/story/|/novel/\d', re.I)
+SKIP_HREF = re.compile(
+    r'/(?:categor|tags?/|pornstar|model|channel|users?/|members?/|profile|login|signup|register|premium'
+    r'|upload|search|playlist|gallery|photo|album|live|cams?/|dmca|terms|privacy|faq|contact|lang|cat/|c/|genres?/|makers?/|actress|series/|labels?/|directors?/|information/|porno/)', re.I)   # 3.0: porno/ = Yaeby 분류 페이지
+THUMB_ATTRS = ('data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'data-mediumthumb', 'data-poster',
+               'data-lazy-src', 'data-preview', 'poster', 'data-srcset', 'srcset', 'src')
+# 3.0: 썸네일 전용 이름표 — 주소에 .jpg 같은 확장자가 없어도 썸네일로 인정 (YouPorn·RedTube 계열은 확장자 없는 주소)
+THUMB_SURE = ('data-thumb_url', 'data-thumb', 'data-mediumthumb', 'data-poster', 'poster', 'data-srcset', 'srcset')
+
+
+def thumb_of(a, keys=THUMB_ATTRS):
+    for k in keys:
+        v = (a.get(k) or '').strip()
+        if not v or v.startswith('data:'):
+            continue
+        v = v.split(',')[0].strip().split(' ')[0]          # srcset: '주소 1x, 주소 2x' → 첫 주소
+        if k in THUMB_SURE and re.match(r'(?:https?:)?//|/', v) or re.search(r'\.(?:jpe?g|webp|png|gif)|thumb|/t/|img', v, re.I):
+            return v
+    return ''
+
+
+class P(HTMLParser):
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.items = {}          # href -> dict
+        self.order = []
+        self.stack = []          # open <a> hrefs
+        self.bg = ''             # 2.9: 바로 앞 칸의 background-image (썸네일이 링크 밖 배경으로 깔린 사이트용)
+        self.lab = ''            # 3.0: 바로 앞 칸(article 등)의 aria-label · data-title (제목이 링크 밖에 있는 사이트용)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        m = re.search(r'background-image\s*:\s*url\([\'"]?([^\'")]+)', a.get('style') or '', re.I)
+        if m and re.search(r'\.(?:jpe?g|webp|png)', m.group(1), re.I):
+            self.bg = urljoin(self.base, m.group(1))
+        if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
+            self.lab = a.get('data-title') or a.get('aria-label')
+        if tag == 'a':
+            href = a.get('href') or ''
+            full = urljoin(self.base, href) if href and not href.startswith(('javascript', '#', 'mailto')) else ''
+            self.stack.append(full)
+            bg, self.bg = self.bg, ''
+            lab, self.lab = self.lab, ''
+            if full:
+                it = self.get(full)
+                if bg and not it['bg']:
+                    it['bg'] = bg
+                if not it['thumb']:                      # 3.0: 링크 자체에 붙은 썸네일 (data-poster 등)
+                    v = thumb_of(a, THUMB_SURE)
+                    if v:
+                        it['thumb'] = urljoin(self.base, v)
+                t = a.get('title') or a.get('aria-label') or (lab if len(lab) > 8 else '')
+                if t and len(t) > len(it['title']):
+                    it['title'] = t
+        elif tag in ('img', 'video', 'source') and self.stack and self.stack[-1]:
+            it = self.get(self.stack[-1])
+            if not it['thumb']:
+                v = thumb_of(a)
+                if v:
+                    it['thumb'] = urljoin(self.base, v)
+            alt = a.get('alt') or a.get('title') or ''
+            if alt and len(alt) > len(it['title']):
+                it['title'] = alt
+        elif self.stack and self.stack[-1]:
+            for k in ('data-duration', 'data-time'):
+                if a.get(k) and not self.items[self.stack[-1]]['dur']:
+                    self.items[self.stack[-1]]['dur'] = a[k]
+
+    def handle_endtag(self, tag):
+        if tag == 'a' and self.stack:
+            self.stack.pop()
+
+    def handle_data(self, data):
+        if not self.stack or not self.stack[-1]:
+            return
+        it = self.items[self.stack[-1]]
+        d = data.strip()
+        if not d:
+            return
+        m = DUR.fullmatch(d) or (len(d) < 12 and DUR.search(d))
+        if m and not it['dur']:
+            it['dur'] = m.group(0)
+        elif len(d) > 8 and not DUR.fullmatch(d):
+            it['text'] = (it['text'] + ' ' + d)[:200]
+
+    def get(self, href):
+        if href not in self.items:
+            self.items[href] = {'href': href, 'title': '', 'thumb': '', 'dur': '', 'text': '', 'bg': ''}
+            self.order.append(href)
+        return self.items[href]
+
+
+JSON_SEG = re.compile(r'"pageURL"\s*:\s*"([^"]+)"')
+
+
+def json_items(html_text, base):
+    # 3.0: 화면을 자바스크립트로 그리면서 영상 목록을 페이지 안 JSON에 넣어 두는 사이트 (XHamster 등)
+    out = []
+    for m in JSON_SEG.finditer(html_text):
+        a, b = max(0, m.start() - 1500), m.end() + 1500
+        seg = html_text[a:b]
+        # 같은 영상 묶음 안에서만 찾음: pageURL 앞쪽은 가장 가까운 '"id":' 부터
+        k = seg.rfind('{"id"', 0, m.start() - a)
+        seg = seg[k if k >= 0 else 0:]
+        get = lambda key: (re.search(r'"%s"\s*:\s*"((?:[^"\\]|\\.)*)"' % key, seg) or [None, ''])[1]
+        try:
+            dec = lambda v: json.loads('"' + v + '"') if v else ''
+            href, thumb, title = dec(m.group(1)), dec(get('thumbURL') or get('imageURL')), dec(get('title'))
+        except Exception:
+            continue
+        dm = re.search(r'"duration"\s*:\s*(\d+)', seg)
+        if href and thumb and len(title) >= 4:
+            s_ = int(dm.group(1)) if dm else 0
+            out.append({'href': urljoin(base, href), 'title': H.unescape(title)[:140], 'thumb': urljoin(base, thumb),
+                        'dur': (f'{s_ // 3600}:{s_ % 3600 // 60:02d}:{s_ % 60:02d}' if s_ >= 3600 else f'{s_ // 60}:{s_ % 60:02d}') if s_ else ''})
+    return out
+
+
+def extract(html_text, base, limit=24, loose=False, skip=()):
+    p = P(base)
+    try:
+        p.feed(html_text)
+    except Exception:
+        pass
+    host = urlsplit(base).hostname or ''
+    root = '.'.join(host.split('.')[-2:])
+    out = []
+    for href in p.order:
+        it = p.items[href]
+        u = urlsplit(href)
+        hn = (u.hostname or '').lower()
+        if not (hn == root or hn.endswith('.' + root)):
+            continue
+        path = u.path + ('?' + u.query if u.query else '')
+        if SKIP_HREF.search(u.path) or href in skip:
+            continue
+        # 3.0 예비 규칙(loose): 링크 모양은 안 따짐. 대신 나중에 재생 길이가 있는 것만 남김 (preview_items)
+        if loose:
+            if u.path.strip('/') in ('', urlsplit(base).path.strip('/')):   # 첫 화면·검색 화면 자기 자신은 빼고
+                continue
+        elif not VIDEO_HREF.search(path):
+            continue
+        if not it['thumb']:
+            it['thumb'] = it['bg']   # 2.9: 링크 안에 이미지가 없으면 바로 앞 배경 이미지
+        if not it['thumb']:
+            continue
+        title = H.unescape(it['title'] or it['text']).strip()
+        title = re.sub(r'\s+', ' ', title)[:140]
+        if len(title) < 4:
+            continue
+        d = it['dur']
+        if d and d.isdigit():
+            s = int(d); d = f'{s // 60}:{s % 60:02d}'
+        https = lambda x: 'https://' + x[7:] if x.startswith('http://') else x   # 섞인 http 링크도 https로
+        out.append({'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d})
+        if len(out) >= limit:
+            break
+    return out
+
+# 길이 표시가 링크 밖(카드 아래쪽)에 있는 사이트용: 영상 링크가 처음 나온 위치부터 다음 영상 링크 전까지에서 길이를 찾음
+# 3.2: '30m 32s'(HQPorner) · '&nbsp;21:42'(YouJizz) · '8분'(XGroovy 한국어 화면) · 分/時間/秒 도 읽음
+_SP = r'(?:\s|&nbsp;|&#160;)*'
+DUR_TXT = re.compile(r'>' + _SP + r'(?:((?:\d{1,2}:)?\d{1,2}:\d{2})'
+                     r'|(?:(\d{1,2})\s*(?:h|hrs?|hours?|시간|時間|小时)\s*)?(\d{1,3})\s*(?:m|mins?|minutes?|분|分钟|分)(?:\s*(\d{1,2})\s*(?:s|secs?|초|秒))?'
+                     r'|(\d{1,2})\s*(?:secs?|초|秒))' + _SP + r'<', re.I)
+
+
+def fill_durations(html_text, items):
+    pos = []
+    for it in items:
+        u = urlsplit(it['href'])
+        keys = [u.path + ('?' + u.query if u.query else '')]
+        keys += [keys[0].replace('&', '&amp;'), u.path] if u.query else []
+        i = -1
+        for k in keys:
+            if len(k) > 6:
+                i = html_text.find(k)
+                if i >= 0:
+                    break
+        pos.append(i)
+    order = sorted((p, n) for n, p in enumerate(pos) if p >= 0)
+    for j, (p, n) in enumerate(order):
+        if items[n]['dur']:
+            continue
+        end = order[j + 1][0] if j + 1 < len(order) else p + 4000
+        m = DUR_TXT.search(html_text, p, min(end, p + 6000))
+        if not m:
+            continue
+        if m.group(1):
+            items[n]['dur'] = m.group(1)
+        elif m.group(3):
+            h, mi, sec = int(m.group(2) or 0), int(m.group(3)), int(m.group(4) or 0)
+            h, mi = h + mi // 60, mi % 60
+            items[n]['dur'] = f'{h}:{mi:02d}:{sec:02d}' if h else f'{mi}:{sec:02d}'
+        else:
+            items[n]['dur'] = f'0:{int(m.group(5)):02d}'
+
+
+# 미리보기에 보여주지 않을 제목 — 영상 자체가 범죄일 수 있는 것만
+# 2.7 (사용자와 합의): 몰카·동물은 언어마다 대표 용어 1개 · 미성년은 나이·학년을 콕 집는 말 그대로
+HIDE_TITLE = re.compile(
+    # 미성년 (영어·일본어·중국어·태국어·베트남어)
+    r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
+    r'|ロリ|児童|未成年|幼女|萝莉|蘿莉|初中|國中|高中生|小学|小學'
+    r'|มัธยม|ม\.ต้น|ม\.ปลาย|ประถม|เด็กนักเรียน|นักเรียนหญิง'
+    r'|học sinh|cấp 2|cấp 3|trẻ em|ấu dâm'
+    # 몰카: 언어마다 1개
+    r'|\bhidden ?cams?\b|盗撮|偷拍|แอบถ่าย|quay lén'
+    # 2.8 라틴·동유럽 말 (언어마다 1개씩만): 미성년 · 몰카
+    r'|menor de (?:idade|edad)|несовершеннолетн|neplnolet|неповнолітн'
+    r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
+    # 동물: 언어마다 1개
+    r'|\bbestiality\b|獣姦|兽交', re.I)
+LIMIT = int(os.environ.get('JARVIS_LIMIT', '60'))   # 3.0: 사이트마다 미리보기 카드 최대 수 (예전 24)
+_thumbs = {}   # 미리보기로 내보낸 썸네일 주소 → 원래 사이트 (이 목록에 있는 것만 /img 로 대신 받아줌)
+
+
+_last_hidden = {}   # 검색 주소 → 제목 필터로 숨긴 카드 수 (화면에 'n개 숨김'으로 보여줌)
+
+
+def durs(d):
+    n = 0
+    for x in d.split(':'):
+        n = n * 60 + int(x)
+    return n
+
+
+def preview_items(html_text, base):
+    out, hidden = [], 0
+    items = extract(html_text, base, LIMIT)
+    if len(items) < LIMIT:   # 3.0: 페이지 안 JSON에 영상 목록이 더 있으면 보탬
+        have = {it['href'] for it in items}
+        root = '.'.join((urlsplit(base).hostname or '').split('.')[-2:])
+        for it in json_items(html_text, base):
+            hn = urlsplit(it['href']).hostname or ''
+            if it['href'] not in have and (hn == root or hn.endswith('.' + root)) and not SKIP_HREF.search(urlsplit(it['href']).path):
+                have.add(it['href']); items.append(it)
+        items = items[:LIMIT]
+    try:
+        fill_durations(html_text, items)
+    except Exception:
+        pass
+    # 3.0: 링크 모양 규칙으로 3개도 못 찾은 사이트 → 썸네일 + 제목 + 재생 길이가 같이 있는 링크를 영상으로 봄
+    if len(items) < 3:
+        try:
+            extra = extract(html_text, base, 60, loose=True, skip={it['href'] for it in items})
+            fill_durations(html_text, extra)
+            have = {it['href'] for it in items}
+            items += [it for it in extra if it['href'] not in have and it['dur'] and DUR.fullmatch(it['dur'])
+                      and durs(it['dur']) >= 10][:LIMIT - len(items)]
+        except Exception:
+            pass
+    return screen(items, base)
+
+
+def screen(items, base):
+    # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
+    out, hidden = [], 0
+    for it in items:
+        if HIDE_TITLE.search(it['title']):
+            hidden += 1
+            continue
+        _thumbs[it['thumb']] = base
+        out.append(it)
+    if len(_thumbs) > 30000:
+        _thumbs.clear()
+    _last_hidden[base] = hidden
+    if len(_last_hidden) > 2000:
+        _last_hidden.clear()
+    return out[:LIMIT]
+
+
+MANIFEST = json.dumps({
+    'name': '자비스 검색', 'short_name': '자비스', 'start_url': '/', 'scope': '/',
+    'display': 'standalone', 'background_color': '#111111', 'theme_color': '#111111',
+    'icons': [{'src': '/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+              {'src': '/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'}],
+}, ensure_ascii=False).encode()
+
+
+def make_icon(n):
+    # 라이브러리 없이 PNG 생성: 빨간 바탕 + 흰 돋보기
+    import struct
+    cx = cy = n * 0.44; r_out, r_in = n * 0.22, n * 0.15
+    rows = []
+    for y in range(n):
+        row = bytearray([0])
+        for x in range(n):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            # 손잡이: 원 오른쪽 아래 45도 방향 굵은 선
+            t = ((x - cx) + (y - cy)) / 2 ** 0.5
+            off = abs((x - cx) - (y - cy)) / 2 ** 0.5
+            handle = r_out * 0.85 < t < n * 0.42 and off < n * 0.055
+            white = (r_in < d < r_out) or handle
+            row += bytes((255, 255, 255) if white else (224, 0, 0))
+        rows.append(bytes(row))
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b''.join(rows), 9)) + chunk(b'IEND', b''))
+
+
+STATIC = {'/manifest.webmanifest': ('application/manifest+json', MANIFEST)}
+_icons = {}
+
+# ── 자동 업데이트 ──
+# 다운로드·문서 폴더에 새로 받은 파일이 있으면 알아서 바꿈 (서버 재시작·재부팅 필요 없음)
+#   multi-search*.html  → 도구 화면 (index.html)
+#   jarvis-server*.html → 이 서버 자신: 자동 교체하지 않고 '대기'만 함.
+#                         화면의 [서버 업데이트] 버튼을 눌러야 적용 (악성 다운로드로 코드가 바뀌는 것 방지)
+def newest(pattern):
+    best = None
+    for top in ('Download', 'Documents'):
+        base = os.path.join(SHARED, top)
+        for dirpath, dirs, files in os.walk(base):
+            if dirpath[len(base):].count(os.sep) >= 3:
+                dirs[:] = []
+            for f in files:
+                if re.fullmatch(pattern, f, re.I):
+                    fp = os.path.join(dirpath, f)
+                    try:
+                        m = os.path.getmtime(fp)
+                    except OSError:
+                        continue
+                    if not best or m > best[0]:
+                        best = (m, fp)
+    return best
+
+
+def copy_if_newer(src, dst):
+    import shutil
+    try:
+        if os.path.getmtime(dst) >= src[0]:
+            return False
+    except OSError:
+        pass
+    shutil.copyfile(src[1], dst + '.tmp')
+    os.utime(dst + '.tmp', (src[0], src[0]))
+    os.replace(dst + '.tmp', dst)
+    return True
+
+
+_sync = {'at': 0}
+_pending = {'path': None, 'mtime': 0, 'version': None}
+
+
+def sync_files():
+    if time.time() - _sync['at'] < 2:
+        return
+    _sync['at'] = time.time()
+    try:
+        html = newest(r'multi-search.*\.html')
+        if html:
+            copy_if_newer(html, os.path.join(ROOT, 'index.html'))
+        srv = newest(r'jarvis-server.*\.html')
+        me = os.path.abspath(__file__)
+        _pending.update(path=None, version=None)
+        if srv and srv[0] > os.path.getmtime(me):
+            code = open(srv[1], encoding='utf-8').read()
+            compile(code, 'server.py', 'exec')          # 깨진 파일이면 여기서 멈춤 (대기 목록에도 안 올림)
+            m = re.search(r"SERVER_VERSION = '([0-9.]+)'", code)
+            if m and m.group(1) != SERVER_VERSION:
+                _pending.update(path=srv[1], mtime=srv[0], version=m.group(1))
+    except Exception:
+        pass
+
+
+def apply_update():
+    if not _pending['path']:
+        return False
+    me = os.path.abspath(__file__)
+    if not copy_if_newer((_pending['mtime'], _pending['path']), me):
+        return False
+    import threading
+    def restart():
+        time.sleep(1)
+        os.execv(sys.executable, [sys.executable, me])
+    threading.Thread(target=restart, daemon=True).start()
+    return True
+
+
+_hosts = {'mtime': 0, 'set': set()}
+# 3.3: 검색 결과 기억 — 꽉 차면(2000개) 오래 안 쓴 것부터 하나씩 지움 (전에는 한꺼번에 다 지워서 그 직후 검색이 처음부터 다시 받았음)
+from collections import OrderedDict
+import threading
+_cache = OrderedDict()
+_cache_lock = threading.Lock()
+CACHE_MAX = 2000
+
+
+def allowed_hosts():
+    path = os.path.join(ROOT, 'index.html')
+    try:
+        m = os.path.getmtime(path)
+    except OSError:
+        return set()
+    if m != _hosts['mtime']:
+        txt = open(path, encoding='utf-8', errors='ignore').read()
+        _hosts['set'] = {h.lower() for h in re.findall(r'https://([a-z0-9.-]+\.[a-z]{2,})', txt, re.I)}
+        _hosts['mtime'] = m
+    return _hosts['set']
+
+
+def host_ok(url):
+    u = urllib.parse.urlsplit(url)
+    if u.scheme == 'http' and TEST and u.hostname == '127.0.0.1':
+        return True
+    if u.scheme != 'https' or not u.hostname:
+        return False
+    h = u.hostname.lower()
+    if h.endswith('google.com'):
+        return False
+    hosts = allowed_hosts()
+    if '.' not in h:
+        return False
+    # 3.0: 위쪽 주소(www.x.com → x.com)는 같은 사이트 이름일 때만 (예전엔 'com' 같은 끝부분만 와도 통과)
+    if any(h == a or h.endswith('.' + a) or (a.endswith('.' + h) and stem(a) == stem(h)) for a in hosts):
+        return True
+    st = stem(h)   # 바뀐 주소(missav123 → missav124, .ws → .ai)도 같은 사이트로 인정
+    bare = h[4:] if h.startswith('www.') else h
+    # 3.0: '이름.끝' 모양만 (xvideos.남의도메인.com 처럼 앞에 이름만 붙인 주소는 안 됨)
+    return len(st) >= 5 and bare.count('.') == 1 and any(stem(a) == st for a in hosts)
+
+
+def stem(h):
+    h = h.lower()
+    h = h[4:] if h.startswith('www.') else h
+    return re.sub(r'\d+$', '', h.split('.')[0])
+
+
+# ───────── 🔁 바뀐 주소 찾기 ─────────
+# 일본 사이트는 주소를 자주 바꿈: 뒤 숫자 올리기(missav123→124), 도메인 끝 바꾸기(.ws→.ai→.live), 옛 주소가 새 주소로 넘겨주기.
+# 후보를 만들어 실제로 열어 보고, 사이트 이름이 페이지에 있으면 '확인됨', Cloudflare에 막히면 '직접 확인 필요'.
+FIND_TLDS = ('com', 'net', 'org', 'tv', 'ws', 'ai', 'live', 'cx', 'to', 'cc', 'me', 'xyz', 'la', 'so', 'sh',
+             'top', 'vip', 'one', 'app', 'io', 'co', 'guru', 'info', 'pro', 'club', 'fun', 'site', 'online', 'red', 'li')
+PARKED = re.compile(r'domain (?:is )?for sale|buy this domain|parked (?:free|domain)|this domain may be for sale|sedo|dan\.com|afternic|hugedomains', re.I)
+CF = re.compile(r'just a moment|cf-chl|challenge-platform|attention required', re.I)
+# 이름만 베낀 가짜 사이트에 흔한 말 (도박·준비 중·빈 화면)
+FAKE = re.compile(r'coming soon|launching soon|under construction|loading\.\.\.|casino|slot|\bbet\b|jojobet|betting|akademi|haber|cá cược|nhà cái|ကာစီနို|စလော့|สล็อต|บาคาร่า|แทงบอล|คาสิโน|judi|togel|gacor|博彩|娱乐城', re.I)
+
+
+def find_candidates(host):
+    host = host.lower()
+    www = 'www.' if host.startswith('www.') else ''
+    bare = host[len(www):]
+    label, _, tld = bare.partition('.')
+    m = re.match(r'^(.*?)(\d+)$', label)
+    out = []
+    if m:   # 뒤 숫자 먼저: 올려 보기 + 하나 내려 보기 + 숫자 없는 이름
+        base, n = m.group(1), int(m.group(2))
+        for lb in [f'{base}{k}' for k in range(n + 1, n + 9)] + [f'{base}{n - 1}', base]:
+            out += [f'{www}{lb}.{tld}', f'{www}{lb}.com']
+    out += [f'{www}{label}.{t}' for t in FIND_TLDS]          # 도메인 끝 바꾸기
+    if www:
+        out.append(bare)
+    seen = []
+    for h in out:
+        if h != host and h not in seen:
+            seen.append(h)
+    return seen[:60]
+
+
+def probe_host(h, brand):
+    req = urllib.request.Request('https://' + h + '/', headers={'User-Agent': UA, 'Accept': 'text/html'})
+    try:   # 후보가 많아서 짧게 한 번만 (없는 주소는 바로 실패)
+        try:
+            r = urllib.request.urlopen(req, timeout=8); code = r.status
+        except urllib.error.HTTPError as e:
+            r, code = e, e.code
+        raw = r.read(300000)
+        if (r.headers.get('Content-Encoding') or '').lower() == 'gzip':
+            raw = gzip.decompress(raw)
+        html, final = raw.decode('utf-8', errors='ignore'), r.geturl()
+    except Exception:
+        return None
+    fh = (urlsplit(final).hostname or '').lower()
+    low = html[:200000].lower()
+    if PARKED.search(low[:30000]):
+        return None
+    if code in (403, 503) and CF.search(low[:20000]):
+        return {'host': fh or h, 'st': 'cf', 'title': ''}
+    m = re.search(r'<title[^>]*>(.*?)</title>', html[:60000], re.S | re.I)
+    title = H.unescape(re.sub(r'\s+', ' ', m.group(1))).strip()[:80] if m else ''
+    # 제목에 사이트 이름이 있어야 하고, 가짜 사이트 티가 나면 뺌
+    if code < 400 and brand.split('.')[0] in title.lower().replace(' ', '') and not FAKE.search(title):
+        return {'host': fh or h, 'st': 'ok', 'title': title}
+    return None
+
+
+def find_mirror(url):
+    from concurrent.futures import ThreadPoolExecutor
+    host = (urlsplit(url).hostname or '').lower()
+    brand = stem(host)
+    if len(brand) < 4:                                  # jav.guru처럼 이름이 짧으면 도메인 통째로
+        brand = host[4:] if host.startswith('www.') else host
+    res = {'ok': [], 'cf': [], 'moved': '', 'alive': bool(probe_host(host, brand))}   # 지금 주소가 살아 있는지
+    # ① 옛 주소가 새 주소로 넘겨주는지
+    try:
+        _, _, final = fetch(url)
+        fh = (urlsplit(final).hostname or '').lower()
+        if fh and fh != host and stem(fh) == stem(host):
+            res['moved'] = 'https://' + fh
+    except Exception:
+        pass
+    # ② 후보 주소들 동시에 열어 보기
+    with ThreadPoolExecutor(16) as ex:
+        for r in ex.map(lambda h: probe_host(h, brand), find_candidates(host)):
+            if r and r['host'] != host and not any(x['url'] == 'https://' + r['host'] for x in res[r['st']]):
+                res[r['st']].append({'url': 'https://' + r['host'], 'title': r['title']})
+    return res
+
+
+# ── 3.4: 연결 재사용 ──
+# 검색 한 번에 같은 사이트(XVideos·Eporner 등)를 여러 번 부름 → 매번 새로 연결(암호화 인사)하던 것을 사이트마다 열린 연결을 다시 씀
+# 실측: 같은 사이트 6번 4.03초 → 1.43초. 문제가 생기면 예전 방식(urllib)으로 받음
+import http.client, ssl
+_pool, _pool_lock = {}, threading.Lock()
+_ssl = ssl.create_default_context()
+_proxy = urllib.parse.urlsplit(os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy') or '')
+BODY_MAX = 2_500_000
+
+
+def _conn(scheme, host, port):
+    key = (scheme, host, port)
+    with _pool_lock:
+        lst = _pool.get(key)
+        if lst:
+            return key, lst.pop()
+    if scheme == 'http':
+        return key, http.client.HTTPConnection(host, port or 80, timeout=15)
+    if _proxy.hostname:
+        c = http.client.HTTPSConnection(_proxy.hostname, _proxy.port or 443, context=_ssl, timeout=15)
+        c.set_tunnel(host, port or 443)
+        return key, c
+    return key, http.client.HTTPSConnection(host, port or 443, context=_ssl, timeout=15)
+
+
+def _release(key, c):
+    with _pool_lock:
+        lst = _pool.setdefault(key, [])
+        if len(lst) < 4:
+            lst.append(c)
+            return
+    c.close()
+
+
+def _get(url, headers):
+    # 한 번 요청 (연결 재사용) → (상태, 본문, 응답 머리글). 끊긴 연결이면 새 연결로 한 번 더
+    u = urllib.parse.urlsplit(url)
+    path = (u.path or '/') + ('?' + u.query if u.query else '')
+    for attempt in (1, 2):
+        key, c = _conn(u.scheme, u.hostname, u.port)
+        try:
+            c.request('GET', path, headers={**headers, 'Host': u.netloc, 'Connection': 'keep-alive'})
+            r = c.getresponse()
+            body = r.read(BODY_MAX + 1)
+            if len(body) > BODY_MAX or r.will_close:
+                c.close()
+                body = body[:BODY_MAX]
+            else:
+                _release(key, c)
+            return r.status, body, r.headers
+        except (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionError, BrokenPipeError) as e:
+            c.close()
+            if attempt == 2:
+                raise
+        except Exception:
+            c.close()
+            raise
+
+
+def fetch_pooled(url, headers):
+    for _ in range(6):   # 넘겨주기(301·302 등) 따라가기
+        code, body, hd = _get(url, headers)
+        if code in (301, 302, 303, 307, 308) and hd.get('Location'):
+            url = urljoin(url, hd['Location'])
+            continue
+        return code, body, hd, url
+    return code, body, hd, url
+
+
+_old_hosts = set()   # 연결 재사용을 거절(403 등)하는 사이트 → 이후 계속 예전 방식
+
+
+def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    host = urllib.parse.urlsplit(url).hostname or ''
+    if host in _old_hosts:
+        return fetch_old(url, lang)
+    headers = {'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+               'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'}
+    try:
+        code, raw, hd, final = fetch_pooled(url, headers)
+        enc = (hd.get('Content-Encoding') or '').lower()
+        try:
+            if enc == 'gzip':
+                raw = gzip.decompress(raw)
+            elif enc == 'deflate':
+                raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+        except Exception:
+            pass
+        if code in (401, 403, 429, 503):   # 거절이면 예전 방식으로 한 번 더 → 그쪽이 되면 이 사이트는 앞으로 예전 방식
+            old = fetch_old(url, lang)
+            if old[0] < 400:
+                _old_hosts.add(host)
+            return old
+        return code, raw.decode('utf-8', errors='ignore'), final
+    except Exception:
+        return fetch_old(url, lang)   # 연결 재사용이 안 되면 예전 방식
+
+
+def fetch_old(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    req = urllib.request.Request(url, headers={
+        'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
+        'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'})
+    for attempt in (1, 2):                 # VPN은 가끔 연결이 끊김 → 한 번 더
+        try:
+            r = urllib.request.urlopen(req, timeout=15)
+            code = r.status
+            break
+        except urllib.error.HTTPError as e:
+            r, code = e, e.code
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(0.8)
+    raw = r.read(2_500_000)
+    enc = (r.headers.get('Content-Encoding') or '').lower()
+    try:
+        if enc == 'gzip':
+            raw = gzip.decompress(raw)
+        elif enc == 'deflate':
+            raw = zlib.decompress(raw, -zlib.MAX_WBITS)
+    except Exception:
+        pass
+    return code, raw.decode('utf-8', errors='ignore'), r.geturl()
+
+
+def judge_reddit(url):
+    # 레딧 검색 화면은 자바스크립트로 그려짐 → 같은 검색을 .json으로 받아 글 개수를 셈
+    u = urllib.parse.urlsplit(url)
+    path = u.path.rstrip('/') + '.json'
+    qs = urllib.parse.parse_qs(u.query)
+    qs['limit'] = ['25']
+    code, body, _ = fetch(urllib.parse.urlunsplit((u.scheme, u.netloc, path, urllib.parse.urlencode(qs, doseq=True), '')))
+    if code != 200:
+        return {'st': 'unk', 'why': 'reddit', 'code': code}
+    n = len(json.loads(body).get('data', {}).get('children', []))
+    return {'st': 'yes', 'n': n} if n else {'st': 'no', 'why': 'reddit'}
+
+
+# 3.0: TXXX·HClips·HotMovs — 화면을 자바스크립트로 그려서 HTML엔 영상이 없음. 사이트가 쓰는 목록 주소(JSON)로 받음
+TXXX_NET = ('txxx.com', 'hclips.com', 'hotmovs.com')
+
+
+def txxx_query(u):
+    qs = urllib.parse.parse_qs(u.query)
+    q = (qs.get('s') or qs.get('q') or [''])[0]
+    if not q:
+        m = re.match(r'/search/([^/?]+)', u.path)
+        q = urllib.parse.unquote_plus(m.group(1)) if m else ''
+    return q.strip()
+
+
+def judge_txxx(url):
+    u = urllib.parse.urlsplit(url)
+    host, q = u.hostname.lower(), txxx_query(u)
+    if not q:
+        return {'st': 'unk', 'why': 'no-query'}
+    base = 'https://' + (host[4:] if host.startswith('www.') else host)   # www. 주소는 검색어가 두 번 붙는 넘겨주기가 있어서 뺌
+    pg = (urllib.parse.parse_qs(u.query).get('page') or ['1'])[0]   # 3.3: 더 보기 (2페이지~)
+    pg = pg if pg.isdigit() else '1'
+    api = base + '/api/videos2.php?params=259200/str/relevance/%d/search..%s.all..&s=%s' % (LIMIT, pg, urllib.parse.quote(q))
+    code, body, _ = fetch(api)
+    if code != 200:
+        return {'st': 'unk', 'why': 'blocked' if code in (401, 403, 429, 503) else 'api', 'code': code}
+    d = json.loads(body)
+    vids = d.get('videos') or []
+    if not vids:
+        return {'st': 'no', 'why': 'api'}
+    items = []
+    for v in vids:
+        if not (v.get('video_id') and v.get('dir') and v.get('scr') and v.get('title')):
+            continue
+        items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
+                      'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
+    items = screen(items, url)
+    return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0)}
+
+
+def judge(url, lang=None):
+    q = urllib.parse.urlsplit(url)
+    if (q.hostname or '').endswith('reddit.com') and '/search' in q.path:
+        return judge_reddit(url)
+    if (q.hostname or '').lower().removeprefix('www.') in TXXX_NET:
+        return judge_txxx(url)
+    code, html, final = fetch(url, lang) if lang else fetch(url)
+    if 'warning.or.kr' in final or GEO_BLOCK.search(html[:80000]):
+        return {'st': 'unk', 'why': 'geo'}          # 한국 통신사 차단(VPN 꺼짐) 또는 VPN 위치에서 막힘
+    if code == 404:
+        return {'st': 'no', 'why': '404'}
+    if BLOCKED.search(html[:60000]) or code in (401, 403, 429, 503):
+        return {'st': 'unk', 'why': 'blocked', 'code': code}
+    # 검색어 없이 첫 화면으로 튕기면 결과 없음
+    if urllib.parse.urlsplit(final).path in ('', '/') and q.path not in ('', '/') and not urllib.parse.urlsplit(final).query:
+        return {'st': 'no', 'why': 'redirect-home'}
+    if code >= 400:
+        return {'st': 'unk', 'code': code}
+    body = re.sub(r'<script\b.*?</script>|<style\b.*?</style>', ' ', html, flags=re.S | re.I)
+    text = re.sub(r'<[^>]+>', ' ', body)
+    if NO_RESULT.search(text, 0, 400_000):          # 휴대폰 CPU 절약: 앞부분만 확인 (안내 문구는 위쪽에 있음)
+        return {'st': 'no', 'why': 'text'}
+    items = preview_items(html, final or url)
+    hid = _last_hidden.get(final or url, 0)
+    if len(items) >= 3:
+        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': hid}
+    links = {m for m in ITEM.findall(body) if m.split('?')[0] != q.path}
+    n = max(len(links), len(items))
+    # 앱처럼 화면을 자바스크립트로 그리는 사이트는 HTML에 링크가 없음
+    if n >= 4:
+        return {'st': 'yes', 'n': n, 'items': items}
+    if len(text.strip()) < 3000 or n == 0:
+        return {'st': 'unk', 'why': 'js-or-empty', 'n': n}
+    return {'st': 'unk', 'why': 'few', 'n': n}
+
+
+def cached_judge(url, lang=None):
+    key = url + ('|' + lang if lang else '')
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit:
+            _cache.move_to_end(key)
+    if hit and time.time() - hit[0] < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
+        return hit[1]
+    try:
+        res = judge(url, lang)
+    except Exception as e:
+        res = {'st': 'unk', 'why': type(e).__name__, 'err': 1}
+    with _cache_lock:
+        _cache[key] = (time.time(), res)
+        _cache.move_to_end(key)
+        while len(_cache) > CACHE_MAX:
+            _cache.popitem(last=False)
+    return res
+
+
+# XVideos·XNXX는 요청 언어에 맞춰 제목을 번역해서 보여줌 (한국어로 바뀌면 일본 작품인지 알 수 없음)
+# → 🇯🇵 일본만(o=1)일 때는 언어를 정하지 않고 받아서 '원래 제목'(일본 작품은 일본어)을 그대로 씀
+#   (언어마다 검색 결과 순서까지 달라서, 한국어 결과에 원래 제목을 짝지어 붙이는 방식은 안 됨)
+ORIG_HOSTS = ('xvideos.com', 'xnxx.com')
+
+
+JS_SAFE = "-_.!~*'()"   # 화면(encodeURIComponent)과 같은 방식으로 인코딩
+
+
+# 나라 표시 말은 빼지 않음 (빼면 그 나라 칸의 뜻이 없어짐)
+KEEP_WORDS = {'brazilian', 'colombian', 'mexican', 'czech', 'russian', 'ukrainian', 'thai', 'vietnamese', 'pinay', 'japanese', 'chinese', 'korean',
+              'uncensored', '国产', '日本', 'ไทย', 'việt', 'nam', '無修正'}
+
+
+def shorter(url, w, keep=None):
+    # 3.1: 모든 단어가 맞아야 찾아 주는 사이트용 — 끝 단어부터 하나씩 뺀 주소 (최대 2개)
+    words = w.split()
+    if len(words) < 2:
+        return []
+    forms = [(lambda ws: urllib.parse.quote(' '.join(ws), safe=JS_SAFE)),
+             (lambda ws: re.sub(r'[^a-z0-9]+', '-', ' '.join(ws).lower()).strip('-'))]   # {dash} 주소 (SxyPrn 등)
+    for f in forms:
+        enc = f(words)
+        if enc and enc in url:
+            fixed = [x for x in words if x.lower() in KEEP_WORDS]
+            free = [i for i, x in enumerate(words) if x.lower() not in KEEP_WORDS]
+            if len(free) < 2:
+                return []
+            if keep == 1:   # 2단계: (나라 말 +) 단어 하나씩만
+                return [url.replace(enc, f([x for j, x in enumerate(words) if j == i or x.lower() in KEEP_WORDS]), 1) for i in free][:4]
+            # 1단계: 단어를 하나씩 뺀 주소들 (최대 4개) — 어느 단어가 걸림돌인지 몰라서 다 해 보고 결과가 가장 많은 것
+            return [url.replace(enc, f(words[:i] + words[i + 1:]), 1) for i in free][:4]
+    return []
+
+
+def check(url, ctl, orig=False, w=''):
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    if orig and host.endswith(ORIG_HOSTS):
+        res = cached_judge(url, '*')
+        res = {**res, 'items': [{**it, 'orig': it['title']} for it in res.get('items', [])]} if res.get('items') else res
+    else:
+        res = cached_judge(url)
+    # 3.1: 결과가 없으면 검색어를 줄여서 다시 (버튼도 그 주소로 열리게 alt를 돌려줌)
+    if res['st'] != 'yes' and res.get('why') in ('text', '404', 'js-or-empty', 'few', 'redirect-home', 'api'):
+        from concurrent.futures import ThreadPoolExecutor
+        for keep in (None, 1):   # 단어 하나 빼기 → 그래도 없으면 단어 하나씩 (단어가 3개 이상일 때만)
+            if keep == 1 and len([x for x in w.split() if x.lower() not in KEEP_WORDS]) < 3:
+                break
+            alts = [a for a in shorter(url, w, keep) if host_ok(a)]
+            if not alts:
+                break
+            with ThreadPoolExecutor(len(alts)) as ex:
+                got = [(a, r2) for a, r2 in zip(alts, ex.map(cached_judge, alts)) if r2['st'] == 'yes']
+            if got:
+                a, r2 = max(got, key=lambda x: len(x[1].get('items', [])))
+                return {**r2, 'alt': a}
+    # '없음' 판정은 대조 검색(흔한 단어)이 '있음'으로 나올 때만 믿음
+    # → 사이트 주소 형식이 바뀌었거나 봇 차단으로 404가 나는 경우를 '없음'으로 잘못 숨기지 않게
+    if res['st'] == 'no' and ctl and ctl != url and host_ok(ctl):
+        if cached_judge(ctl)['st'] != 'yes':
+            return {'st': 'unk', 'why': 'control-failed'}
+    return res
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def host_ok_local(self):
+        # 다른 사이트가 이 서버를 몰래 부르는 것 차단 (DNS 리바인딩·CSRF 방지)
+        host = (self.headers.get('Host') or '').lower()
+        origin = (self.headers.get('Origin') or '').lower()
+        okh = (f'localhost:{PORT}', f'127.0.0.1:{PORT}')
+        if host not in okh:
+            return False
+        return not origin or origin in ('http://' + h for h in okh)
+
+    def do_POST(self):
+        p = urllib.parse.urlsplit(self.path)
+        if p.path != '/apply-update' or not self.host_ok_local() or not self.headers.get('Origin'):
+            self.send_error(403)
+            return
+        sync_files()
+        _sync['at'] = 0
+        self.send_bytes('application/json', json.dumps({'ok': apply_update()}).encode())
+
+    def do_GET(self):
+        if not self.host_ok_local():
+            self.send_error(403)
+            return
+        p = urllib.parse.urlsplit(self.path)
+        if p.path in ('/icon-192.png', '/icon-512.png'):
+            n = int(p.path[6:9])
+            if n not in _icons:
+                _icons[n] = make_icon(n)
+            return self.send_bytes('image/png', _icons[n], 'max-age=86400')
+        if p.path in STATIC:
+            return self.send_bytes(*STATIC[p.path])
+        if p.path == '/info':
+            sync_files()
+            return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
+        if p.path == '/find':   # 🔁 바뀐 주소 찾기 (사이트 목록에 있는 주소만)
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
+            return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/img':
+            return self.proxy_img((urllib.parse.parse_qs(p.query).get('u') or [''])[0])
+        if p.path != '/check':
+            if p.path not in ('/', '/index.html'):
+                self.send_error(404)
+                return
+            sync_files()
+            return super().do_GET()
+        qs = urllib.parse.parse_qs(p.query)
+        url = (qs.get('u') or [''])[0]
+        ctl = (qs.get('c') or [''])[0]
+        res = check(url, ctl, (qs.get('o') or [''])[0] == '1', (qs.get('w') or [''])[0]) if host_ok(url) else {'st': 'unk', 'why': 'host-not-allowed'}
+        self.send_bytes('application/json', json.dumps(res).encode())
+
+    def proxy_img(self, u):
+        # 썸네일이 바로 안 뜰 때(사이트가 외부 표시를 막을 때)만 쓰는 대체 경로. 미리보기로 내보낸 주소만 허용
+        base = _thumbs.get(u)
+        if not base or not u.startswith('https://'):
+            self.send_error(404)
+            return
+        try:
+            req = urllib.request.Request(u, headers={'User-Agent': UA, 'Referer': base})
+            r = urllib.request.urlopen(req, timeout=10)
+            ctype = r.headers.get('Content-Type') or ''
+            if not ctype.startswith('image/'):
+                raise ValueError(ctype)
+            self.send_bytes(ctype, r.read(1_500_000), 'max-age=86400')
+        except Exception:
+            self.send_error(502)
+
+    def end_headers(self):
+        if urllib.parse.urlsplit(self.path).path in ('/', '/index.html'):
+            self.send_header('Cache-Control', 'no-cache')   # 업데이트가 바로 보이게
+        super().end_headers()
+
+    def send_bytes(self, ctype, data, cache='no-store'):
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Cache-Control', cache)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == '__main__':
+    for i in range(10):          # 자동 재시작 직후 포트가 잠깐 안 풀릴 수 있어서 재시도
+        try:
+            srv = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
+            break
+        except OSError:
+            time.sleep(1)
+    else:
+        sys.exit(1)
+    srv.serve_forever()
