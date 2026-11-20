@@ -481,6 +481,8 @@
   .mode-bar button { flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 14px; background: #1a1a1a; border: 1px solid #444; color: #bbb; border-radius: 10px; }
   .mode-bar button small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
   .mode-bar button.on { background: #1d2f4a; border-color: var(--accent); color: #fff; font-weight: 600; }
+  .hard-bar button { padding: 6px 4px; font-size: 13px; }   /* v10.9: 🎚 강도 */
+  .hard-bar button.on.lv2 { background: #4a1d1d; border-color: #e0533d; }
   .pv-drop { width: 100%; margin: 4px 0 8px; font-size: 13px; }
   .word.syn-toggle { border-style: dashed; color: var(--muted); }
   .site-btn.link-only { border-style: dashed !important; opacity: .85; }
@@ -526,6 +528,7 @@
   <button type="button" role="radio" data-nomo="0">그냥</button>
   <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
 </div>
+<div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
 <div id="sheetDim" class="sheet-dim" hidden></div>
@@ -1875,6 +1878,12 @@ const BASE_DICT = {
   '호수': ["lake"], '계곡': ["river", "outdoor"], '글램핑': ["glamping", "camping"], '펜션': ["cabin", "vacation rental"], '리조트': ["resort"],
   // ── v10.8: 문장 검색 실측에서 빠지던 말 ──
   '돌아가면서': ["taking turns", "gangbang"], '돌려가면서': ["taking turns", "gangbang"], '따먹는': ["fucks", "seduces"], '따먹기': ["fucks", "seduces"], '따먹힌': ["gets fucked"], '젊은': ["younger"], '젊은남자': ["younger guy", "younger man"], '연하남': ["younger guy", "younger man"], '흔들면서': ["bouncing"], '출렁이는': ["bouncing"], '방송': ["live", "webcam"], '생방송': ["live", "webcam"], '봉사': ["servicing", "serving"], '차 안': ["car sex"], '퇴근하고': ["after work"], '퇴근후': ["after work"], '야근': ["overtime", "office"],
+  // ── v10.9: 🔥 하드·극한 (합의된 성인 하드코어·BDSM) ──
+  '거핑': ["gaping", "gape"], '애널갭': ["anal gape", "gaping"], '목조르기': ["choking", "breath play"], '뺨때리기': ["face slapping", "slapping"], '회초리': ["caning", "cane"], '매달기': ["suspension bondage"],
+  '이중질': ["double vaginal", "dvp"], '대량부카케': ["massive bukkake", "bukkake"], '딥애널': ["deep anal", "hard anal"], '첫애널': ["first anal"], '하드비디에스엠': ["hardcore bdsm", "extreme bdsm"], '오줌먹기': ["piss drinking"],
+  '젖꼭지고문': ["nipple torture"], '클리고문': ["clit torture"], '사정지옥': ["cum torture", "ruined orgasm"], '강제절정': ["forced orgasm", "orgasm torture"], '기구고문': ["orgasm torture", "toy torture"], '엠남': ["submissive man", "femdom"],
+  '풀스로트': ["full throat", "deepthroat"], '레즈조교': ["lesbian domination", "lesbian bdsm"], '역조교': ["femdom", "female domination"], '하드갱뱅': ["hardcore gangbang", "rough gangbang"], '하드애널': ["hard anal", "rough anal"], '연속절정고문': ["forced orgasm", "multiple orgasms"],
+  '목구멍사정': ["throatpie", "deepthroat cum"], '이중펠라': ["double blowjob"], '흠씬': ["rough", "pounding"], '파워피스톤': ["pounding", "hard fucking"], '고속피스톤': ["pounding", "fast fucking"],
 };
 
 /* ───────── 저장소 ───────── */
@@ -1896,7 +1905,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '10.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '10.9', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -2423,6 +2432,12 @@ const JA_DICT_BASE = {
   '호수': '湖', '계곡': '渓流', '글램핑': 'グランピング', '펜션': 'ペンション', '리조트': 'リゾート',
   // ── v10.8: 문장 검색 실측에서 빠지던 말 ──
   '돌아가면서': '輪番', '따먹는': '逆ナン', '젊은': '年下', '젊은남자': '年下男', '연하남': '年下男', '흔들면서': '揺れる', '출렁이는': '揺れる', '방송': '生配信', '생방송': '生配信', '봉사': 'ご奉仕', '차 안': 'カーセックス', '퇴근하고': '仕事帰り', '퇴근후': '仕事帰り', '야근': '残業',
+  // ── v10.9: 🔥 하드·극한 (합의된 성인 하드코어·BDSM) ──
+  '거핑': 'ガバガバ', '애널갭': 'アナル ガバガバ', '목조르기': '首絞め', '뺨때리기': 'ビンタ', '회초리': '鞭', '매달기': '吊り 緊縛',
+  '이중질': '二本挿し', '대량부카케': '大量ぶっかけ', '딥애널': 'アナル 奥', '첫애널': '初アナル', '하드비디에스엠': 'ハード SM', '오줌먹기': '飲尿',
+  '젖꼭지고문': '乳首責め', '클리고문': 'クリ責め', '사정지옥': '射精地獄', '강제절정': '強制絶頂', '기구고문': '玩具責め', '엠남': 'M男',
+  '풀스로트': 'イラマチオ', '레즈조교': 'レズ 調教', '역조교': '逆調教', '하드갱뱅': 'ハード 乱交', '하드애널': 'ハード アナル', '연속절정고문': '連続絶頂',
+  '목구멍사정': 'イラマ 口内射精', '이중펠라': 'Wフェラ', '흠씬': '激しい', '파워피스톤': '激ピストン', '고속피스톤': '高速ピストン',
 };
 
 // 🌏 태국어·베트남어 검색어 (동남아 섹션). 미성년·비동의·몰카·유출 쪽 말은 넣지 않음
@@ -4127,6 +4142,10 @@ const ZH_DICT = {
   '모자이크 제거': '去码',
   // ── v9.8: 거르는 말 ② 정리 (분류마다 대표 1개만 남기고 성인 판타지·합의 플레이 말은 바뀌게) ──
   '최면': '催眠', '마인드컨트롤': '洗脑', '사육': '调教', '돌림빵': '群交', '질식': '窒息', '탈장': '脱肛', '생리혈': '月经', '생리': '月经', '고문': 'SM',
+  // ── v10.9: 🔥 하드·극한 (합의된 성인 하드코어·BDSM) ──
+  '거핑': '扩张', '애널갭': '肛门扩张', '목조르기': '掐脖', '뺨때리기': '扇耳光', '이중질': '双插', '대량부카케': '颜射',
+  '딥애널': '肛交', '첫애널': '第一次肛交', '하드비디에스엠': '重口 SM', '오줌먹기': '喝尿', '강제절정': '强制高潮', '엠남': 'M男',
+  '풀스로트': '深喉', '하드갱뱅': '群交', '하드애널': '肛交', '파워피스톤': '猛操', '고속피스톤': '猛操',
 };
 function zhQuery() {
   if (!parts.length || $('english').value.trim().replace(/\s*uncensored$/, '') !== partsToEnglish().replace(/\s*uncensored$/, '')) return null;   // 직접 고친 영어면 영어로
@@ -4605,6 +4624,7 @@ function siteHref(site, query, ja, nomo) {
   if (site.lang === 'ja' && PAID.has(site.name)) q = q.replace(/\s*(?:流出|無修正)\s*/g, ' ').trim() || q;
   // v9.8: 검색어가 주소 경로에 들어가는 사이트(/search/{q}/)는 따옴표가 있으면 404·첫 화면으로 튕김 → 그런 곳만 mom's → moms
   //        (?s={q} 같은 곳은 그대로: WordPress 계열은 오히려 mom's 로 찾아야 결과가 나옴 · 실측)
+  q = hardWrap(q, site);   // v10.9: 🎚 강도
   if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
   const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
     .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
@@ -5362,7 +5382,7 @@ const CATEGORIES = [
   { name: '내 사전', user: true },
 ];
 // v9.8: 사전에는 있는데 버튼이 없어서 고를 수 없던 말 (분류별로 끝에 붙임)
-const EXTRA_WORDS = {"몸 / 외모": ["육덕"], "의상": ["간호사복", "메이드복", "차이나드레스", "웨딩드레스", "승무원복", "경찰복", "군복", "코스튬", "마스크", "가면"], "장소 / 상황": ["노천탕", "료칸", "캠핑카", "회의실", "남탕", "여탕", "술자리", "엠티", "단합", "첫날밤", "기념일", "생일", "크리스마스", "할로윈", "휴가", "원룸", "자취방", "등산", "바다", "계곡", "글램핑", "펜션", "리조트"], "인물 / 역할": ["직장동료", "거래처", "고객", "여사장", "여상사", "사모님", "하숙생", "룸메", "회사원"], "🔊 소리": ["교성"], "장르 / 형식": ["하메도리", "섹시댄스", "스트립쇼"], "사정 / 정액": ["생중", "가슴싸", "2연발", "애액", "분수", "흠뻑", "경련"], "변태 플레이": ["최면", "마인드컨트롤", "돌림빵"], "🔗 주종 / BDSM": ["사육", "고문"], "🔥 극한": ["질식", "구토", "탈장", "생리혈"], "사정 / 정액": ["질외사정", "발사정", "사정참기", "드라이오르가즘", "조루", "가버려"], "행위": ["오나니", "상호자위", "생삽입", "생섹스", "젖빨기", "섹스토이", "첫섹스", "오줌", "콘돔"], "체위": ["여성상위"], "먹기 / 핥기": ["똥꼬빨기", "발가락빨기", "귀핥기", "항까시", "온몸까시"], "🔊 소리": ["쩝쩝", "츄릅", "쭙쭙", "조용히", "소리참기", "목소리"], "플레이 / 페티시": ["포섬", "역3P", "여2남1", "남2여1", "2대1"], "꾸미는 말": ["치녀", "변녀", "음란녀", "색녀", "음탕한", "발정", "발정난", "꼴린", "흥분", "굶주린", "욕구불만", "섹스중독"], "몸 / 외모": ["빅뷰티", "뚱녀", "빅사이즈", "플러스사이즈", "초거유", "슈퍼거유", "작은키", "단발", "갈색머리", "염색", "은발", "혼혈", "무모", "왁싱", "핑크보지", "대음순", "소음순", "함몰유두", "처진가슴", "자연가슴", "미각", "각선미", "엉덩이골", "보조개", "쌍둥이", "청순녀", "얼짱", "몸짱", "냉미녀", "귀요미", "갸루", "흑갸루", "양키녀", "롱다리", "꿀벅지", "젖은보지", "작은자지", "털많은", "귀두", "고환", "불알"], "의상": ["오피스룩", "정장", "셔츠", "와이셔츠", "남친셔츠", "앞치마", "알몸앞치마", "요가복", "운동복", "마이크로비키니", "끈팬티", "티팬티", "원피스", "핫팬츠", "청바지", "니삭스", "무릎양말", "가터", "코르셋", "아오자이", "검은스타킹"], "장소 / 상황": ["바닷가", "텐트", "거실", "욕조", "샤워실", "베란다", "기숙사", "필라테스", "헬스", "체육관", "개인트레이닝", "미용실", "헤어샵", "에스테틱", "피부관리", "들킬까봐", "원격", "리모컨", "요가", "목욕", "전철섹스"], "인물 / 역할": ["레즈비언", "여자끼리", "남자끼리", "양성애자", "여의사", "학원강사", "스튜어디스", "여비서", "여경", "여군", "하녀", "무녀", "간병인", "가사도우미", "택배기사", "피자배달", "수리기사", "배관공", "세입자", "하숙집", "룸메이트", "옆집", "이웃", "친구", "댄서", "필라테스강사", "미용사", "신입사원", "직장인", "사장님", "회장님", "부장", "과장", "동정", "숫총각", "남편", "아내", "여자친구", "남자친구"], "가족 / 근친": ["장모님", "제수씨", "올케", "이모부", "고모부"], "장르 / 형식": ["데뷔작", "은퇴작", "인터뷰", "면접", "오디션", "셀프캠", "폰카", "브이로그", "라이브", "라이브캠", "비제이", "개인방송", "브이알", "자막", "한글자막", "영어자막", "풀버전", "하이라이트", "컴필레이션"], "국가 / 인종": ["일본녀", "한국녀", "중국녀", "일본AV", "일본야동", "한국야동", "대만야동", "태국야동", "서양", "양키", "백마", "흑마", "북유럽", "남미", "콜롬비아", "멕시코", "아르헨티나"]};
+const EXTRA_WORDS = {"🔥 극한": ["거핑", "애널갭", "목조르기", "뺨때리기", "회초리", "매달기", "이중질", "대량부카케", "딥애널", "첫애널", "하드비디에스엠", "오줌먹기", "젖꼭지고문", "클리고문", "사정지옥", "강제절정", "기구고문", "엠남", "풀스로트", "레즈조교", "역조교", "하드갱뱅", "하드애널", "연속절정고문", "목구멍사정", "이중펠라", "흠씬", "파워피스톤", "고속피스톤", "질식", "구토", "탈장", "생리혈"], "몸 / 외모": ["육덕", "빅뷰티", "뚱녀", "빅사이즈", "플러스사이즈", "초거유", "슈퍼거유", "작은키", "단발", "갈색머리", "염색", "은발", "혼혈", "무모", "왁싱", "핑크보지", "대음순", "소음순", "함몰유두", "처진가슴", "자연가슴", "미각", "각선미", "엉덩이골", "보조개", "쌍둥이", "청순녀", "얼짱", "몸짱", "냉미녀", "귀요미", "갸루", "흑갸루", "양키녀", "롱다리", "꿀벅지", "젖은보지", "작은자지", "털많은", "귀두", "고환", "불알"], "의상": ["간호사복", "메이드복", "차이나드레스", "웨딩드레스", "승무원복", "경찰복", "군복", "코스튬", "마스크", "가면", "오피스룩", "정장", "셔츠", "와이셔츠", "남친셔츠", "앞치마", "알몸앞치마", "요가복", "운동복", "마이크로비키니", "끈팬티", "티팬티", "원피스", "핫팬츠", "청바지", "니삭스", "무릎양말", "가터", "코르셋", "아오자이", "검은스타킹"], "장소 / 상황": ["노천탕", "료칸", "캠핑카", "회의실", "남탕", "여탕", "술자리", "엠티", "단합", "첫날밤", "기념일", "생일", "크리스마스", "할로윈", "휴가", "원룸", "자취방", "등산", "바다", "계곡", "글램핑", "펜션", "리조트", "바닷가", "텐트", "거실", "욕조", "샤워실", "베란다", "기숙사", "필라테스", "헬스", "체육관", "개인트레이닝", "미용실", "헤어샵", "에스테틱", "피부관리", "들킬까봐", "원격", "리모컨", "요가", "목욕", "전철섹스"], "인물 / 역할": ["직장동료", "거래처", "고객", "여사장", "여상사", "사모님", "하숙생", "룸메", "회사원", "레즈비언", "여자끼리", "남자끼리", "양성애자", "여의사", "학원강사", "스튜어디스", "여비서", "여경", "여군", "하녀", "무녀", "간병인", "가사도우미", "택배기사", "피자배달", "수리기사", "배관공", "세입자", "하숙집", "룸메이트", "옆집", "이웃", "친구", "댄서", "필라테스강사", "미용사", "신입사원", "직장인", "사장님", "회장님", "부장", "과장", "동정", "숫총각", "남편", "아내", "여자친구", "남자친구"], "🔊 소리": ["교성", "쩝쩝", "츄릅", "쭙쭙", "조용히", "소리참기", "목소리"], "장르 / 형식": ["하메도리", "섹시댄스", "스트립쇼", "데뷔작", "은퇴작", "인터뷰", "면접", "오디션", "셀프캠", "폰카", "브이로그", "라이브", "라이브캠", "비제이", "개인방송", "브이알", "자막", "한글자막", "영어자막", "풀버전", "하이라이트", "컴필레이션"], "사정 / 정액": ["생중", "가슴싸", "2연발", "애액", "분수", "흠뻑", "경련", "질외사정", "발사정", "사정참기", "드라이오르가즘", "조루", "가버려"], "변태 플레이": ["최면", "마인드컨트롤", "돌림빵"], "🔗 주종 / BDSM": ["사육", "고문"], "행위": ["오나니", "상호자위", "생삽입", "생섹스", "젖빨기", "섹스토이", "첫섹스", "오줌", "콘돔"], "체위": ["여성상위"], "먹기 / 핥기": ["똥꼬빨기", "발가락빨기", "귀핥기", "항까시", "온몸까시"], "플레이 / 페티시": ["포섬", "역3P", "여2남1", "남2여1", "2대1"], "꾸미는 말": ["치녀", "변녀", "음란녀", "색녀", "음탕한", "발정", "발정난", "꼴린", "흥분", "굶주린", "욕구불만", "섹스중독"], "가족 / 근친": ["장모님", "제수씨", "올케", "이모부", "고모부"], "국가 / 인종": ["일본녀", "한국녀", "중국녀", "일본AV", "일본야동", "한국야동", "대만야동", "태국야동", "서양", "양키", "백마", "흑마", "북유럽", "남미", "콜롬비아", "멕시코", "아르헨티나"]};
 for (const [n, ws] of Object.entries(EXTRA_WORDS)) {
   const c = CATEGORIES.find(c => c.name === n);
   if (c && c.words) for (const w of ws) if (!c.words.includes(w)) c.words.push(w);
@@ -6032,7 +6052,33 @@ const STORY_SITES = new Set((SITES.storyLinks || []).map(s => s.name));
 // v9.9 실측(일본 작품 수): XVideos 'japanese+영어' 90 > 일본어만 52 · XNXX 'japanese+일본어' 133 > 64 · Eporner 183 > 182 · Pornhub '일본어+日本' 70 > 20
 //   en = japanese + 영어 · jaen = japanese + 일본어 · ja日 = 일본어 + 日本 · ja = 일본어만
 const JP_TUBES = [['XVideos', 'en'], ['XNXX', 'jaen'], ['Eporner', 'jaen'], ['Pornhub', 'ja日'], ['TNAFlix', 'en'], ['YouPorn', 'en']];
+/* ───────── 🎚 강도 (v10.9) ─────────
+   기본 · 🔥 하드 · 💥 극한 — 모든 사이트 검색어 끝에 그 나라 말로 강도 말을 붙임 (품번 검색·소설·연결만 한 곳은 그대로)
+   결과가 0이면 서버의 ✂(단어 줄여 다시 찾기)가 알아서 넓혀 줌 */
+let hardLv = store.get('ms.hardLv', 0);
+const HARD_ADD = { en: ['', 'hardcore', 'rough hardcore'], ja: ['', 'ハード', 'ハード 激しい'], zh: ['', '激烈', '重口'] };
+function hardWrap(q, site) {
+  if (!hardLv || !q || (site && (site.linkOnly || site.lang === 'ko' || (typeof STORY_SITES !== 'undefined' && STORY_SITES.has(site.name)))) || findCodes(q).length) return q;
+  const lg = /[\u3040-\u30ff]/.test(q) ? 'ja' : /[\u4e00-\u9fff]/.test(q) ? 'zh' : HANGUL_RE.test(q) ? '' : 'en';
+  if (!lg) return q;
+  const low = q.toLowerCase();
+  const add = HARD_ADD[lg][hardLv].split(' ').filter(w => w && !low.includes(w.toLowerCase()));
+  return add.length ? q + ' ' + add.join(' ') : q;
+}
+function renderHardBar() {
+  $('hardBar').replaceChildren(...[[0, '🎚 기본'], [1, '🔥 하드'], [2, '💥 극한']].map(([v, t]) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t, className: (hardLv === v ? 'on' : '') + (v === 2 ? ' lv2' : '') });
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', hardLv === v);
+    b.title = ['검색어 그대로', '검색어에 hardcore · ハード · 激烈을 붙여요', '검색어에 rough hardcore · ハード 激しい · 重口를 붙여요'][v];
+    b.addEventListener('click', () => { if (hardLv === v) return; hardLv = v; store.set('ms.hardLv', v); renderHardBar(); render(); scheduleCheck(); });
+    return b;
+  }));
+}
+// 미리보기 '🔥 하드한 순': 제목에 하드한 말이 몇 종류 있는지로 정렬
+const HARD_RE = /hardcore|rough|brutal|extreme|intense|pound|gangbang|orgy|anal|\bdp\b|double|triple|fist|gap(?:e|ing)|deep ?throat|throat|gag|chok|slap|spank|bdsm|bondage|tied|bukkake|cum ?covered|creampie|squirt|facial|ハード|激しい|イラマ|拘束|緊縛|二穴|三穴|大量|連続|中出し|ぶっかけ|潮吹き|アナル|乱交|重口|激烈|内射|하드|거칠|갱뱅|애널|질싸|부카케/gi;
+const hardScore = t => new Set(((t || '').match(HARD_RE) || []).map(x => x.toLowerCase())).size;
 function tubeHref(site, q) {
+  q = hardWrap(q, site);
   const url = site.search.replace('{base}', baseOf(site)).replace('{q}', encodeURIComponent(q));
   const k = kindOf(site.name);
   const fin = k && filterActive() ? FILTERS[k](url, curFilter()) : url;
@@ -6415,7 +6461,8 @@ function renderPreview() {
   if (pvSite && !siteCount.has(pvSite)) pvSite = '';
   const seenN = allCards.filter(c => seenMap[c.href]).length;
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
-  if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
+  if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
+  else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
   const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
@@ -6463,7 +6510,7 @@ function renderPreview() {
   srow.className = 'pv-sites';
   const sortSel = document.createElement('select');
   sortSel.setAttribute('aria-label', '미리보기 정렬');
-  for (const [v, l] of [['mix', '섞어서'], ['long', '긴 영상부터'], ['short', '짧은 영상부터']]) sortSel.appendChild(Object.assign(document.createElement('option'), { value: v, textContent: l, selected: pvSort === v }));
+  for (const [v, l] of [['mix', '섞어서'], ['hard', '🔥 하드한 순'], ['long', '긴 영상부터'], ['short', '짧은 영상부터']]) sortSel.appendChild(Object.assign(document.createElement('option'), { value: v, textContent: l, selected: pvSort === v }));
   sortSel.addEventListener('change', () => { pvSort = sortSel.value; store.set('ms.pvSort', pvSort); pvSig = ''; renderPreview(); });
   const chip = (name, n) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: pvSite === name ? 'on' : '', textContent: name ? `${name} ${n}` : `전체 ${allCards.length}` });
@@ -6655,6 +6702,7 @@ function renderRegionBar() {
   }) : []));
 }
 renderRegionBar();
+renderHardBar();
 function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카드 수
   const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets();
   return [...new Set([...urls, ...uncTargets().map(x => x[1])])].reduce((a, u) => a + ((resInfo[u] || {}).hid || 0), 0);
