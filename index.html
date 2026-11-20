@@ -252,6 +252,10 @@
   @media (min-width: 600px) { .pv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .pv-th video.pv-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .pvm-row .on { border-color: var(--accent2); color: var(--accent2); }
+  .pvm-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .pvm-scenes button { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
+  .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
+  .player video.own-video { width: 100%; height: 100%; background: #000; }
   .pvm-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
   .pv-card { text-decoration: none; color: var(--text); min-width: 0; }
   .pv-th { position: relative; aspect-ratio: 16 / 9; background: #1b1b1b; border-radius: 8px; overflow: hidden; }
@@ -2024,7 +2028,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.4', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.5', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6903,7 +6907,7 @@ function playerExtras(c, nav) {
 // ⏯ 자동 다음: 다른 사이트 플레이어라 끝난 걸 알 수 없어서, 검색 결과에 나온 영상 길이만큼 지나면 다음으로
 function armAutoNext(sec, nav) {
   clearTimeout(autoNextTimer);
-  if (pvAutoNext && sec > 0) autoNextTimer = setTimeout(() => { if ($('pvModal')) nav(1); }, (sec + 4) * 1000);
+  if (pvAutoNext && sec > 0 && !ownVideo) autoNextTimer = setTimeout(() => { if ($('pvModal')) nav(1); }, (sec + 4) * 1000);
 }
 function renderRecent() {
   const box = $('recentList'); if (!box) return;
@@ -6917,11 +6921,48 @@ function renderRecent() {
     return a;
   }));
 }
+/* ───────── v12.5: 🎬 우리 플레이어 (XVideos·XNXX·XHamster) ─────────
+   서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
+let ownVideo = null;
+let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
+const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));
+const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+let _hlsLoad = null;
+const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
+function makeOwnVideo(c, fallback) {
+  const v = Object.assign(document.createElement('video'), { controls: true, playsInline: true, autoplay: true, preload: 'auto', className: 'own-video' });
+  v.setAttribute('playsinline', ''); v.referrerPolicy = 'no-referrer';
+  ownVideo = v;
+  let failed = false;
+  const fail = () => { if (failed || ownVideo !== v) return; failed = true; fallback(); };
+  const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
+    if (ownVideo !== v) return;
+    if (r.st !== 'ok') return fail();
+    if (r.kind === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
+      try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
+      catch { return fail(); }
+    } else v.src = r.src;
+    start();
+  }).catch(fail);
+  v.addEventListener('error', fail);
+  // ⏯ 이어보기: 15초 넘게 봤던 영상은 그 자리부터 (끝 20초 전까지만)
+  v.addEventListener('loadedmetadata', () => { const p = watchPos[c.href]; if (p > 15 && p < v.duration - 20) v.currentTime = p; });
+  let last = 0;
+  v.addEventListener('timeupdate', () => {
+    if (Date.now() - last < 5000) return; last = Date.now();
+    watchPos[c.href] = v.currentTime > v.duration - 20 ? 0 : Math.floor(v.currentTime);
+    const ks = Object.keys(watchPos); if (ks.length > 300) delete watchPos[ks[0]];
+    store.set('ms.pos', watchPos);
+  });
+  return v;
+}
 function closePvModal(fromBack = false) {
   const m = $('pvModal');
   if (!m) return;
   if (!fromBack) ovPop('modal');
   finishWatch();
+  if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
   m.remove();
   document.body.style.overflow = '';
   pvSig = ''; renderPreview();     // 본 영상 표시 반영
@@ -6932,6 +6973,7 @@ function openPvModal(idx) {
   const emb = toEmbed(c.href);
   if (!emb) { const w = window.open(c.href, '_blank'); if (w) try { w.opener = null; } catch {} markSeen(c.href); return; }
   pvNow = idx;
+  if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
   finishWatch(); watchNow = { href: c.href, title: c.title, site: c.label || c.site, t: Date.now() }; rememberWatch(c);
   markSeen(c.href);
   let m = $('pvModal');
@@ -6956,8 +6998,12 @@ function openPvModal(idx) {
   pl.className = 'player on';
   const f = document.createElement('iframe');
   if (adBlockOn) f.setAttribute('sandbox', AD_SANDBOX);   // 주소를 넣기 전에 걸어야 적용됨
-  f.src = emb; f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'no-referrer';
-  pl.appendChild(f);
+  f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'no-referrer';
+  // v12.5: XVideos·XNXX·XHamster는 우리 플레이어 (장면 이동·±10초·이어보기·끝나면 다음) · 안 되면 원래 임베드
+  const own = ownPlayable(c.href);
+  let vid = null;
+  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); }); pl.appendChild(vid); }
+  else { f.src = emb; pl.appendChild(f); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
@@ -6970,7 +7016,26 @@ function openPvModal(idx) {
   });
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮ 이전', () => nav(-1)), fav, btn('⏭ 다음', () => nav(1)));
-  m.replaceChildren(bar, pl, row, playerExtras(c, nav), site,
+  // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
+  const scenes = Object.assign(document.createElement('div'), { className: 'pvm-scenes' });
+  const isEp = /eporner\./.test(emb);
+  const renderScenes = () => {
+    const len = vid && isFinite(vid.duration) && vid.duration > 0 ? vid.duration : durSec(c.dur);
+    const go = t => { if (vid) { vid.currentTime = t; vid.play().catch(() => {}); } else if (isEp) { f.src = emb.replace(/[?#].*$/, '') + '?t=' + Math.floor(t); } };
+    const can = !!vid || isEp;
+    const kids = [];
+    if (can && len > 0) {
+      const n = len > 1800 ? 12 : len > 600 ? 10 : 6;
+      for (let i = 0; i < n; i++) { const t = Math.floor(len * i / n); const b = Object.assign(document.createElement('button'), { type: 'button', textContent: (i ? '' : '▶ ') + fmtSec(t) }); b.addEventListener('click', () => go(t)); kids.push(b); }
+    }
+    if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
+    if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·Eporner만 돼요)' }));
+    else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
+    scenes.replaceChildren(...kids);
+  };
+  renderScenes();
+  if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
+  m.replaceChildren(bar, pl, scenes, row, playerExtras(c, nav), site,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)

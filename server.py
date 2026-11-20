@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.0'
+SERVER_VERSION = '4.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1083,6 +1083,39 @@ def codes_loop():
         time.sleep(600)   # 10분마다 깨어나서 한 시간 지났으면 새로 읽음
 
 
+# 4.1: 🎬 영상 파일 주소 — 우리 플레이어로 재생해서 장면 이동·±10초·이어보기·끝나면 다음
+#   실측: XVideos·XNXX(mp4), XHamster(HLS)는 재생·이동 됨 / Pornhub HLS는 조각을 막아서 안 됨 → 그 외 사이트는 지금처럼 임베드
+SRC_RULES = [
+    (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
+    (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
+]
+_src_cache = OrderedDict()
+
+
+def video_src(url):
+    host = (urlsplit(url).hostname or '').lower()
+    rules = next((r for hre, r in SRC_RULES if hre.search(host)), None)
+    if not rules or not host_ok(url):
+        return {'st': 'no'}
+    hit = _src_cache.get(url)
+    if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
+        return hit[1]
+    try:
+        code, html_, _ = fetch(url)
+    except Exception:
+        return {'st': 'err'}
+    out = {'st': 'no'}
+    for kind, rx in rules:
+        m = rx.search(html_)
+        if m:
+            out = {'st': 'ok', 'kind': kind, 'src': m.group(1).replace('\\/', '/')}
+            break
+    _src_cache[url] = (time.time(), out)
+    while len(_src_cache) > 200:
+        _src_cache.popitem(last=False)
+    return out
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -1152,6 +1185,9 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            return self.send_bytes('application/json', json.dumps(video_src(u)).encode())
         if p.path == '/img':
             return self.proxy_img((urllib.parse.parse_qs(p.query).get('u') or [''])[0])
         if p.path != '/check':
