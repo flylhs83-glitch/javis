@@ -547,6 +547,9 @@
   .code-detail pre { white-space: pre-wrap; font-family: inherit; color: var(--muted); margin: 6px 0; }
   .code-detail .links a { margin-right: 10px; }
   .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
+  .code-row .skip-src { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .code-row .skip-src a { color: var(--accent2); }
+  .code-row.compact .ko.skip { white-space: normal; }
   .code-row .ko.memo { color: #ffd27a; }
   .code-row .ko.kw { font-weight: 400; color: #ddd; }
   .code-row .ko.skip { font-weight: 400; font-size: 12px; color: var(--muted); }
@@ -2056,7 +2059,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.5', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.6', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7965,11 +7968,16 @@ function codeDesc(it) {
 // v13.5: 자동 설명을 만들지 않는 제목 (사용자가 ✏ 직접 씀)
 function codeSkipWhy(it) {
   const t = it.title || '';
-  if (KO_SKIP_RE.test(t)) return '미성년 연상·학교 설정';
-  if (KO_NONCON_RE.test(t)) return '비동의 설정';
-  if (KO_FAMILY_RE.test(t)) return '가족 설정';
+  const hit = (re, cat) => { const w = [...new Set((t.match(new RegExp(re.source, 'gi')) || []))].slice(0, 3); return `${cat} (제목에 ${w.map(x => `'${x}'${SKIP_MEAN[x] ? '=' + SKIP_MEAN[x] : ''}`).join(' · ')})`; };
+  if (KO_SKIP_RE.test(t)) return hit(KO_SKIP_RE, '미성년 연상·학교 설정');
+  if (KO_NONCON_RE.test(t)) return hit(KO_NONCON_RE, '비동의 설정');
+  if (KO_FAMILY_RE.test(t)) return hit(KO_FAMILY_RE, '가족 설정');
   return it.ko_skip ? '설명 안 함' : '';
 }
+// v13.6: 걸린 말의 뜻 (왜 직접 입력인지 바로 알게)
+const SKIP_MEAN = { '制服': '교복', 'J系': '여고생 풍', '娘': '여자아이·딸', 'メスガキ': '건방진 어린 여자애(속어)', 'ロリ': '로리', '少女': '소녀', '女子校': '여학교', '学園': '학교', '教室': '교실', '放課後': '방과 후', '部活': '동아리 활동', '保健室': '보건실', '担任': '담임', '教え子': '제자', '学生': '학생', '生徒': '학생', '女子校生': '여고생', '女子高生': '여고생',
+  '義母': '의붓엄마·시어머니', '義父': '의붓아빠·시아버지', '義姉': '의붓누나·시누이', '義妹': '의붓여동생', '連れ子': '재혼으로 데려온 자식', '近親': '근친', '息子': '아들', '母親': '엄마', '姉妹': '자매', '叔母': '이모·고모', '伯母': '이모·고모',
+  '監禁': '감금', '拉致': '납치', '痴漢': '치한', '睡眠': '수면', '昏睡': '혼수', '泥酔': '만취', '催眠': '최면', '洗脳': '세뇌', '脅迫': '협박', 'レイプ': '강간', '強姦': '강간', '輪姦': '윤간', '凌辱': '능욕', '鬼畜': '귀축' };
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
 let codesClicked = store.get('ms.codesClicked', {});
@@ -8155,6 +8163,12 @@ function renderCodes() {
     row.append(tog(Object.assign(document.createElement('span'), { className: 'fold', textContent: open ? '▲' : '▼', title: open ? '접기' : '펼치기' })));
     if (it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo })));   // v13.1: 내가 쓴 설명이 맨 위
     if (dt && !(it.memo && dk !== 'skip')) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko ' + (it.memo ? 'skip' : dk), textContent: dt })));
+    if (dk === 'skip' && it.codes[0]) {   // v13.6: 줄거리는 원문 작품 정보에서 직접
+      const src = Object.assign(document.createElement('span'), { className: 'skip-src' });
+      src.append('원문 작품 정보: ', Object.assign(document.createElement('a'), { href: 'https://javdb.com/search?q=' + encodeURIComponent(it.codes[0]) + '&f=all', target: '_blank', rel: 'noopener noreferrer', textContent: 'JavDB ↗' }));
+      if (it.link) src.append(' · ', Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));
+      row.append(src);
+    }
     if (!dt && !it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko kw', textContent: it.title })));
     if (!open) return row;   // 접힌 줄: 품번 + 한 줄 설명만
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
