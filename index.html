@@ -252,6 +252,8 @@
   @media (min-width: 600px) { .pv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .pv-th video.pv-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .pvm-row .on { border-color: var(--accent2); color: var(--accent2); }
+  .pv-nocode { margin: 8px 0; padding: 10px; border-radius: 10px; background: #1a1f28; line-height: 1.5; }
+  .pv-nocode a { color: var(--accent2); }
   .pvm-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .pvm-scenes button { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
   .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
@@ -2028,7 +2030,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.5', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.6', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6696,7 +6698,20 @@ function previewData() {
   }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
-  return { cards, nSites: lists.length, hidden, notJp };
+  // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
+  let codeMiss = 0;
+  if (!trendActive()) {
+    const res = findCodes($('keyword').value).map(codeRe).filter(Boolean);
+    if (res.length) { const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href)))); codeMiss = cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
+  }
+  return { cards, nSites: lists.length, hidden, notJp, codeMiss };
+}
+// 품번 → 정확히 그 품번만 맞는 정규식 (앞 0은 있어도 없어도: SSIS-123 = SSIS123 = ssis_123 · 다른 글자가 앞에 붙은 건 안 됨: ANKK-002 ≠ NKK-002)
+function codeRe(code) {
+  const m = String(code).match(/^(.*?)[-_ ]?(\d+)$/);
+  if (!m || !m[1]) return null;
+  const pre = m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-_ ]+/g, '[-_ ]?');
+  return new RegExp('(?<![a-z])' + pre + '[-_ ]?0*' + String(+m[2]) + '(?!\\d)', 'i');
 }
 // 검색 주제 말: 고른 단어들의 영어·일본어·중국어 (sex·uncensored·hardcore처럼 어디에나 붙는 말은 빼고)
 const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
@@ -7086,7 +7101,7 @@ function renderPreview() {
 function renderPreview0() {
   const box = $('pvBox');
   if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
-  const { cards: allCards, nSites, hidden, notJp } = previewData();
+  const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();
   // 👁 본 영상 숨기기 · 사이트 하나만 · 정렬
@@ -7097,9 +7112,17 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
+  if (!allCards.length && codeMiss) {   // v12.6: 품번은 맞는 영상이 하나도 없음 → 아직 안 올라옴
+    const code = findCodes($('keyword').value)[0] || '', it = codesData && codesData.items.find(x => x.codes.some(c => c.toLowerCase() === code.toLowerCase()));
+    const p = Object.assign(document.createElement('div'), { className: 'pv-nocode' });
+    p.append(`🔎 ${code.toUpperCase()} 영상은 아직 어느 사이트에도 없어요. 숫자만 같은 다른 작품 ${codeMiss}개는 뺐어요.`);
+    if (it) { p.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: `🗂 품번 모음: ${[codeDesc(it)[1], it.label, ...(it.dates || [])].filter(Boolean).join(' · ')} — 발매 전이거나 막 나온 작품이면 며칠 뒤에 올라와요.` }));
+      if (it.link) p.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA에서 보기 ↗' })); }
+    box.replaceChildren(p); return;
+  }
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
   const head = document.createElement('div');
   head.className = 'pv-head';
@@ -7193,7 +7216,7 @@ function renderPreview0() {
   if (dropBtn) dropBtn.addEventListener('click', () => { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; dropBtn.disabled = true; checkResults(); });       // 재생 창의 이전/다음 순서
   const summary = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-summary', textContent: [
     pvMin ? `맛보기 ${pvMin}분↓ 제외` : '', +curFilter().dur ? '⏱ 길이 필터' : '', pvHideSeen ? '본 영상 숨김' : '', !pvInline ? '앱 재생 끔' : '', pvBlur ? '흐리게' : '',
-    hidden ? `${hidden}개 숨김` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
+    hidden ? `${hidden}개 숨김` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
   summary.addEventListener('click', () => { pvSetOpen = true; store.set('ms.pvSetOpen', true); pvSig = ''; renderPreview(); });
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
