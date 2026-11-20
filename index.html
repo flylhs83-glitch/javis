@@ -253,6 +253,10 @@
   .pv-th video.pv-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .pvm-row .on { border-color: var(--accent2); color: var(--accent2); }
   .pv-nocode { margin: 8px 0; padding: 10px; border-radius: 10px; background: #1a1f28; line-height: 1.5; }
+  .pv-nocode .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+  .pv-nocode .on { border-color: var(--accent2); color: var(--accent2); }
+  .pv-alt-h { margin: 14px 0 6px; font-weight: 700; color: #ffb37a; }
+  .pv-cm { margin: 14px 0; }
   .pv-nocode a { color: var(--accent2); }
   .pvm-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .pvm-scenes button { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
@@ -817,6 +821,7 @@
   <button type="button" data-go="top"><b>🔍</b>검색</button>
   <button type="button" data-go="pv"><b>▦</b>미리보기</button>
   <button type="button" data-go="sites"><b>☰</b>사이트</button>
+  <button type="button" data-go="codes"><b>🗂</b>품번</button>
   <button type="button" data-go="fav"><b>♥</b><span>찜<span id="navFavN" class="n" hidden></span></span></button>
   <button type="button" data-go="set"><b>⚙</b>설정</button>
 </nav>
@@ -2030,7 +2035,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.6', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.7', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6700,7 +6705,7 @@ function previewData() {
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
-  if (!trendActive()) {
+  if (!trendActive() && !pvShowCodeMiss) {
     const res = findCodes($('keyword').value).map(codeRe).filter(Boolean);
     if (res.length) { const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href)))); codeMiss = cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   }
@@ -7112,17 +7117,10 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
-  if (!allCards.length && codeMiss) {   // v12.6: 품번은 맞는 영상이 하나도 없음 → 아직 안 올라옴
-    const code = findCodes($('keyword').value)[0] || '', it = codesData && codesData.items.find(x => x.codes.some(c => c.toLowerCase() === code.toLowerCase()));
-    const p = Object.assign(document.createElement('div'), { className: 'pv-nocode' });
-    p.append(`🔎 ${code.toUpperCase()} 영상은 아직 어느 사이트에도 없어요. 숫자만 같은 다른 작품 ${codeMiss}개는 뺐어요.`);
-    if (it) { p.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: `🗂 품번 모음: ${[codeDesc(it)[1], it.label, ...(it.dates || [])].filter(Boolean).join(' · ')} — 발매 전이거나 막 나온 작품이면 며칠 뒤에 올라와요.` }));
-      if (it.link) p.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA에서 보기 ↗' })); }
-    box.replaceChildren(p); return;
-  }
+  if (!allCards.length && codeMiss) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
   const head = document.createElement('div');
   head.className = 'pv-head';
@@ -7206,6 +7204,7 @@ function renderPreview0() {
   }
   const grid = document.createElement('div');
   grid.className = 'pv-grid';
+  if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
   for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
   pvList = [...unc.cards.slice(0, pvLimit), ...cards];
   const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
@@ -7384,6 +7383,7 @@ const NAV = {
   sites: () => goTo(document.querySelector('h2[data-target="intlLinks"]')),
   fav: () => { if (!$('playerBox').classList.contains('open')) openSection('playerBox', true); setTimeout(() => goTo($('watchList').previousElementSibling || $('watchList')), 50); },
   set: () => { $('toolsBox').open = true; $('setBox').open = true; goTo($('setBox')); },
+  codes: () => { $('codesBox').open = true; goTo($('codesBox')); },   // v12.7
 };
 document.querySelectorAll('#bottomNav button').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
 function updateNavFav() {
@@ -7915,6 +7915,97 @@ function codeDetail(it) {
   box.append(links);
   return box;
 }
+/* ───────── v12.7: 품번이 아직 없을 때 ─────────
+   ① 없음 (품번 모음에 있으면 발매일) ② 🎯 같은 시리즈(품번 앞글자 같은 다른 번호) ③ 💡 같은 내용(제목 핵심어) ④ 👩 같은 배우
+   ⑤ ⏰ 나오면 알려줘 (앱을 열 때 JAV 사이트 몇 곳에서 확인) ⑥ 숫자만 같은 다른 품번은 접어 둠 */
+let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false;
+let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]
+const altJav = () => trendSites(['javLinks']).filter(s => !/\{tag|\{dash/.test(s.search) && s.lang === 'ja' || s.jav && !/\{tag|\{dash/.test(s.search)).slice(0, 8);
+function codeItem(code) { return codesData && codesData.items.find(x => x.codes.some(c => c.toLowerCase() === code.toLowerCase())); }
+function altPlan(code) {
+  const plan = [], pre = (code.match(/^[a-z]+(?=[-_ ]?\d)/i) || [''])[0], it = codeItem(code), jav = altJav();
+  if (pre.length >= 2 && !/^(fc|n|k)$/i.test(pre)) plan.push({ name: `🎯 같은 시리즈 ${pre.toUpperCase()}`, urls: jav.map(s => siteHref(s, pre, pre, false)), inc: new RegExp('(?<![a-z])' + pre + '[-_ ]?\\d{2,5}', 'i'), exc: codeRe(code) });
+  if (it && codeDesc(it)[0] !== 'skip') {
+    const kws = jaKeywords(it.title).slice(0, 3);
+    if (kws.length) { const [en, ja] = comboQueries(kws.join(' ')); if (en) plan.push({ name: '💡 같은 내용: ' + kws.join(' '), urls: [...jav.slice(0, 5).map(s => siteHref(s, en, ja, false)), ...trendSites(['intlLinks']).slice(0, 3).map(s => siteHref(s, 'japanese ' + en, null, false))] }); }
+    for (const [ko] of titleActs(it.title).slice(0, 1)) { const a = [...ACTRESSES_JP, ...ACTRESSES_WEST].find(x => compactKo(x[0]) === compactKo(ko)); if (a) plan.push({ name: '👩 ' + a[0], urls: jav.slice(0, 5).map(s => siteHref(s, a[1], a[2] || null, false)) }); }
+  }
+  return plan;
+}
+async function altRun(code) {
+  if (altKey === code) return;
+  altKey = code; altPlanNow = altPlan(code); altStamp++;
+  const urls = [...new Set(altPlanNow.flatMap(p => p.urls))].filter(u => !resInfo[u] || resInfo[u].st === 'unk');
+  urls.forEach(u => resInfo[u] = { st: 'wait' });
+  let i = 0;
+  const worker = async () => { while (i < urls.length && altKey === code) { const u = urls[i++];
+    try { const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json()); resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '' }; } catch { resInfo[u] = { st: 'unk' }; }
+    altStamp++; schedulePreview(); } };
+  await Promise.all(Array.from({ length: 8 }, worker));
+}
+function altCards(p) {
+  const seen = new Set(), out = [];
+  const lists = p.urls.map(u => [u, srcItems(u)]), max = Math.max(0, ...lists.map(x => x[1].length));
+  for (let i = 0; i < max && out.length < 12; i++) for (const [u, items] of lists) {   // 사이트를 번갈아 (한 곳이 다 차지하지 않게)
+    const it = items[i]; if (!it) continue;
+    const t = (it.orig || '') + ' ' + it.title + ' ' + it.href, k = pvKey(it.title) || it.href;
+    if (seen.has(k) || (p.inc && !p.inc.test(t)) || (p.exc && p.exc.test(t))) continue;
+    seen.add(k); out.push({ ...it, site: siteOfUrl(u), label: siteOfUrl(u), sites: [siteOfUrl(u)] });
+  }
+  return out.slice(0, 12);
+}
+const siteOfUrl = u => (ALL_SITES.find(s => { try { return new URL(baseOf(s)).hostname === new URL(u).hostname; } catch { return false; } }) || {}).name || hostOf(u);
+function noCodeView(codeMiss) {
+  const code = findCodes($('keyword').value)[0] || '', it = codeItem(code);
+  altRun(code);
+  const out = [];
+  const head = Object.assign(document.createElement('div'), { className: 'pv-nocode' });
+  head.append(Object.assign(document.createElement('b'), { textContent: `🔎 ${code.toUpperCase()} — 아직 없음` }));
+  if (it) head.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: [codeDesc(it)[1], it.label, ...(it.dates || [])].filter(Boolean).join(' · ') + ' — 발매 전이거나 막 나온 작품이면 며칠 뒤에 올라와요.' }));
+  const row = Object.assign(document.createElement('div'), { className: 'acts' });
+  const w = waitCodes.find(x => x.code === code.toUpperCase());
+  const wb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (w ? ' on' : ''), textContent: w ? '⏰ 기다리는 중 (나오면 알려줘요)' : '⏰ 나오면 알려줘' });
+  wb.addEventListener('click', () => { toggleWait(code); pvSig = ''; renderPreview(); });
+  row.append(wb);
+  if (it && it.link) row.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));
+  head.append(row); out.push(head);
+  const all = [];
+  for (const p of altPlanNow) {
+    const cs = altCards(p), wait = p.urls.some(u => (resInfo[u] || {}).st === 'wait');
+    out.push(Object.assign(document.createElement('div'), { className: 'pv-alt-h', textContent: `${p.name}${cs.length ? ' · ' + cs.length : wait ? ' · 찾는 중…' : ' · 없음'}` }));
+    if (cs.length) { const g = Object.assign(document.createElement('div'), { className: 'pv-grid' }); cs.forEach(c => g.appendChild(pvCard(c, c.label))); out.push(g); all.push(...cs); }
+  }
+  if (!altPlanNow.length) out.push(Object.assign(document.createElement('p'), { className: 'hint', textContent: '추천할 시리즈·내용 정보가 없는 품번이에요.' }));
+  pvList = all;
+  const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-cm', textContent: `숫자만 같은 다른 품번 ${codeMiss}개 보기` });
+  more.addEventListener('click', () => { pvShowCodeMiss = true; pvSig = ''; renderPreview(); });
+  out.push(more);
+  return out;
+}
+function toggleWait(code) {
+  code = code.toUpperCase();
+  waitCodes = waitCodes.some(x => x.code === code) ? waitCodes.filter(x => x.code !== code) : [{ code, t: Date.now() }, ...waitCodes].slice(0, 30);
+  store.set('ms.waitCodes', waitCodes);
+}
+// ⏰ 앱을 열 때 기다리는 품번 확인 (6개까지 · JAV 사이트 4곳씩) → 나왔으면 🔥 버튼에 표시
+setTimeout(async () => {
+  if (!RES_OK) return;
+  const todo = waitCodes.filter(x => !x.found).slice(0, 6), jav = altJav().slice(0, 4);
+  for (const w of todo) {
+    const re = codeRe(w.code); if (!re) continue;
+    for (const s of jav) {
+      try { const r = await fetch('/check?u=' + encodeURIComponent(siteHref(s, w.code, w.code, false))).then(x => x.json());
+        if ((r.items || []).some(i => re.test((i.orig || '') + ' ' + i.title + ' ' + i.href))) { w.found = Date.now(); break; } } catch {}
+    }
+  }
+  store.set('ms.waitCodes', waitCodes);
+  const got = waitCodes.filter(x => x.found);
+  for (const w of got) {
+    const b = Object.assign(document.createElement('span'), { className: 'new-badge', textContent: `🆕 ${w.code} 나왔어요` });
+    b.addEventListener('click', e => { e.stopPropagation(); $('keyword').value = w.code; waitCodes = waitCodes.filter(x => x.code !== w.code); store.set('ms.waitCodes', waitCodes); b.remove(); afterPick(); });
+    $('trendBtn').querySelector('small').append(' · ', b);
+  }
+}, 4000);
 function renderCodes() {
   if (!codesData) return;
   const kinds = codesData.kinds || {}, KN = { '': '구분 없음', new: '🆕 신규', pop: '⭐ 인기' };
@@ -7945,7 +8036,8 @@ function renderCodes() {
     b.addEventListener('click', () => { codesLab = k; renderCodes(); });
     return b;
   });
-  $('codesTools').replaceChildren(sel, hs, Object.assign(document.createElement('div'), { className: 'labs' }));
+  const waits = waitCodes.map(w => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab', textContent: (w.found ? '🆕 ' : '⏰ ') + w.code + ' ✕', title: '기다리는 품번 · 누르면 빼기' }); b.addEventListener('click', () => { toggleWait(w.code); renderCodes(); }); return b; });
+  $('codesTools').replaceChildren(sel, hs, ...waits, Object.assign(document.createElement('div'), { className: 'labs' }));
   $('codesTools').lastChild.append(...chips);
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
@@ -7970,6 +8062,7 @@ function renderCodes() {
     const info = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: 'ℹ 자세히' });
     info.addEventListener('click', () => { const d = row.querySelector('.code-detail'); if (d) d.remove(); else row.append(codeDetail(it)); });
     act.append(info);
+    { const c0 = it.codes[0]; if (c0) { const on = waitCodes.some(x => x.code === c0.toUpperCase()); const wb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (on ? ' on' : ''), textContent: on ? '⏰ 기다리는 중' : '⏰ 나오면 알려줘' }); wb.addEventListener('click', () => { toggleWait(c0); renderCodes(); }); act.append(wb); } }
     const sim = dk === 'skip' ? [] : jaKeywords(it.title).slice(0, 3);
     if (sim.length) { const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔎 비슷한 작품: ' + sim.join(' ') });
       sb.addEventListener('click', () => { $('keyword').value = sim.join(' '); afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); }); act.append(sb); }
