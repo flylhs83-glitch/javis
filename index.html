@@ -529,6 +529,14 @@
   .codes-tools .labs { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
   .codes-tools .lab { padding: 3px 9px; border-radius: 12px; border: 1px solid var(--line); background: #151a22; color: var(--text); font-size: 12px; }
   .codes-tools .lab.on, .codes-tools .on { border-color: var(--accent2); color: var(--accent2); }
+  #codesList { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+  .code-row { position: relative; }
+  .code-row .fold { position: absolute; right: 2px; top: 10px; font-size: 11px; color: var(--muted); padding: 4px 6px; cursor: pointer; }
+  .code-row.compact { padding: 6px 22px 6px 0; }
+  .code-row.compact .cd { font-size: 13px; padding: 1px 7px; }
+  .code-row.compact .ko { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; margin-top: 3px; cursor: pointer; }
+  .codes-more { width: 100%; margin: 8px 0; }
+  .codes-tools .srcs { margin-top: 2px; }
   .codes-add { margin: 6px 0; } .codes-add textarea { width: 100%; box-sizing: border-box; margin: 6px 0; background: #111; color: inherit; border: 1px solid #333; border-radius: 8px; padding: 8px; }
   .codes-acc .kind { padding: 0 6px; font-size: 12px; margin-right: 4px; }
   .code-row .cd.seen { opacity: .6; }
@@ -2048,7 +2056,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.2', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.3', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7954,6 +7962,8 @@ function codeDesc(it) {
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
 let codesClicked = store.get('ms.codesClicked', {});
+let codesShow = 30, codesSrc = '', codesKey = '';   // v13.3: 30개씩 · 출처(계정·묶음)만 보기
+const codesOpenRows = new Set();                    // 펼친 줄
 const codePrefix = c => (c.match(/^[A-Z]+/) || [''])[0];
 const relKey = it => { const m = (it.dates || []).join(' ').match(/(\d{1,2})\/(\d{1,2})/); if (!m) return ''; const y = (it.at || '').slice(0, 4) || String(new Date().getFullYear()); return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`; };
 function codeClick(c) {
@@ -8103,14 +8113,24 @@ function renderCodes() {
   const waits = waitCodes.map(w => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab', textContent: (w.found ? '🆕 ' : '⏰ ') + w.code + ' ✕', title: '기다리는 품번 · 누르면 빼기' }); b.addEventListener('click', () => { toggleWait(w.code); renderCodes(); }); return b; });
   $('codesTools').replaceChildren(sel, hs, ...waits, Object.assign(document.createElement('div'), { className: 'labs' }));
   $('codesTools').lastChild.append(...chips);
+  { const sc = new Map(); for (const it of all) for (const a of (it.accs || [it.acc])) sc.set(a, (sc.get(a) || 0) + 1);
+    if (codesSrc && !sc.has(codesSrc)) codesSrc = '';
+    if (sc.size > 1) { const row = Object.assign(document.createElement('div'), { className: 'labs srcs' });
+      row.append(...[['', '📮 모든 출처'], ...[...sc].map(([a, n]) => [a, `${all.find(x => (x.accs || [x.acc]).includes(a))?.manual ? '✍ ' : '@'}${a} ${n}`])].map(([k, t]) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesSrc === k ? ' on' : ''), textContent: t });
+        b.addEventListener('click', () => { codesSrc = k; renderCodes(); }); return b; }));
+      $('codesTools').append(row); } }
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
     && (!codesLab || it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab))
-    && (!codesHideSeen || !it.codes.some(c => codesClicked[c])));
+    && (!codesHideSeen || !it.codes.some(c => codesClicked[c]))
+    && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc)));
+  { const k = [q, codesLab, codesSrc, codesSort, codesHideSeen].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
   else if (codesSort === 'label') items = [...items].sort((x, y) => (x.label || '~').localeCompare(y.label || '~') || (x.codes[0] || '').localeCompare(y.codes[0] || ''));
-  $('codesList').replaceChildren(...(items.length ? items.slice(0, 300).map(it => {
-    const row = Object.assign(document.createElement('div'), { className: 'code-row' });
+  $('codesList').replaceChildren(...(items.length ? items.slice(0, codesShow).map(it => {
+    const rk = it.id, open = codesOpenRows.has(rk);
+    const row = Object.assign(document.createElement('div'), { className: 'code-row' + (open ? '' : ' compact') });
     for (const c of it.codes) {
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'cd' + (codesClicked[c] ? ' seen' : ''), textContent: (codesClicked[c] ? '✓ ' : '') + c, title: `${c} 검색 (품번만 — 품번 검색은 다른 말을 붙이면 결과가 줄어요)` });
       b.addEventListener('click', () => codeClick(c));
@@ -8119,8 +8139,12 @@ function renderCodes() {
     const kn = (it.accs || [it.acc]).map(a => kinds[a]).find(Boolean);
     if (kn) row.append(Object.assign(document.createElement('span'), { className: 'kn', textContent: KN[kn] }));
     const [dk, dt] = codeDesc(it);
-    if (it.memo) row.append(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo }));   // v13.1: 내가 쓴 설명이 맨 위
-    if (dt && !(it.memo && dk !== 'skip')) row.append(Object.assign(document.createElement('span'), { className: 'ko ' + (it.memo ? 'skip' : dk), textContent: dt }));
+    const tog = el => { el.addEventListener('click', () => { if (codesOpenRows.has(rk)) codesOpenRows.delete(rk); else codesOpenRows.add(rk); renderCodes(); }); return el; };
+    row.append(tog(Object.assign(document.createElement('span'), { className: 'fold', textContent: open ? '▲' : '▼', title: open ? '접기' : '펼치기' })));
+    if (it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo })));   // v13.1: 내가 쓴 설명이 맨 위
+    if (dt && !(it.memo && dk !== 'skip')) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko ' + (it.memo ? 'skip' : dk), textContent: dt })));
+    if (!dt && !it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko kw', textContent: it.title })));
+    if (!open) return row;   // 접힌 줄: 품번 + 한 줄 설명만
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
     row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', (it.accs || [it.acc]).map(a => it.manual ? '✍ ' + a : '@' + a).join(' ')].filter(Boolean).join(' · ') }));
     const act = Object.assign(document.createElement('div'), { className: 'acts' });
@@ -8139,6 +8163,12 @@ function renderCodes() {
     row.append(act);
     return row;
   }) : [Object.assign(document.createElement('p'), { className: 'hint', textContent: all.length ? '찾는 품번이 없어요.' : '아직 모은 품번이 없어요. ↻ 지금을 눌러 보세요.' })]));
+  if (items.length > codesShow) {
+    const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary codes-more', textContent: `더 보기 (${items.length - codesShow}개 남음)` });
+    more.addEventListener('click', () => { codesShow += 30; renderCodes(); });
+    $('codesList').append(more);
+  }
+  $('codesSum').dataset.n = items.length;
 }
 $('codesBox').addEventListener('toggle', () => { if ($('codesBox').open) loadCodes(); });   // v12.1: 열 때마다 최신 (서버가 한 시간 지났으면 새로 읽음)
 $('recentBox').addEventListener('toggle', renderRecent);
