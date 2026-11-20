@@ -768,6 +768,8 @@
     <b>🔒 잠금 PIN</b> <span class="hint" id="pinInfo"></span>
     <div class="row nowrap"><input type="password" id="pinNew" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리" autocomplete="off"><button id="pinSet" type="button" class="secondary">설정</button><button id="pinOff" type="button" class="secondary">끄기</button></div>
     <p class="hint">켜 두면 앱을 열 때와, 다른 앱에 1분 넘게 있다가 돌아올 때 PIN을 물어요. 이 브라우저 안에만 저장되는 간단한 잠금이에요.</p>
+    <div class="row nowrap"><button id="fpSet" type="button" class="secondary">👆 지문으로 풀기 켜기</button><button id="fpOff" type="button" class="secondary">지문 끄기</button></div>
+    <p class="hint" id="fpInfo"></p>
   </div>
   <label class="check"><input type="checkbox" id="adBlockOn"> 🛡 재생 창 광고 막기 (팝업·다른 페이지로 넘기기 차단 · 어떤 사이트가 재생 안 되면 끄세요)</label>
   <label class="check"><input type="checkbox" id="histOn"> 최근 검색 기록 저장 (검색한 단어 최대 20개 · 빈 검색창을 누르면 떠요)</label>
@@ -2022,7 +2024,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.3', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.4', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8208,14 +8210,52 @@ function lockNow() {
   });
   box.append(Object.assign(document.createElement('div'), { textContent: '자비스', style: 'font-size:22px;font-weight:700' }), inp, msg);
   document.body.appendChild(box); document.body.style.overflow = 'hidden';
-  setTimeout(() => inp.focus(), 50);
+  if (store.get('ms.fp', '') && fpOk()) {   // 👆 지문 먼저 (취소하면 PIN)
+    const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '👆 지문으로 열기' });
+    const go = async () => { msg.textContent = '👆 지문을 대 주세요'; if (await fpUnlock()) { box.remove(); document.body.style.overflow = ''; } else msg.textContent = '지문이 안 됐어요 · PIN을 넣거나 다시 눌러 주세요'; };
+    fb.addEventListener('click', go); box.append(fb); setTimeout(go, 300);
+  } else setTimeout(() => inp.focus(), 50);
 }
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); stopMotion(); }
   else if (hiddenAt && Date.now() - hiddenAt > 60e3) lockNow();
 });
-pinInfo(); lockNow();
+// v12.4: 👆 지문(폰 화면 잠금)으로 풀기 — 브라우저 패스키(WebAuthn) · PIN은 그대로 예비로 남음
+//   패스키는 주소가 이름(localhost)이어야 함: 127.0.0.1·파일로 열면 안 됨
+const fpOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && location.hostname === 'localhost');
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function fpInfo() {
+  const on = !!store.get('ms.fp', '');
+  $('fpInfo').textContent = on ? '👆 지문 켜짐 (안 되면 PIN으로 열어요)'
+    : fpOk() ? '먼저 PIN을 설정한 뒤 켜세요. 폰에 지문(화면 잠금)이 등록돼 있어야 해요.'
+    : location.protocol === 'file:' ? '파일로 연 화면에서는 안 돼요. 자비스 서버 주소 http://localhost:' + (location.port || 8765) + ' 로 열어야 해요.'
+    : location.hostname === '127.0.0.1' ? '주소를 127.0.0.1 대신 http://localhost:' + location.port + ' 로 열어야 해요. (주소가 바뀌면 이 브라우저 기록이 따로라서, 먼저 백업하고 새 주소에서 불러오세요)'
+    : '이 브라우저에서는 지문 잠금을 쓸 수 없어요.';
+}
+$('fpSet').addEventListener('click', async () => {
+  if (!store.get('ms.pin', '')) return alert('먼저 PIN을 설정해 주세요 (지문이 안 될 때 쓰는 예비)');
+  if (!fpOk()) { fpInfo(); return alert($('fpInfo').textContent); }
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: '자비스', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'jarvis', displayName: '자비스' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    store.set('ms.fp', b64(cred.rawId)); fpInfo(); alert('👆 지문 잠금을 켰어요');
+  } catch (e) { alert('지문 등록이 안 됐어요: ' + (e.name || e.message)); }
+});
+$('fpOff').addEventListener('click', () => { if (store.get('ms.fp', '') && confirm('지문 잠금을 끌까요? (PIN은 남아요)')) { store.set('ms.fp', ''); fpInfo(); } });
+async function fpUnlock() {
+  const id = store.get('ms.fp', '');
+  if (!id || !fpOk()) return false;
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: unb64(id) }], userVerification: 'required', timeout: 60000 } });
+    return true;   // 폰이 지문(또는 화면 잠금)을 확인했을 때만 성공함
+  } catch { return false; }
+}
+pinInfo(); fpInfo(); lockNow();
 /* ───────── 빠른 숨김: 🙈 버튼 또는 Esc ───────── */
 function setCover(on) { $('cover').hidden = !on; if (on) document.activeElement?.blur(); }
 $('hideBtn').addEventListener('click', () => setCover(true));
