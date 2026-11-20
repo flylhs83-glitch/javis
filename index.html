@@ -1955,7 +1955,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.4', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.5', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5105,7 +5105,7 @@ function applyHardCmds(hc) {
   }
   $('keyword').value = words.join(' ');
   if (hc.harder || hc.extreme) {   // v11.0: '더 세게' → 🎚 강도 한 단계 올림 ('극한으로'는 💥 극한)
-    hardLv = hc.extreme ? 2 : Math.min(2, hardLv + 1); store.set('ms.hardLv', hardLv); renderHardBar();
+    hardSet = new Set([hc.extreme ? 2 : Math.min(2, Math.max(...hardSet) + 1)]); store.set('ms.hardSet', [...hardSet]); renderHardBar();
   }
   convert();
   if (hc.again) {
@@ -6056,13 +6056,13 @@ async function checkResults() {
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
-  if (run === resRun && hardLv === 3) {
+  if (run === resRun && hardExtra().length) {
     const extra = [];
     for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
       const q = HREF_Q.get(u), info = resInfo[u];
       if (!q || !info || info.st !== 'yes') continue;
       const enc = encodeURIComponent(q), vs = [];
-      for (const lv of [1, 2]) {
+      for (const lv of hardExtra()) {
         const q2 = hardWrapLv(q, null, lv);
         if (q2 === q || !u.includes(enc)) continue;
         const v = u.replace(enc, encodeURIComponent(q2));
@@ -6152,11 +6152,15 @@ const JP_TUBES = [['XVideos', 'en'], ['XNXX', 'jaen'], ['Eporner', 'jaen'], ['Po
 /* ───────── 🎚 강도 (v10.9) ─────────
    기본 · 🔥 하드 · 💥 극한 — 모든 사이트 검색어 끝에 그 나라 말로 강도 말을 붙임 (품번 검색·소설·연결만 한 곳은 그대로)
    결과가 0이면 서버의 ✂(단어 줄여 다시 찾기)가 알아서 넓혀 줌 */
-let hardLv = store.get('ms.hardLv', 0);
+// v11.5: 여러 개 같이 고르기 — 고른 단계 중 가장 낮은 단계로 먼저 찾고, 나머지 단계는 결과가 있는 사이트만 더 찾아서 합침
+let hardSet = new Set(store.get('ms.hardSet', null) || (() => { const o = store.get('ms.hardLv', 0); return o === 3 ? [0, 1, 2] : [o]; })());
+const hardBase = () => Math.min(...hardSet);
+const hardExtra = () => [...hardSet].filter(l => l !== hardBase()).sort();
+function setHardSet(arr) { hardSet = new Set(arr.length ? arr : [0]); store.set('ms.hardSet', [...hardSet]); renderHardBar(); render(); scheduleCheck(); }
 const HARD_ADD = { en: ['', 'hardcore', 'rough hardcore'], ja: ['', 'ハード', 'ハード 激しい'], zh: ['', '激烈', '重口'] };
-// v11.2: 🔀 전체(hardLv 3) — 기본 검색을 하고, 결과가 있는 사이트만 하드·극한으로도 한 번 더 찾아서 미리보기에 합침
+// v11.2: 🔀 전체 — 기본 검색을 하고, 결과가 있는 사이트만 하드·극한으로도 한 번 더 찾아서 미리보기에 합침
 const HARD_VARS = new Map();   // 기본 검색 주소 → [하드 주소, 극한 주소]
-function hardWrap(q, site) { return hardWrapLv(q, site, hardLv === 3 ? 0 : hardLv); }
+function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
 function hardWrapLv(q, site, lv) {
   if (!lv || !q || (site && (site.linkOnly || site.lang === 'ko' || (typeof STORY_SITES !== 'undefined' && STORY_SITES.has(site.name)))) || findCodes(q).length) return q;
   const lg = /[\u3040-\u30ff]/.test(q) ? 'ja' : /[\u4e00-\u9fff]/.test(q) ? 'zh' : HANGUL_RE.test(q) ? '' : 'en';
@@ -6166,12 +6170,20 @@ function hardWrapLv(q, site, lv) {
   return add.length ? q + ' ' + add.join(' ') : q;
 }
 function renderHardBar() {
+  const all = hardSet.size === 3;
+  $('hardBar').setAttribute('role', 'group');
   $('hardBar').replaceChildren(...[[0, '🎚 기본'], [1, '🔥 하드'], [2, '💥 극한'], [3, '🔀 전체']].map(([v, t]) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t, className: (hardLv === v ? 'on' : '') + (v === 2 ? ' lv2' : '') });
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', hardLv === v);
+    const on = v === 3 ? all : hardSet.has(v);
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t, className: (on ? 'on' : '') + (v === 2 ? ' lv2' : '') });
+    b.setAttribute('aria-pressed', on);
     b.title = ['검색어 그대로', '검색어에 hardcore · ハード · 激烈을 붙여요', '검색어에 rough hardcore · ハード 激しい · 重口를 붙여요',
-      '기본 · 하드 · 극한 결과를 모두 합쳐서 보여줘요 (결과가 있는 사이트만 두 번 더 찾아서 조금 오래 걸려요)'][v];
-    b.addEventListener('click', () => { if (hardLv === v) return; hardLv = v; store.set('ms.hardLv', v); renderHardBar(); render(); scheduleCheck(); });
+      '기본 · 하드 · 극한을 모두 켜요 (한 번 더 누르면 기본만) · 여러 개 켜면 결과를 합쳐서 보여줘요'][v];
+    b.addEventListener('click', () => {
+      if (v === 3) return setHardSet(all ? [0] : [0, 1, 2]);
+      const n = new Set(hardSet);
+      if (n.has(v)) { if (n.size === 1) return; n.delete(v); } else n.add(v);   // 하나는 늘 켜져 있게
+      setHardSet([...n]);
+    });
     return b;
   }));
 }
