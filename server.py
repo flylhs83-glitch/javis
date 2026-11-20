@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.5'
+SERVER_VERSION = '3.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -803,7 +803,9 @@ JS_SAFE = "-_.!~*'()"   # 화면(encodeURIComponent)과 같은 방식으로 인�
 
 # 나라 표시 말은 빼지 않음 (빼면 그 나라 칸의 뜻이 없어짐)
 KEEP_WORDS = {'brazilian', 'colombian', 'mexican', 'czech', 'russian', 'ukrainian', 'thai', 'vietnamese', 'pinay', 'japanese', 'chinese', 'korean',
-              'uncensored', '国产', '日本', 'ไทย', 'việt', 'nam', '無修正'}
+              '国产', '日本', 'ไทย', 'việt', 'nam'}
+# 3.6: 어디에나 붙는 꾸밈말 — ✂ 때 이것부터 뺌 (전에는 uncensored를 절대 안 빼서 '지하철'이 대신 빠졌음)
+DROP_FIRST = {'uncensored', '無修正', '流出', 'hardcore', 'rough', 'ハード', '激しい', '激烈', '重口'}
 
 
 def shorter(url, w, keep=None):
@@ -816,6 +818,11 @@ def shorter(url, w, keep=None):
     for f in forms:
         enc = f(words)
         if enc and enc in url:
+            mods = [x for x in words if x.lower() in DROP_FIRST]
+            if mods and keep is None and len(words) > len(mods):   # 0단계: 꾸밈말만 다 빼기 (주제 말은 그대로)
+                core = [x for x in words if x.lower() not in DROP_FIRST]
+                first = url.replace(enc, f(core), 1)
+                return [first] + [url.replace(enc, f(words[:i] + words[i + 1:]), 1) for i, x in enumerate(words) if x.lower() not in KEEP_WORDS and x.lower() not in DROP_FIRST][:3]
             fixed = [x for x in words if x.lower() in KEEP_WORDS]
             free = [i for i, x in enumerate(words) if x.lower() not in KEEP_WORDS]
             if len(free) < 2:
@@ -846,7 +853,9 @@ def check(url, ctl, orig=False, w=''):
             with ThreadPoolExecutor(len(alts)) as ex:
                 got = [(a, r2) for a, r2 in zip(alts, ex.map(cached_judge, alts)) if r2['st'] == 'yes']
             if got:
-                a, r2 = max(got, key=lambda x: len(x[1].get('items', [])))
+                # 꾸밈말이 있었으면 '꾸밈말만 뺀 검색'(맨 앞 후보)이 5개 이상일 때 그걸 씀 — 주제 말을 지키려고
+                first_ok = keep is None and any(x.lower() in DROP_FIRST for x in w.split()) and got[0][0] == alts[0] and len(got[0][1].get('items', [])) >= 5
+                a, r2 = got[0] if first_ok else max(got, key=lambda x: len(x[1].get('items', [])))
                 return {**r2, 'alt': a}
     # '없음' 판정은 대조 검색(흔한 단어)이 '있음'으로 나올 때만 믿음
     # → 사이트 주소 형식이 바뀌었거나 봇 차단으로 404가 나는 경우를 '없음'으로 잘못 숨기지 않게

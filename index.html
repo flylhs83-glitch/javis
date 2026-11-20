@@ -1955,7 +1955,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.2', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.3', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6357,9 +6357,25 @@ function previewData() {
     cards.push(c);
   }
   }
-  // 🔓 노모일 때: 제목에 노모 표시(無修正·uncensored 등)가 있는 영상을 앞으로 (빼지는 않음 — 표시 없는 노모도 많아서)
-  if (nomo) { const a = cards.filter(c => UNC_TITLE.test(c.orig || c.title)); if (a.length && a.length < cards.length) { const b = cards.filter(c => !UNC_TITLE.test(c.orig || c.title)); cards.length = 0; cards.push(...a, ...b); } }
+  // v11.3: 검색 주제(지하철·사무실처럼 고른 단어)가 제목에 있는 영상을 먼저 → 그 안에서 노모면 무수정 표시 영상을 앞으로
+  //   (전에는 노모일 때 'uncensored' 제목이면 주제와 상관없이 다 앞으로 와서 '지하철섹스'에 지하철 영상이 뒤로 밀렸음)
+  const core = coreTerms();
+  const tier = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return (core.length && core.some(w => t.includes(w)) ? 0 : 2) + (nomo && !UNC_TITLE.test(c.orig || c.title) ? 1 : 0); };
+  if (core.length || nomo) { const ranked = cards.map((c, i) => [c, tier(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...ranked); }
   return { cards, nSites: lists.length, hidden, notJp };
+}
+// 검색 주제 말: 고른 단어들의 영어·일본어·중국어 (sex·uncensored·hardcore처럼 어디에나 붙는 말은 빼고)
+const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
+  'セックス', 'ハード', '激しい', '無修正', '流出', '做爱', '激烈', '重口', '国产', 'public']);
+let _coreKey = '', _core = [];
+function coreTerms() {
+  const key = parts.map(p => p.src + p.sel).join('|');
+  if (key === _coreKey) return _core;
+  const out = new Set();
+  for (const p of parts) for (const ph of [p.opts[p.sel], JA_DICT[p.src], ZH_DICT[p.src]]) for (const w of (ph || '').toLowerCase().split(/\s+/))
+    if (w.length >= 2 && !GENERIC_TERMS.has(w)) out.add(w);
+  _coreKey = key; _core = [...out];
+  return _core;
 }
 // 결과 제목에 자주 나온 표현 → 사전의 한글 단어로 되돌려서 '추가하면 좋은 말' 추천
 const memoBy = fn => { let k = null, v = null; return cards => { const key = $('english').value + '|' + cards.length + '|' + (cards[0] || {}).href + '|' + (cards[cards.length - 1] || {}).href; if (key !== k) { k = key; v = fn(cards.slice(0, 400)); } return v; }; };
