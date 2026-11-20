@@ -481,7 +481,23 @@
   .mode-bar button { flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 14px; background: #1a1a1a; border: 1px solid #444; color: #bbb; border-radius: 10px; }
   .mode-bar button small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
   .mode-bar button.on { background: #1d2f4a; border-color: var(--accent); color: #fff; font-weight: 600; }
-  .hard-bar button { padding: 6px 4px; font-size: 13px; }   /* v10.9: 🎚 강도 */
+  .hard-bar button { padding: 6px 4px; font-size: 13px; }
+  .mode-bar .leak-btn { flex: 0 0 auto; padding: 9px 10px; }   /* v11.0 */
+  .mode-bar .leak-btn.on { background: #3a2a10; border-color: #e0a33d; color: #fff; font-weight: 600; }
+  .unc-jump { display: block; width: 100%; margin: 2px 0 4px; padding: 6px; font-size: 13px; background: transparent; border: 1px dashed #556; color: var(--accent2); border-radius: 10px; }
+  .cond-box .filter-bar { margin-top: 6px; }
+  .cond-box #filterInfo { margin: 2px 0 0; padding: 0; background: none; border: 0; }
+  .cond-box #filterInfo > summary { font-size: 12px; color: var(--muted); padding: 2px 4px; list-style: none; }
+  .cond-box #moodBar { margin-top: 4px; }
+  .sheet-extra { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  .gloss-box { margin: 18px 0 8px; }
+  .gloss-box input[type=search] { width: 100%; margin: 8px 0 4px; }
+  .gloss-cat { margin: 14px 0 4px; font-weight: 700; color: var(--accent2); }
+  .gloss-item { padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+  .gloss-item b { color: var(--text); }
+  .gloss-item .fx { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .gloss-item .add { margin-left: 6px; padding: 1px 8px; font-size: 12px; border-radius: 999px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; }
+  .gloss-item .d { display: block; font-size: 13px; color: #bbb; }   /* v10.9: 🎚 강도 */
   .hard-bar button.on.lv2 { background: #4a1d1d; border-color: #e0533d; }
   .pv-drop { width: 100%; margin: 4px 0 8px; font-size: 13px; }
   .word.syn-toggle { border-style: dashed; color: var(--muted); }
@@ -525,12 +541,35 @@
 </div>
 <div id="modeBar" class="mode-bar" role="radiogroup" aria-label="무수정 모드">
   <input type="checkbox" id="nomo" checked hidden>
+  <input type="checkbox" id="leakOn" hidden>
   <button type="button" role="radio" data-nomo="0">그냥</button>
   <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
+  <button type="button" id="leakBtn" class="leak-btn" role="checkbox" aria-checked="false" title="일본어로 검색하는 사이트에 流出(모자이크판의 무모자이크 유출)을 붙여요 · 노모와 따로 켜고 꺼요">＋流出 <small>유출</small></button>
 </div>
+<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
+
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
+<div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
+<div class="filter-bar">
+  <select id="fSort" aria-label="정렬">
+    <option value="rel">📈 관련순</option><option value="new">📈 최신순</option><option value="views">📈 조회순</option>
+    <option value="rating">📈 평점순</option><option value="long">📈 길이순</option>
+  </select>
+  <select id="fDur" aria-label="길이">
+    <option value="0">⏱ 모든 길이</option><option value="-3">⏱ ~3분</option><option value="-10">⏱ ~10분</option><option value="10">⏱ 10분+</option><option value="20">⏱ 20분+</option>
+  </select>
+  <label class="hd-toggle"><input type="checkbox" id="fHd"> HD</label>
+</div>
+<div id="filterNote" class="hint"></div>
+<div id="moodBar" class="mood-bar"></div>
+<details id="filterInfo">
+  <summary>ⓘ 필터 지원 사이트 보기</summary>
+  <p class="hint">✓ 지원 · ≈ 비슷한 구간으로 대체 · ✗ 미지원(일반 검색으로 열림). 버튼 왼쪽 위에 ⚙필터 / ⚙일부 / 필터X로도 표시돼요.</p>
+  <div id="filterTable"></div>
+</details>
+</div>
 <div id="sheetDim" class="sheet-dim" hidden></div>
 <div id="wordPanel" class="word-panel sheet" hidden>
   <div class="sheet-head">
@@ -540,6 +579,10 @@
   <div id="catTabs" class="cat-tabs"></div>
   <div id="catWords" class="cat-words"></div>
   <p class="hint" id="catHint"></p>
+  <div class="sheet-extra">   <!-- v11.0: 검색어를 만들어 주는 기능은 단어 패널 안으로 -->
+    <div id="randBar" class="mood-bar"></div>
+    <div id="playBox" class="play-box"></div>
+  </div>
 </div>
 <div id="enLine" class="en-line">
   <button id="enToggle" type="button" class="en-text" aria-expanded="false" title="영어 검색어 · 동의어 고치기"><span id="enLineText">→ 검색어를 넣으면 영어로 바뀌어요</span><small> ✏️</small></button>
@@ -576,32 +619,7 @@
 <div id="tasteBar" class="taste-bar"></div>
 <div id="related" class="related"></div>
 <div id="codeBar" class="code-bar"></div>
-<div class="filter-bar">
-  <select id="fSort" aria-label="정렬">
-    <option value="rel">📈 관련순</option><option value="new">📈 최신순</option><option value="views">📈 조회순</option>
-    <option value="rating">📈 평점순</option><option value="long">📈 길이순</option>
-  </select>
-  <select id="fDur" aria-label="길이">
-    <option value="0">⏱ 모든 길이</option><option value="-3">⏱ ~3분</option><option value="-10">⏱ ~10분</option><option value="10">⏱ 10분+</option><option value="20">⏱ 20분+</option>
-  </select>
-  <label class="hd-toggle"><input type="checkbox" id="fHd"> HD</label>
-</div>
-<div id="filterNote" class="hint"></div>
-<details id="optBox" class="opt-box">
-  <summary>🎲 랜덤 · 🎚 분위기 · 🎮 창의 · ⚙ 옵션</summary>
-<div id="randBar" class="mood-bar"></div>
-<div id="moodBar" class="mood-bar"></div>
-<div id="playBox" class="play-box"></div>
-<label class="check"><input type="checkbox" id="leakOn"><span>유출본 <span class="hint">(일본 사이트에만 流出 추가)</span></span></label>
-<label class="check"><input type="checkbox" id="soundOnly" checked><span>🔊 소리 있는 영상만 <span class="hint">(짤·GIF 숨김)</span></span></label>
-<label class="check"><input type="checkbox" id="sortOn" checked><span>자동 정렬 <span class="hint">(분류 단어를 앞으로)</span></span></label>
-<label class="check"><input type="checkbox" id="jaOn" checked><span>JAV는 일본어로 검색</span></label>
-<details id="filterInfo">
-  <summary>ⓘ 필터 지원 사이트 보기</summary>
-  <p class="hint">✓ 지원 · ≈ 비슷한 구간으로 대체 · ✗ 미지원(일반 검색으로 열림). 버튼 왼쪽 위에 ⚙필터 / ⚙일부 / 필터X로도 표시돼요.</p>
-  <div id="filterTable"></div>
-</details>
-</details>
+
 
 <h2 data-target="krLinks">🇰🇷 한국</h2>
 <div id="krLinks" class="section"></div>
@@ -677,8 +695,11 @@
   <ul id="mirrorList" class="list"></ul>
 </details>
 
-<details>
+<details id="setBox">
   <summary>⚙ 화면 설정 · 백업</summary>
+<label class="check"><input type="checkbox" id="soundOnly" checked><span>🔊 소리 있는 영상만 <span class="hint">(짤·GIF 숨김)</span></span></label>
+<label class="check"><input type="checkbox" id="sortOn" checked><span>자동 정렬 <span class="hint">(분류 단어를 앞으로)</span></span></label>
+<label class="check"><input type="checkbox" id="jaOn" checked><span>JAV는 일본어로 검색</span></label>
   <label class="check"><input type="checkbox" id="descOn" checked> 사이트 버튼에 설명 표시</label>
   <label class="check"><input type="checkbox" id="hidePaid"> 💰 유료 사이트 숨기기 <span class="hint">(FANZA·Clips4Sale·ManyVids·Fansly·AnalVids)</span></label>
   <label class="check"><input type="checkbox" id="tasteOn" checked> 🔥 취향 학습 (자주 쓰는 사이트·단어를 기억해서 추천에 반영)</label>
@@ -695,6 +716,13 @@
   </div>
   <div id="backupMsg" class="hint"></div>
 </details>
+</details>
+
+<details id="glossBox" class="gloss-box">
+  <summary>📚 용어 백과사전 <span class="hint">누르면 펼쳐져요</span></summary>
+  <input type="search" id="glossQ" placeholder="용어 찾기 (예: 노모, 크림파이, NTR)" autocomplete="off">
+  <p class="hint">＋ 가 붙은 말은 눌러서 바로 검색어에 넣을 수 있어요.</p>
+  <div id="glossList"></div>
 </details>
 
 <nav id="bottomNav" class="bottom-nav" aria-label="빠른 이동">
@@ -1905,7 +1933,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '10.9', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.0', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5030,7 +5058,7 @@ function showStatus(unknown, fixed = [], skipped = [], combined = []) {
 }
 
 /* ───────── 🎤 하드 명령 ─────────
-   "더 세게" → 🔥 하드하게 프리셋 / "극한으로" → 극한 단어 2개 + 길이순·20분+ /
+   "더 세게" → 🎚 강도 한 단계 위 / "극한으로" → 극한 단어 2개 + 길이순·20분+ /
    "목구멍까지" → 딥스로트 / "한 번 더" → 📂 다음 사이트 열기. 명령 글자는 검색어에서 빠짐 */
 function parseHardCmds(raw) {
   let t = raw;
@@ -5054,10 +5082,10 @@ function applyHardCmds(hc) {
     $('fSort').value = 'long'; $('fDur').value = '20'; store.set('ms.filter', curFilter());
   }
   $('keyword').value = words.join(' ');
-  if (hc.harder) {
-    const m = MOODS.find(x => x.id === 'hard');
-    if (moodOn !== 'hard') applyMood(m); else convert();
-  } else convert();
+  if (hc.harder || hc.extreme) {   // v11.0: '더 세게' → 🎚 강도 한 단계 올림 ('극한으로'는 💥 극한)
+    hardLv = hc.extreme ? 2 : Math.min(2, hardLv + 1); store.set('ms.hardLv', hardLv); renderHardBar();
+  }
+  convert();
   if (hc.again) {
     const a = document.querySelector('#seqBar a.seq-go');
     if (a) { const w = window.open(a.href, '_blank'); if (w) try { w.opener = null; } catch {} seqIdx++; renderSeqBar(); }
@@ -5269,20 +5297,34 @@ const kwWords = () => $('keyword').value.trim().split(/\s+/).filter(Boolean);   
 function setNomo(on, save = true) {
   $('nomo').checked = !!on;
   if (save) store.set('ms.nomo', !!on);
-  document.querySelectorAll('#modeBar button').forEach(b => { const v = b.dataset.nomo === (on ? '1' : '0'); b.classList.toggle('on', v); b.setAttribute('aria-checked', v); });
+  document.querySelectorAll('#modeBar button[data-nomo]').forEach(b => { const v = b.dataset.nomo === (on ? '1' : '0'); b.classList.toggle('on', v); b.setAttribute('aria-checked', v); });
+  if ($('uncJump')) $('uncJump').hidden = !on;   // v11.0: 노모일 때 '무수정 제작사 칸 ↓' 바로가기
 }
 function syncNomoFromWords() {   // 검색어에 무수정·노모가 있으면 자동으로 🇯🇵 노모
   if (!$('nomo').checked && kwWords().some(w => NOMO_WORDS.includes(w))) { setNomo(true); return true; }
   return false;
 }
 setNomo(store.get('ms.nomo', false), false);   // 기본: 그냥 (아무것도 거르지 않음)
-document.querySelectorAll('#modeBar button').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('#modeBar button[data-nomo]').forEach(b => b.addEventListener('click', () => {
   const on = b.dataset.nomo === '1';
   // '그냥'을 고르면 검색창의 무수정·노모 단어도 같이 뺌 (안 빼면 영어 사이트엔 uncensored가 남아 헷갈림)
   if (!on && kwWords().some(w => NOMO_WORDS.includes(w))) { $('keyword').value = kwWords().filter(w => !NOMO_WORDS.includes(w)).join(' '); afterPick(); }
   setNomo(on); convert();
 }));
 $('nomo').addEventListener('change', render);
+// v11.0: ＋流出 (예전 옵션 칸 '유출본' 체크) — 노모와 따로 켜고 끔 · 상태 기억
+function setLeak(on) {
+  $('leakOn').checked = !!on; store.set('ms.leakOn', !!on);
+  $('leakBtn').classList.toggle('on', !!on); $('leakBtn').setAttribute('aria-checked', !!on);
+}
+setLeak(store.get('ms.leakOn', false));
+$('leakBtn').addEventListener('click', () => { setLeak(!$('leakOn').checked); render(); scheduleCheck(); });
+// v11.0: 예전 분위기 '🇯🇵 무수정·유출' 버튼이 하던 '제작사 칸으로 내리기'
+$('uncJump').addEventListener('click', () => {
+  if (!$('javLinks').classList.contains('open')) openSection('javLinks', true);
+  setTimeout(() => $('uncBar').scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+});
+$('uncJump').hidden = !$('nomo').checked;
 $('jaOn').checked = store.get('ms.jaOn', true);
 $('jaOn').addEventListener('change', () => { store.set('ms.jaOn', $('jaOn').checked); render(); });
 const savedF = store.get('ms.filter', { sort: 'rel', dur: 0, hd: false });
@@ -6723,7 +6765,7 @@ const NAV = {
   pv: () => goTo($('pvBox').childElementCount ? $('pvBox') : $('resBar')),
   sites: () => goTo(document.querySelector('h2[data-target="intlLinks"]')),
   fav: () => { if (!$('playerBox').classList.contains('open')) openSection('playerBox', true); setTimeout(() => goTo($('watchList').previousElementSibling || $('watchList')), 50); },
-  set: () => { $('optBox').open = true; goTo($('optBox')); },
+  set: () => { $('toolsBox').open = true; $('setBox').open = true; goTo($('setBox')); },
 };
 document.querySelectorAll('#bottomNav button').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
 function updateNavFav() {
@@ -6738,7 +6780,7 @@ function updateNavActive() {
   if ($('pvBox').childElementCount && y >= pos('pvBox')) cur = 'pv';
   if (y >= pos(document.querySelector('h2[data-target="intlLinks"]'))) cur = 'sites';
   if ($('playerBox').classList.contains('open') && y >= pos(document.querySelector('h2[data-target="playerBox"]'))) cur = 'fav';
-  if (y >= pos('optBox') && y < pos(document.querySelector('h2[data-target="intlLinks"]'))) cur = 'set';
+  if (y >= pos('toolsBox')) cur = 'set';
   document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
 }
 window.addEventListener('scroll', () => { if (!updateNavActive.t) updateNavActive.t = requestAnimationFrame(() => { updateNavActive.t = 0; updateNavActive(); }); }, { passive: true });
@@ -6782,13 +6824,11 @@ function renderSeqBar() {
 /* ───────── 🎚 기분 프리셋 ─────────
    버튼 하나로 필터(정렬·길이·HD·노모)와 단어를 한 번에 세팅. 다시 누르면 필터만 원래대로 */
 const MOODS = [
-  { id: 'hard', label: '🔥 하드하게', words: ['하드코어'], f: { sort: 'views', dur: 10, hd: false } },
   { id: 'soft', label: '💋 부드럽게', words: ['로맨틱'], f: { sort: 'rating', dur: 0, hd: true } },
   { id: 'quick', label: '⚡ 빨리', words: [], f: { sort: 'views', dur: -10, hd: false } },
   { id: 'clip', label: '⏱ 3분 클립', words: [], f: { sort: 'views', dur: -3, hd: false } },
   { id: 'full', label: '🎬 풀영상', words: [], f: { sort: 'rating', dur: 20, hd: true } },
   { id: 'new', label: '🆕 최신', words: [], f: { sort: 'new', dur: 0, hd: false } },
-  { id: 'unc', label: '🇯🇵 무수정·유출', words: [], f: null, nomo: true },
 ];
 let moodOn = store.get('ms.mood', '');
 let moodAdded = store.get('ms.moodAdded', []);   // 프리셋이 검색창에 넣은 단어 (끌 때 빼려고)
@@ -7196,6 +7236,129 @@ function renderRelated() {
   box.replaceChildren(...(items.length ? [lbl] : []), ...items.map(chip));
   $('randBar').replaceChildren(dice, hard, cumWalk);   // 첫 화면을 짧게: 랜덤은 🎲 분위기 칸 안에
 }
+
+/* ───────── 📚 용어 백과사전 (v11.0) ─────────
+   [용어, 외국어 표기, 한 줄 설명] — ＋는 사전에 있는 말이면 눌러서 검색어에 넣기 */
+const GLOSSARY = [
+  ['🔍 이 앱에서 쓰는 말', [
+    ['노모', '無修正 · uncensored', '모자이크 없는 일본 작품. 맨 위 🇯🇵 노모를 켜면 일본 사이트엔 無修正, 영어 사이트엔 uncensored를 붙이고 무수정 제작사 칸이 열려요.'],
+    ['流出', 'りゅうしゅつ · leaked', '원래 모자이크판으로 나온 작품의 무모자이크 판이 퍼진 것. 맨 위 ＋流出로 일본 사이트 검색에 붙여요.'],
+    ['무수정 제작사', 'カリビアンコム · 一本道 · 東京熱 …', '처음부터 모자이크 없이 만드는 일본 제작사 14곳. 노모일 때 제작사별로 따로 찾아줘요.'],
+    ['품번', 'SSIS-123 · FC2-PPV-1234567', '일본 작품마다 붙은 번호. 검색창에 치면 작품 정보·스트리밍 사이트로 바로 찾아요.'],
+    ['🎚 강도', 'hardcore · ハード · 激烈', '검색어 끝에 강도 말을 붙여요. 🔥 하드는 hardcore, 💥 극한은 rough hardcore.'],
+    ['✂ 줄여 찾음', '', '모든 단어가 맞아야 찾아주는 사이트에서 0개면, 단어를 빼서 다시 찾은 결과예요. 버튼을 누르면 그 검색으로 열려요.'],
+    ['맛보기 제외', '', '예고편·샘플·짧은 클립(기본 3분 미만)을 미리보기에서 숨겨요. 미리보기 설정에서 바꿔요.'],
+    ['거르는 말', '', '미성년·몰카·동물을 뜻하는 말이 제목에 있으면 미리보기 카드를 숨겨요. 맨 아래 🚫 목록에서 볼 수 있어요.'],
+    ['✅ · ❌ · ?', '', '사이트별 결과: 있음 · 없음 · 확인 못 함(로봇 확인·막힘). 숫자는 찾은 영상 수.'],
+  ]],
+  ['🇯🇵 일본(JAV) 용어', [
+    ['질내사정', '中出し · creampie', '안에 사정. 중출·질싸와 같은 말.'],
+    ['딥스로트', 'イラマチオ · deepthroat', '목 깊숙이 넣는 오럴. 일본에선 이라마치오.'],
+    ['시오후키', '潮吹き · squirting', '여성 사정(분수).'],
+    ['파이즈리', 'パイズリ · titjob', '가슴 사이로 하는 것.'],
+    ['스마타', '素股 · thigh job', '넣지 않고 허벅지·사타구니로 비비는 것.'],
+    ['손코키', '手コキ · handjob', '손으로 해주는 것.'],
+    ['보빨', 'クンニ · cunnilingus', '여성 쪽을 입으로 해주는 것.'],
+    ['하메도리', 'ハメ撮り · POV', '하는 사람이 직접 찍는 1인칭 영상.'],
+    ['아헤가오', 'アヘ顔 · ahegao', '절정 때 혀를 내밀고 풀린 표정.'],
+    ['네토라레', 'NTR · 寝取られ', '내 애인·아내를 남에게 빼앗기는 설정.'],
+    ['핫와이프', '寝取らせ · hotwife', '남편이 아내를 일부러 다른 남자와 하게 하는 설정.'],
+    ['갸루', 'ギャル · gyaru', '화려한 화장·태닝의 일본 패션 여성.'],
+    ['그라비아', 'グラビア · gravure', '수영복·속옷 화보 모델 장르.'],
+    ['치녀', '痴女', '여자가 적극적으로 리드하는 장르.'],
+    ['전마', '電マ · wand vibrator', '안마기 모양의 큰 진동기.'],
+    ['조교', '調教 · training', '주종 관계에서 길들이는 설정 (합의된 BDSM).'],
+    ['긴박', '緊縛 · shibari', '밧줄로 묶는 일본식 본디지.'],
+    ['부카케', 'ぶっかけ · bukkake', '여럿이 한 사람에게 사정.'],
+    ['삼키기', 'ごっくん · swallow', '정액을 삼키는 것.'],
+    ['FC2', 'FC2-PPV', '일반인·소규모 제작자 판매 작품. 번호로 찾아요.'],
+  ]],
+  ['💦 행위 · 사정', [
+    ['크림파이먹기', 'creampie eating', '안에 싼 것을 입으로 받아먹는 것.'],
+    ['스노우볼', 'snowball', '입에 받은 정액을 키스로 주고받는 것.'],
+    ['펠칭', 'felching', '흘러나온 정액을 빨아먹는 것.'],
+    ['얼굴사정', '顔射 · facial', '얼굴에 사정. 얼싸.'],
+    ['입사정', '口内射精 · cum in mouth', '입에 사정. 입싸.'],
+    ['리밍', 'rimjob', '항문을 핥는 것. 똥까시.'],
+    ['페이스시팅', 'facesitting', '얼굴 위에 앉는 것.'],
+    ['풋잡', 'footjob', '발로 해주는 것.'],
+    ['식스나인', '69', '서로 동시에 오럴.'],
+    ['엣징', 'edging', '사정 직전에 멈추기를 반복하는 것. 사정관리.'],
+    ['강제절정', '強制絶頂 · forced orgasm', '묶어 두고 기구로 계속 절정시키는 BDSM 장르.'],
+    ['연속절정', '連続絶頂 · multiple orgasms', '여러 번 연달아 절정.'],
+  ]],
+  ['👥 인원 · 관계', [
+    ['쓰리썸', '3P · threesome', '셋이서. 남2여1은 MMF, 여2남1은 FFM.'],
+    ['포섬', '4P · foursome', '넷이서.'],
+    ['갱뱅', 'gangbang', '한 사람과 여러 명이 차례로 하는 합의 장르.'],
+    ['하렘', 'ハーレム · reverse gangbang', '남자 하나에 여자 여럿. 역갱뱅.'],
+    ['난교', '乱交 · orgy', '여럿이 한꺼번에.'],
+    ['스와핑', 'swingers', '커플끼리 파트너를 바꾸는 것.'],
+    ['쿠콜드', 'cuckold', '아내가 다른 남자와 하는 걸 남편이 보는 설정.'],
+    ['인터레이셜', '異人種 · interracial', '인종이 다른 커플.'],
+    ['펨돔', 'femdom', '여자가 지배하는 BDSM.'],
+    ['페깅', 'pegging', '여자가 기구(스트랩온)로 남자에게 하는 것.'],
+    ['펫플레이', 'pet play', '애완동물 역할극 (사람끼리).'],
+  ]],
+  ['🧍 몸 · 사람', [
+    ['밀프', 'MILF', '매력적인 엄마뻘 여성. 유부녀·아줌마 쪽.'],
+    ['쿠거', 'cougar', '연하 남자를 좋아하는 연상 여성.'],
+    ['빅뷰티', 'BBW', '풍만한 체형.'],
+    ['육덕', 'ムチムチ · thick', '살집 있고 탄탄한 체형.'],
+    ['거유', '巨乳 · big tits', '큰 가슴. 폭유·초거유는 더 큰 것.'],
+    ['빈유', '貧乳 · small tits', '작은 가슴.'],
+    ['백보지', 'パイパン · shaved', '털 없는 것. 무모·왁싱.'],
+    ['슬렌더', 'スレンダー · slender', '마른 체형.'],
+    ['오엘', 'OL · office lady', '회사원 여성.'],
+  ]],
+  ['🎥 형식', [
+    ['1인칭', '主観 · POV', '보는 사람 시점으로 찍은 영상.'],
+    ['브이알', 'VR', '가상현실용 360도 영상.'],
+    ['컴필레이션', 'ベスト · compilation', '여러 장면을 모은 영상.'],
+    ['캐스팅', 'casting', '면접·오디션 설정.'],
+    ['데뷔', 'デビュー · debut', '배우의 첫 작품.'],
+    ['아마추어', '素人 · amateur', '일반인·개인 제작.'],
+  ]],
+  ['🔥 하드 · BDSM (합의된 성인 장르)', [
+    ['하드코어', 'ハード · hardcore', '강하고 거친 장르 전반.'],
+    ['러프섹스', '激しい · rough sex', '거칠게 하는 것.'],
+    ['본디지', 'bondage', '묶는 플레이.'],
+    ['스팽킹', 'spanking', '엉덩이 때리기.'],
+    ['초킹', '首絞め · choking', '목을 조르는 플레이 (합의된 브레스 플레이).'],
+    ['피스팅', 'fisting', '손 전체를 넣는 것.'],
+    ['거핑', 'gaping', '벌어진 구멍을 보여주는 것.'],
+    ['이중삽입', '二穴 · DP', '두 군데 동시에. 에어타이트는 세 군데.'],
+    ['글로리홀', '壁尻 · gloryhole', '벽 구멍 너머로 하는 것.'],
+    ['골든샤워', 'golden shower', '소변 플레이.'],
+    ['섹스머신', 'sex machine', '기계로 움직이는 기구.'],
+    ['사정지옥', '射精地獄', '계속 사정시키는 남성 대상 BDSM.'],
+  ]],
+];
+function renderGloss() {
+  const q = ($('glossQ').value || '').trim().toLowerCase();
+  const out = [];
+  for (const [cat, items] of GLOSSARY) {
+    const hit = items.filter(([t, f, d]) => !q || (t + ' ' + f + ' ' + d).toLowerCase().includes(q));
+    if (!hit.length) continue;
+    out.push(Object.assign(document.createElement('div'), { className: 'gloss-cat', textContent: cat }));
+    for (const [t, f, d] of hit) {
+      const row = Object.assign(document.createElement('div'), { className: 'gloss-item' });
+      row.append(Object.assign(document.createElement('b'), { textContent: t }));
+      if (f) row.append(Object.assign(document.createElement('span'), { className: 'fx', textContent: f }));
+      if (DICT[t]) {
+        const add = Object.assign(document.createElement('button'), { type: 'button', className: 'add', textContent: '＋', title: `'${t}' 검색어에 넣기` });
+        add.addEventListener('click', () => { toggleWord(t); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        row.append(add);
+      }
+      row.append(Object.assign(document.createElement('span'), { className: 'd', textContent: d }));
+      out.push(row);
+    }
+  }
+  if (!out.length) out.push(Object.assign(document.createElement('p'), { className: 'hint', textContent: '찾는 용어가 없어요.' }));
+  $('glossList').replaceChildren(...out);
+}
+$('glossBox').addEventListener('toggle', () => { if ($('glossBox').open && !$('glossList').childElementCount) renderGloss(); });
+$('glossQ').addEventListener('input', renderGloss);
 
 /* ───────── 빠른 숨김: 🙈 버튼 또는 Esc ───────── */
 function setCover(on) { $('cover').hidden = !on; if (on) document.activeElement?.blur(); }
