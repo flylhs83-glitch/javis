@@ -529,6 +529,7 @@
   .codes-tools .labs { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
   .codes-tools .lab { padding: 3px 9px; border-radius: 12px; border: 1px solid var(--line); background: #151a22; color: var(--text); font-size: 12px; }
   .codes-tools .lab.on, .codes-tools .on { border-color: var(--accent2); color: var(--accent2); }
+  .codes-add { margin: 6px 0; } .codes-add textarea { width: 100%; box-sizing: border-box; margin: 6px 0; background: #111; color: inherit; border: 1px solid #333; border-radius: 8px; padding: 8px; }
   .codes-acc .kind { padding: 0 6px; font-size: 12px; margin-right: 4px; }
   .code-row .cd.seen { opacity: .6; }
   .code-row .kn { font-size: 11px; color: #ffd27a; margin-left: 4px; }
@@ -812,6 +813,11 @@
   </div>
   <div id="codesAcc" class="codes-acc"></div>
   <div id="codesTools" class="codes-tools"></div>
+  <details class="codes-add"><summary>✍ 품번 직접 추가 (여러 개 붙여넣기)</summary>
+    <textarea id="codesPaste" rows="4" placeholder="SSIS-798, IPX-232 … 쉼표·줄바꿈 아무거나 · FC2-3121790 도 돼요"></textarea>
+    <div class="row nowrap"><input type="text" id="codesGrp" placeholder="묶음 이름 (예: 추천)" maxlength="20"><button id="codesAddBtn" type="button" class="secondary">추가</button></div>
+    <p class="hint">제목은 서버가 JAV 사이트에서 찾아서 한글로 번역해요 (한 번에 몇 개씩 · 잠시 뒤 ↻)</p>
+  </details>
   <p class="hint">앱을 열 때와 서버가 켜져 있는 동안 한 시간마다 계정마다 최근 글(약 5개)을 읽어요 · 여러 계정이 올린 같은 품번은 하나로 · 품번을 누르면 품번만으로 검색해요.</p>
   <div id="codesList"></div>
 </details>
@@ -2041,7 +2047,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.9', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.0', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7925,7 +7931,7 @@ async function loadCodes(q = '') {
 }
 // v11.8: 작품 한 줄 한글 설명 — 서버가 번역한 것(it.ko) · 없으면 제목 속 일본어를 사전으로 뽑은 핵심어
 //   학교·교복·어린 여자를 떠올리게 하는 제목은 설명 안 만듦 (서버와 같은 기준)
-const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル/i;
+const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b/i;
 let JA_REV = null;
 function jaKeywords(title) {
   if (!JA_REV) {
@@ -7938,7 +7944,8 @@ function jaKeywords(title) {
   return out;
 }
 function codeDesc(it) {
-  if (it.ko_skip || KO_SKIP_RE.test(it.title || '')) return ['skip', '설명 생략'];
+  if (it.manual && !it.title) return ['kw', it.t_try >= 2 ? '🔎 제목을 못 찾았어요 (아직 안 나왔거나 없는 품번)' : '⏳ 제목 찾는 중…'];
+  if (it.ko_skip || KO_SKIP_RE.test(it.title || '')) return ['skip', '⚠️ 미성년 연상 제목 — 설명 안 함'];
   if (it.ko) return ['ko', it.ko];
   const kw = jaKeywords(it.title || '');
   return kw.length ? ['kw', '🔑 ' + kw.join(' · ')] : ['', ''];
@@ -8113,7 +8120,7 @@ function renderCodes() {
     const [dk, dt] = codeDesc(it);
     if (dt) row.append(Object.assign(document.createElement('span'), { className: 'ko ' + dk, textContent: dt }));
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
-    row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', (it.accs || [it.acc]).map(a => '@' + a).join(' ')].filter(Boolean).join(' · ') }));
+    row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', (it.accs || [it.acc]).map(a => it.manual ? '✍ ' + a : '@' + a).join(' ')].filter(Boolean).join(' · ') }));
     const act = Object.assign(document.createElement('div'), { className: 'acts' });
     const info = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: 'ℹ 자세히' });
     info.addEventListener('click', () => { const d = row.querySelector('.code-detail'); if (d) d.remove(); else row.append(codeDetail(it)); });
@@ -8123,6 +8130,7 @@ function renderCodes() {
     if (sim.length) { const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔎 비슷한 작품: ' + sim.join(' ') });
       sb.addEventListener('click', () => { $('keyword').value = sim.join(' '); afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); }); act.append(sb); }
     if (it.link) act.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));
+    if (it.manual) { const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '✕' , title: '이 품번 빼기' }); x.addEventListener('click', () => { if (confirm(it.codes[0] + ' 을(를) 뺄까요?')) loadCodes('?delcode=' + encodeURIComponent(it.codes[0])); }); act.append(x); }
     row.append(act);
     return row;
   }) : [Object.assign(document.createElement('p'), { className: 'hint', textContent: all.length ? '찾는 품번이 없어요.' : '아직 모은 품번이 없어요. ↻ 지금을 눌러 보세요.' })]));
@@ -8132,6 +8140,24 @@ $('recentBox').addEventListener('toggle', renderRecent);
 renderRecent();
 $('codesRefresh').addEventListener('click', () => loadCodes('?refresh=1'));
 $('codesQ').addEventListener('input', renderCodes);
+// v13.0: 사용자가 보낸 품번 목록 — 새 화면을 처음 열 때 한 번만 서버 품번 모음에 넣음 (이미 있는 품번은 건너뜀)
+const CODE_SEEDS = [['게시물 1', 'Fc2-3121790 EDD-202 SSNI-392 ABP-668 MMNA-018 KDG-022 PRED-068 IPX-058 MKMP-094 ABP-487 IPX-232 KAWD-348 SNIS-852 ABP-324 SOE-920 PGD-911'], ['게시물 2', 'SNIS-074 EYAN-001 IPX-019 SSNI-139 SSNI-266 STAR-599 EBOD-441 EBOD-601 YSN-418'], ['게시물 3', 'MBDD-2198 MBDD-2199 BEBL-081 CJOD-543 CJOD-545 CJOD-547 DSOD-142 HMN-916 JQJ-007 JUR-908 JUR-910 JUR-913 KAVR-524 KIWVR-927 MSAJ-023 MTHG-002 PRVR-096 ROE-576 SNOS-422 SNOS-429 SNOS-442 SNOS-455 SNOS-459 SNOS-462 SNOS-469 SNOS-470 SNOS-471 SNOS-473 SNOS-474 SNOS-475 SNOS-477 SNOS-518 SNOS-521'], ['추천', 'SSIS-798 MIDV-312 SSIS-912 JUL-1356 PRED-701 IPX-1245 SSIS-845 MIAA-914 STARS-1021 TYSF-145 IPX-1189 FSDSS-734 SSIS-445 MIDV-267']];
+setTimeout(async () => {
+  if (!RES_OK || store.get('ms.seed130', false)) return;
+  try {
+    for (const [grp, list] of CODE_SEEDS) await fetch('/codes?addcodes=' + encodeURIComponent(list.split(' ').join(',')) + '&grp=' + encodeURIComponent(grp));
+    store.set('ms.seed130', true);
+  } catch {}
+}, 5000);
+$('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가
+  const raw = $('codesPaste').value.trim(); if (!raw) return;
+  const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => x.toUpperCase()))];
+  if (!list.length) return alert('품번을 못 찾았어요');
+  await loadCodes('?addcodes=' + encodeURIComponent(list.join(',')) + '&grp=' + encodeURIComponent($('codesGrp').value.trim() || '직접 추가'));
+  $('codesPaste').value = '';
+  $('codesSum').textContent += ` · ${list.length}개 넣음 (제목 찾는 중)`;
+  let n = 0; const t = setInterval(async () => { if (++n > 12 || !$('codesBox').open) return clearInterval(t); await loadCodes(); }, 8000);   // 제목·설명 채워지는 대로
+});
 
 /* ───────── 📚 용어 백과사전 (v11.0) ─────────
    [용어, 외국어 표기, 한 줄 설명] — ＋는 사전에 있는 말이면 눌러서 검색어에 넣기 */

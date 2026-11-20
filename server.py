@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.1'
+SERVER_VERSION = '4.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -995,7 +995,7 @@ def codes_refresh(force=False):
 
 # 작품 한 줄 한글 설명 (제목 번역) — 구글 번역 → 안 되면 MyMemory · 한 번 번역하면 codes.json에 저장
 # 학교·교복·어린 여자를 떠올리게 하는 제목은 설명을 만들지 않음 (보이는 건 거르는 말 기준 그대로)
-KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル', re.I)
+KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
 
 
 # 번역기가 어색하게 옮기는 업계 말 바로잡기 (일본어 → 미리 바꿈 · 한국어 → 뒤에서 바꿈)
@@ -1017,7 +1017,7 @@ def ko_line(text):
         return ''
     q = urllib.parse.quote(text)
     try:
-        c, body, _ = fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=ko&dt=t&q=' + q)
+        c, body, _ = fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q=' + q)
         if c == 200 and body.lstrip().startswith('['):
             out = ''.join(seg[0] for seg in json.loads(body)[0] if seg and seg[0]).strip()
             if out:
@@ -1025,7 +1025,8 @@ def ko_line(text):
     except Exception:
         pass
     try:
-        c, body, _ = fetch('https://api.mymemory.translated.net/get?langpair=ja|ko&q=' + q)
+        src_l = 'ja' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text) else 'en'
+        c, body, _ = fetch(f'https://api.mymemory.translated.net/get?langpair={src_l}|ko&q=' + q)
         if c == 200:
             out = (json.loads(body).get('responseData') or {}).get('translatedText') or ''
             if out and 'MYMEMORY WARNING' not in out and 'QUERY LENGTH' not in out:
@@ -1041,7 +1042,7 @@ def codes_fill_ko(d, limit=15):
     for it in d['items']:
         if n >= limit:
             break
-        if it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3:
+        if it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3 or not it.get('title'):
             continue
         if KO_SKIP.search(it.get('title', '')):
             it['ko_skip'] = 1
@@ -1051,6 +1052,78 @@ def codes_fill_ko(d, limit=15):
             it['ko_try'] = it.get('ko_try', 0) + 1
         n += 1
     return n
+
+
+# 4.2: ✍ 품번 직접 추가 — 제목은 JAV 사이트에서 찾아서(영어 BestJavPorn → 일본어 AV01) 한글로 번역
+TITLE_SRC = ('https://www.bestjavporn.com/?s={c}', 'https://www.av01.media/jp/search?q={c}')
+TITLE_JUNK = re.compile(r'\[[^\]]*\]|【[^】]*】|uncensored|leaked|english sub\w*|chinese sub\w*|\bsub(?:bed|title)?\b', re.I)
+
+
+def norm_code(c):
+    c = c.strip().upper().replace('_', '-')
+    m = re.match(r'^FC2[- ]?(?:PPV[- ]?)?(\d{5,8})$', c)
+    if m:
+        return 'FC2-PPV-' + m.group(1)
+    m = re.match(r'^([A-Z]{2,8})-?(\d{2,6})$', c)
+    return f'{m.group(1)}-{m.group(2)}' if m else ''
+
+
+def code_title(code):
+    key = re.sub(r'[-_ ]', '', code).lower()
+    q = urllib.parse.quote(code)
+    for tpl in TITLE_SRC:
+        try:
+            r = cached_judge(tpl.format(c=q))
+        except Exception:
+            continue
+        for it in r.get('items') or []:
+            if key in re.sub(r'[-_ ]', '', it['title'] + it['href']).lower():
+                t = re.sub(re.escape(code), ' ', it['title'], flags=re.I)
+                t = re.sub(r'\s+', ' ', TITLE_JUNK.sub(' ', t)).strip(' -—|:')
+                if len(t) >= 4:
+                    return t
+    return ''
+
+
+def codes_add_manual(codes, grp):
+    with _codes_lock:
+        d = codes_load()
+        have = {c for it in d['items'] for c in it.get('codes', [])}
+        n = 0
+        for raw in codes:
+            c = norm_code(raw)
+            if not c or c in have:
+                continue
+            d['items'].insert(0, {'id': 'm:' + c, 'acc': grp, 'manual': 1, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'label': '', 'title': '',
+                                  'codes': [c], 'link': '', 'dates': [], 'text': ''})
+            have.add(c); n += 1
+        codes_save(d)
+    threading.Thread(target=codes_fill_manual, daemon=True).start()
+    return n
+
+
+def codes_fill_manual():
+    # 제목 찾기 → 번역 (조금씩 저장해서 화면에서 바로 보이게)
+    for _ in range(40):
+        with _codes_lock:
+            d = codes_load()
+            todo = [it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2][:4]
+        if not todo:
+            break
+        got = {it['id']: code_title(it['codes'][0]) for it in todo}
+        with _codes_lock:
+            d = codes_load()
+            for it in d['items']:
+                if it['id'] in got:
+                    it['title'] = got[it['id']]
+                    if not it['title']:
+                        it['t_try'] = it.get('t_try', 0) + 1
+            codes_fill_ko(d, 8)
+            codes_save(d)
+    with _codes_lock:
+        d = codes_load()
+        if codes_fill_ko(d, 40):
+            codes_save(d)
 
 
 def codes_view(d):
@@ -1156,6 +1229,18 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/codes':   # 🗂 품번 모음 · ?refresh=1 지금 새로 읽기 · ?add=계정 / ?del=계정
             qs = urllib.parse.parse_qs(p.query)
             add, rm = (qs.get('add') or [''])[0].lstrip('@'), (qs.get('del') or [''])[0].lstrip('@')
+            addc = (qs.get('addcodes') or [''])[0]   # 4.2: 품번 직접 추가 (쉼표·줄바꿈) · grp=묶음 이름
+            if addc:
+                grp = ((qs.get('grp') or [''])[0].strip() or '직접 추가')[:20]
+                n = codes_add_manual(re.split(r'[\s,]+', addc)[:300], grp)
+                d = codes_load()
+                return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': n}, ensure_ascii=False).encode())
+            delc = (qs.get('delcode') or [''])[0]
+            if delc:
+                with _codes_lock:
+                    d = codes_load(); c = norm_code(delc) or delc
+                    d['items'] = [it for it in d['items'] if not (it.get('manual') and c in it.get('codes', []))]
+                    codes_save(d)
             kind = (qs.get('kind') or [''])[0]   # 계정:new · 계정:pop · 계정: (지우기)
             if kind and ':' in kind:
                 ka, kv = kind.split(':', 1)
