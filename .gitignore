@@ -3,3 +3,5 @@ node_modules/
 *.pyc
 tools/*.json
 tools/*.png
+codes.json
+codes.json.tmp

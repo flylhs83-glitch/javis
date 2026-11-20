@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.4'
+SERVER_VERSION = '3.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -856,6 +856,112 @@ def check(url, ctl, orig=False, w=''):
     return res
 
 
+# ── 3.5: 🗂 품번 모음 — X(트위터) 제작사 계정 글에서 품번·제목·발매일을 모음 ──
+# 로그인 없이 계정 첫 화면에서 최근 글 번호(약 5개)를 읽고, 글마다 공개 임베드용 주소로 내용을 받음.
+# 한 시간마다 자동 (서버가 켜져 있는 동안) + 화면에서 '지금 새로고침'. 가져오는 곳은 x.com · cdn.syndication.twimg.com 고정
+CODES_FILE = os.path.join(ROOT, 'codes.json')
+CODES_EVERY = 3600
+_codes_lock = threading.Lock()
+ACC_RE = re.compile(r'^[A-Za-z0-9_]{1,15}$')
+CODE_TXT = re.compile(r'\b([A-Z]{2,6})-?(\d{3,5})\b')
+
+
+def codes_load():
+    try:
+        d = json.load(open(CODES_FILE, encoding='utf-8'))
+    except Exception:
+        d = {}
+    d.setdefault('accounts', ['toyohikofficial'])
+    d.setdefault('items', [])
+    d.setdefault('at', 0)
+    return d
+
+
+def codes_save(d):
+    tmp = CODES_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, CODES_FILE)
+
+
+def cid_to_code(cid):
+    # FANZA 상품 번호 → 품번: h_1293pqj004 → PQJ-004 · btbr00002 → BTBR-002
+    c = re.sub(r'^(?:h_\d+|\d+)', '', cid.lower())
+    m = re.match(r'([a-z]{2,8})(\d{2,6})', c)
+    return f'{m.group(1).upper()}-{int(m.group(2)):03d}' if m else ''
+
+
+def parse_post(acc, pid, d):
+    text = d.get('text') or ''
+    urls = [u.get('expanded_url') or '' for u in (d.get('entities') or {}).get('urls', [])]
+    codes, link = [], ''
+    for u in urls:
+        m = re.search(r'(?:cid=|[?&]id=)([a-z0-9_]+)', u)
+        if m and ('dmm.co.jp' in u or 'fanza' in u):
+            c = cid_to_code(m.group(1))
+            if c and c not in codes:
+                codes.append(c); link = link or u
+    for a, n in CODE_TXT.findall(text):
+        c = f'{a}-{int(n):03d}'
+        if c not in codes:
+            codes.append(c)
+    brackets = re.findall(r'【([^】]+)】', text)
+    label = ''
+    if brackets and re.search(r'最新作|発売|情報|配信', brackets[0]):
+        label = brackets.pop(0).split('・')[0]
+    title = brackets[0] if brackets else re.sub(r'https?://\S+', '', text).strip().split('\n')[0][:80]
+    dates = re.findall(r'(\d{1,2}/\d{1,2})\s*([^\s/]*(?:発売|配信)[^\s/]*)', text)
+    return {'id': pid, 'acc': acc, 'at': d.get('created_at', ''), 'label': label, 'title': title, 'codes': codes,
+            'link': link, 'dates': [' '.join(x) for x in dates][:3], 'text': text[:400]}
+
+
+def codes_refresh(force=False):
+    with _codes_lock:
+        d = codes_load()
+        if not force and time.time() - d['at'] < CODES_EVERY:
+            return d, 0
+        seen = {it['id'] for it in d['items']}
+        added = 0
+        for acc in d['accounts']:
+            if not ACC_RE.match(acc):
+                continue
+            try:
+                code, h, _ = fetch('https://x.com/' + acc)
+            except Exception:
+                continue
+            ids = sorted(set(re.findall(r'/%s/status/(\d{10,25})' % re.escape(acc), h, re.I)), reverse=True)[:10]
+            for pid in ids:
+                if pid in seen:
+                    continue
+                try:
+                    c2, body, _ = fetch(f'https://cdn.syndication.twimg.com/tweet-result?id={pid}&token=a&lang=ja')
+                    post = json.loads(body) if c2 == 200 else None
+                except Exception:
+                    post = None
+                if not post or not post.get('text'):
+                    continue
+                d['items'].insert(0, parse_post(acc, pid, post)); seen.add(pid); added += 1
+        d['items'] = sorted(d['items'], key=lambda x: x.get('at', ''), reverse=True)[:3000]
+        d['at'] = time.time()
+        codes_save(d)
+        return d, added
+
+
+def codes_view(d):
+    # 거르는 말(HIDE_TITLE)에 걸리는 글은 화면에 안 보냄 — 미리보기와 같은 기준
+    items = [it for it in d['items'] if not HIDE_TITLE.search(it.get('title', '') + ' ' + it.get('text', ''))]
+    return {'accounts': d['accounts'], 'at': d['at'], 'items': items, 'hid': len(d['items']) - len(items)}
+
+
+def codes_loop():
+    while True:
+        try:
+            codes_refresh()
+        except Exception:
+            pass
+        time.sleep(600)   # 10분마다 깨어나서 한 시간 지났으면 새로 읽음
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -893,6 +999,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_bytes('image/png', _icons[n], 'max-age=86400')
         if p.path in STATIC:
             return self.send_bytes(*STATIC[p.path])
+        if p.path == '/codes':   # 🗂 품번 모음 · ?refresh=1 지금 새로 읽기 · ?add=계정 / ?del=계정
+            qs = urllib.parse.parse_qs(p.query)
+            add, rm = (qs.get('add') or [''])[0].lstrip('@'), (qs.get('del') or [''])[0].lstrip('@')
+            if add or rm:
+                with _codes_lock:
+                    d = codes_load()
+                    if add and ACC_RE.match(add) and add not in d['accounts']:
+                        d['accounts'].append(add); d['at'] = 0
+                    if rm in d['accounts']:
+                        d['accounts'].remove(rm); d['items'] = [it for it in d['items'] if it['acc'] != rm]
+                    codes_save(d)
+            d, added = codes_refresh(force=(qs.get('refresh') or [''])[0] == '1' or bool(add))
+            return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
         if p.path == '/info':
             sync_files()
             return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
@@ -953,4 +1072,5 @@ if __name__ == '__main__':
             time.sleep(1)
     else:
         sys.exit(1)
+    threading.Thread(target=codes_loop, daemon=True).start()   # 3.5: 🗂 품번 모음 자동 새로고침
     srv.serve_forever()

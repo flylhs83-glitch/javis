@@ -482,6 +482,7 @@
   .mode-bar button small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
   .mode-bar button.on { background: #1d2f4a; border-color: var(--accent); color: #fff; font-weight: 600; }
   .hard-bar button { padding: 6px 4px; font-size: 13px; }
+  [hidden] { display: none !important; }   /* v11.1: display 를 준 칸도 hidden 이면 숨김 */
   .mode-bar .leak-btn { flex: 0 0 auto; padding: 9px 10px; }   /* v11.0 */
   .mode-bar .leak-btn.on { background: #3a2a10; border-color: #e0a33d; color: #fff; font-weight: 600; }
   .unc-jump { display: block; width: 100%; margin: 2px 0 4px; padding: 6px; font-size: 13px; background: transparent; border: 1px dashed #556; color: var(--accent2); border-radius: 10px; }
@@ -491,6 +492,16 @@
   .cond-box #moodBar { margin-top: 4px; }
   .sheet-extra { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
   .gloss-box { margin: 18px 0 8px; }
+  .gloss-box input[type=search] { background: #1a1a1a; color: var(--text); border: 1px solid #444; border-radius: 10px; padding: 8px 10px; }
+  .gloss-box > summary .hint { margin-left: 6px; }
+  .codes-acc { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }   /* v11.1: 🗂 품번 모음 */
+  .codes-acc .acc { padding: 3px 10px; border-radius: 999px; background: #1a1a1a; border: 1px solid #444; font-size: 13px; }
+  .codes-acc input { width: 9em; padding: 4px 8px; font-size: 13px; }
+  .code-row { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+  .code-row .cd { margin-right: 6px; padding: 2px 9px; border-radius: 8px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
+  .code-row .t { display: block; margin-top: 3px; color: var(--text); }
+  .code-row .m { display: block; font-size: 12px; color: var(--muted); }
+  .code-row a { color: var(--accent2); font-size: 12px; margin-right: 10px; }
   .gloss-box input[type=search] { width: 100%; margin: 8px 0 4px; }
   .gloss-cat { margin: 14px 0 4px; font-weight: 700; color: var(--accent2); }
   .gloss-item { padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
@@ -716,6 +727,17 @@
   </div>
   <div id="backupMsg" class="hint"></div>
 </details>
+</details>
+
+<details id="codesBox" class="gloss-box">
+  <summary>🗂 품번 모음 <span class="hint" id="codesSum">X 제작사 계정에서 새 작품을 모아요</span></summary>
+  <div class="row nowrap" style="margin-top:8px">
+    <input type="search" id="codesQ" placeholder="품번·제목·라벨 찾기" autocomplete="off">
+    <button id="codesRefresh" type="button" class="secondary">↻ 지금</button>
+  </div>
+  <div id="codesAcc" class="codes-acc"></div>
+  <p class="hint">서버가 켜져 있는 동안 한 시간마다 계정의 최근 글(약 5개)을 읽어요. 품번을 누르면 바로 검색해요.</p>
+  <div id="codesList"></div>
 </details>
 
 <details id="glossBox" class="gloss-box">
@@ -1933,7 +1955,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.0', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.1', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5327,6 +5349,9 @@ $('uncJump').addEventListener('click', () => {
 $('uncJump').hidden = !$('nomo').checked;
 $('jaOn').checked = store.get('ms.jaOn', true);
 $('jaOn').addEventListener('change', () => { store.set('ms.jaOn', $('jaOn').checked); render(); });
+{ const m0 = store.get('ms.mood', '');   // v11.1: 없앤 분위기 버튼이 남긴 설정 정리 (🔥 하드하게 → 조회순·10분+ 였음) — 한 번만
+  if (m0 === 'hard') { store.set('ms.filter', { sort: 'rel', dur: 0, hd: false }); store.set('ms.moodAdded', []); }
+  if (m0 === 'hard' || m0 === 'unc') store.set('ms.mood', ''); }
 const savedF = store.get('ms.filter', { sort: 'rel', dur: 0, hd: false });
 $('fSort').value = savedF.sort; $('fDur').value = String(savedF.dur); $('fHd').checked = !!savedF.hd;
 for (const id of ['fSort', 'fDur', 'fHd']) $(id).addEventListener('change', () => {
@@ -7236,6 +7261,52 @@ function renderRelated() {
   box.replaceChildren(...(items.length ? [lbl] : []), ...items.map(chip));
   $('randBar').replaceChildren(dice, hard, cumWalk);   // 첫 화면을 짧게: 랜덤은 🎲 분위기 칸 안에
 }
+
+
+/* ───────── 🗂 품번 모음 (v11.1) ─────────
+   자비스 서버(3.5)가 X 제작사 계정 글에서 모은 품번·제목·발매일. 품번을 누르면 그 품번으로 검색 */
+let codesData = null;
+async function loadCodes(q = '') {
+  if (!RES_OK) { $('codesList').replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: '자비스 서버로 열었을 때만 돼요.' })); return; }
+  $('codesSum').textContent = '불러오는 중…';
+  try { codesData = await fetch('/codes' + q).then(r => r.json()); } catch { $('codesSum').textContent = '서버에 연결이 안 돼요 (서버 3.5 이상 필요)'; return; }
+  const seen = store.get('ms.codesSeen', '');
+  const fresh = codesData.items.filter(it => it.id > seen).length;
+  $('codesSum').textContent = `${codesData.items.length}개` + (fresh ? ` · 새로 ${fresh}` : '') + (codesData.at ? ` · ${new Date(codesData.at * 1000).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 확인` : '');
+  if (codesData.items[0]) store.set('ms.codesSeen', codesData.items[0].id);
+  renderCodes();
+}
+function renderCodes() {
+  if (!codesData) return;
+  const acc = codesData.accounts.map(a => {
+    const b = Object.assign(document.createElement('span'), { className: 'acc', textContent: '@' + a + ' ' });
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '✕', title: '이 계정 빼기' });
+    x.style.cssText = 'padding:0 6px;font-size:12px';
+    x.addEventListener('click', () => { if (confirm(`@${a} 을(를) 빼고 모은 품번도 지울까요?`)) loadCodes('?del=' + encodeURIComponent(a)); });
+    b.append(x); return b;
+  });
+  const inp = Object.assign(document.createElement('input'), { type: 'text', placeholder: '@계정 추가' });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && inp.value.trim()) loadCodes('?add=' + encodeURIComponent(inp.value.trim().replace(/^@/, ''))); });
+  $('codesAcc').replaceChildren(...acc, inp);
+  const q = ($('codesQ').value || '').trim().toLowerCase();
+  const items = codesData.items.filter(it => !q || [it.codes.join(' '), it.title, it.label, it.text].join(' ').toLowerCase().includes(q));
+  $('codesList').replaceChildren(...(items.length ? items.slice(0, 300).map(it => {
+    const row = Object.assign(document.createElement('div'), { className: 'code-row' });
+    for (const c of it.codes) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'cd', textContent: c, title: `${c} 검색` });
+      b.addEventListener('click', () => { $('keyword').value = c; afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      row.append(b);
+    }
+    row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
+    row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', '@' + it.acc].filter(Boolean).join(' · ') }));
+    if (it.link) row.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));
+    row.append(Object.assign(document.createElement('a'), { href: `https://x.com/${it.acc}/status/${it.id}`, target: '_blank', rel: 'noopener noreferrer', textContent: 'X 글 ↗' }));
+    return row;
+  }) : [Object.assign(document.createElement('p'), { className: 'hint', textContent: codesData.items.length ? '찾는 품번이 없어요.' : '아직 모은 품번이 없어요. ↻ 지금을 눌러 보세요.' })]));
+}
+$('codesBox').addEventListener('toggle', () => { if ($('codesBox').open && !codesData) loadCodes(); });
+$('codesRefresh').addEventListener('click', () => loadCodes('?refresh=1'));
+$('codesQ').addEventListener('input', renderCodes);
 
 /* ───────── 📚 용어 백과사전 (v11.0) ─────────
    [용어, 외국어 표기, 한 줄 설명] — ＋는 사전에 있는 말이면 눌러서 검색어에 넣기 */
