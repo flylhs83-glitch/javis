@@ -250,7 +250,8 @@
   .pv-words small { color: var(--muted); }
   .pv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   @media (min-width: 600px) { .pv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .pv-th video.pv-motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .pv-th > span { z-index: 2; }
+  .pv-th video.pv-motion { z-index: 1; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .pvm-row .on { border-color: var(--accent2); color: var(--accent2); }
   .pv-nocode { margin: 8px 0; padding: 10px; border-radius: 10px; background: #1a1f28; line-height: 1.5; }
   .pv-nocode .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
@@ -260,6 +261,11 @@
   .pv-nocode a { color: var(--accent2); }
   .pvm-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .pvm-scenes button { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
+  .pvm-scenes button.sc { display: flex; flex-direction: column; align-items: center; padding: 3px; border-radius: 8px; width: calc(20% - 5px); min-width: 64px; }
+  .pvm-scenes .sc-th { width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 5px; background: #0d1016; opacity: .35; }
+  .pvm-scenes .sc-th.on { opacity: 1; }
+  .pvm-scenes button.sc span { font-size: 12px; margin-top: 2px; }
+  .pv-th .pv-scene { position: absolute; left: 4px; bottom: 24px; padding: 1px 6px; border-radius: 6px; background: rgba(20,60,120,.85); color: #fff; font-size: 11px; }
   .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
   .player video.own-video { width: 100%; height: 100%; background: #000; }
   .pvm-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
@@ -2035,7 +2041,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.9', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6803,6 +6809,7 @@ function pvCard(c, label) {
   th.appendChild(img);
   if (c.dur && !TRAILER_SITES.has(c.site)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: c.dur }));
   if (TRAILER_SITES.has(c.site)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: '🎞 예고편' }));
+  if (ownPlayable(c.href) || /eporner\.[a-z]+\/(?:video-|hd-porn\/)/i.test(c.href)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-scene', textContent: ownPlayable(c.href) ? '🎬 장면' : '🎬 장면(이동만)', title: '재생 창에서 장면 이동이 돼요' }));   // v12.9
   if (c.pv && pvMotion) { th.dataset.pv = c.pv; motionIO().observe(th); }
   if (c.sites.length > 1) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-multi', textContent: `📎 ${c.sites.length}곳` }));
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
@@ -6962,6 +6969,29 @@ const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster)\.[a-z]+
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
 const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
+// v12.9: 🎬 장면 그림 — 같은 영상을 뒤에서 하나 더 열어 장면 시간마다 멈춰서 작은 그림으로 (XVideos·XNXX·XHamster)
+let sceneToken = 0;
+async function captureScenes(v, shots) {
+  const my = sceneToken, info = v._srcInfo;
+  const tv = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true });
+  tv.referrerPolicy = 'no-referrer'; tv.style.cssText = 'position:fixed;left:-9999px;width:160px;height:90px';
+  document.body.appendChild(tv);
+  let h = null;
+  try {
+    if (info.kind === 'hls' && !tv.canPlayType('application/vnd.apple.mpegurl')) { const Hls = await loadHls(); h = new Hls({ startLevel: 0, capLevelToPlayerSize: true, maxBufferLength: 4 }); h.loadSource(info.src); h.attachMedia(tv); }
+    else tv.src = info.src;
+    await new Promise((ok, no) => { tv.addEventListener('loadeddata', ok, { once: true }); tv.addEventListener('error', no, { once: true }); setTimeout(no, 15000); });
+    for (const [t, cv] of shots) {
+      if (my !== sceneToken || !cv.isConnected) break;
+      tv.currentTime = Math.min(Math.max(1, t + 3), (tv.duration || t + 4) - 1);   // 장면 시작 3초 뒤 (검은 화면 피함)
+      await new Promise(ok => { tv.addEventListener('seeked', ok, { once: true }); setTimeout(ok, 7000); });
+      await new Promise(ok => setTimeout(ok, 120));
+      try { cv.getContext('2d').drawImage(tv, 0, 0, cv.width, cv.height); cv.classList.add('on'); } catch {}
+    }
+  } catch {}
+  if (h) h.destroy();
+  tv.removeAttribute('src'); try { tv.load(); } catch {} tv.remove();
+}
 function makeOwnVideo(c, fallback) {
   const v = Object.assign(document.createElement('video'), { controls: true, playsInline: true, autoplay: true, preload: 'auto', className: 'own-video' });
   v.setAttribute('playsinline', ''); v.referrerPolicy = 'no-referrer';
@@ -6972,6 +7002,7 @@ function makeOwnVideo(c, fallback) {
   fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
     if (ownVideo !== v) return;
     if (r.st !== 'ok') return fail();
+    v._srcInfo = r;
     if (r.kind === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
       try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
       catch { return fail(); }
@@ -6996,6 +7027,7 @@ function closePvModal(fromBack = false) {
   if (!fromBack) ovPop('modal');
   finishWatch();
   if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
+  sceneToken++;
   m.remove();
   document.body.style.overflow = '';
   pvSig = ''; renderPreview();     // 본 영상 표시 반영
@@ -7057,9 +7089,18 @@ function openPvModal(idx) {
     const go = t => { if (vid) { vid.currentTime = t; vid.play().catch(() => {}); } else if (isEp) { f.src = emb.replace(/[?#].*$/, '') + '?t=' + Math.floor(t); } };
     const can = !!vid || isEp;
     const kids = [];
+    sceneToken++;
     if (can && len > 0) {
       const n = len > 1800 ? 12 : len > 600 ? 10 : 6;
-      for (let i = 0; i < n; i++) { const t = Math.floor(len * i / n); const b = Object.assign(document.createElement('button'), { type: 'button', textContent: (i ? '' : '▶ ') + fmtSec(t) }); b.addEventListener('click', () => go(t)); kids.push(b); }
+      const shots = [];
+      for (let i = 0; i < n; i++) {
+        const t = Math.floor(len * i / n);
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: vid ? 'sc' : '' });
+        if (vid) { const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 90, className: 'sc-th' }); b.append(cv); shots.push([t, cv]); }   // v12.9: 그 시간대 장면 그림
+        b.append(Object.assign(document.createElement('span'), { textContent: (i ? '' : '▶ ') + fmtSec(t) }));
+        b.addEventListener('click', () => go(t)); kids.push(b);
+      }
+      if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
     }
     if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
     if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·Eporner만 돼요)' }));
