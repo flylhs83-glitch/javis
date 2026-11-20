@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.5'
+SERVER_VERSION = '4.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -995,7 +995,19 @@ def codes_refresh(force=False):
 
 # 작품 한 줄 한글 설명 (제목 번역) — 구글 번역 → 안 되면 MyMemory · 한 번 번역하면 codes.json에 저장
 # 학교·교복·어린 여자를 떠올리게 하는 제목은 설명을 만들지 않음 (보이는 건 거르는 말 기준 그대로)
-KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
+KO_SKIP_MINOR = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|女子校|学園|教室|放課後|部活|修学旅行|保健室|担任|教え子|teacher and student|classroom|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
+# 4.6: 비동의·가족(의붓 포함) 설정 제목도 한글 설명을 만들지 않음 → 화면에 '✏ 직접 입력 필요'
+KO_SKIP_NONCON = re.compile(r'レイプ|レ[●○〇◯]プ|強姦|輪姦|輪[●○〇◯]|凌辱|陵辱|鬼畜|監禁|拉致|痴漢|痴[●○〇◯]|睡眠|昏睡|泥酔|催眠|洗脳|脅迫|弱みを握|\brap(?:e|ed|ing)\b|forced(?! orgasm)|non ?consent|molest|abduct|kidnap|hypno|drugged|unconscious|asleep|blackmail', re.I)
+KO_SKIP_FAMILY = re.compile(r'近親|義母|義父|義姉|義妹|義兄|義弟|継母|継父|実母|実父|実姉|実妹|実兄|実弟|母親|お母さん|息子|娘|姉妹|姉弟|兄妹|叔母|伯母|叔父|伯父|甥|姪|連れ子|\bstep ?(?:mom|mother|dad|father|sister|sis|brother|bro|daughter|son|family)|\bincest\b|\bmother\b|\bdaughter\b|\bsister\b|\bfather\b|\bbrother\b|\baunt\b|\buncle\b|\bcousin\b|\bniece\b|\bnephew\b|in[- ]law', re.I)
+
+
+class _Skip:
+    @staticmethod
+    def search(t):
+        return KO_SKIP_MINOR.search(t) or KO_SKIP_NONCON.search(t) or KO_SKIP_FAMILY.search(t)
+
+
+KO_SKIP = _Skip()
 
 
 # 번역기가 어색하게 옮기는 업계 말 바로잡기 (일본어 → 미리 바꿈 · 한국어 → 뒤에서 바꿈)
@@ -1036,7 +1048,7 @@ def ko_line(text):
     return ''
 
 
-AUTO_KO = False   # 4.5: 자동 한글 설명 끔 (사용자 선택) — 설명은 사용자가 ✏ 직접 씀 · 제목 찾기는 그대로
+AUTO_KO = True    # 4.6: 자동 한글 설명 다시 켬 (사용자 선택) · 아래 KO_SKIP 제목은 설명 안 만들고 사용자가 ✏ 직접 씀
 
 
 def codes_fill_ko(d, limit=15):

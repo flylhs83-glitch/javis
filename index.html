@@ -2056,7 +2056,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.4', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.5', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7940,7 +7940,9 @@ async function loadCodes(q = '') {
 }
 // v11.8: 작품 한 줄 한글 설명 — 서버가 번역한 것(it.ko) · 없으면 제목 속 일본어를 사전으로 뽑은 핵심어
 //   학교·교복·어린 여자를 떠올리게 하는 제목은 설명 안 만듦 (서버와 같은 기준)
-const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b/i;
+const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|女子校|学園|教室|放課後|部活|修学旅行|保健室|担任|教え子|teacher and student|classroom|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b/i;
+const KO_NONCON_RE = /レイプ|レ[●○〇◯]プ|強姦|輪姦|輪[●○〇◯]|凌辱|陵辱|鬼畜|監禁|拉致|痴漢|痴[●○〇◯]|睡眠|昏睡|泥酔|催眠|洗脳|脅迫|弱みを握|\brap(?:e|ed|ing)\b|forced(?! orgasm)|non ?consent|molest|abduct|kidnap|hypno|drugged|unconscious|asleep|blackmail/i;
+const KO_FAMILY_RE = /近親|義母|義父|義姉|義妹|義兄|義弟|継母|継父|実母|実父|実姉|実妹|実兄|実弟|母親|お母さん|息子|娘|姉妹|姉弟|兄妹|叔母|伯母|叔父|伯父|甥|姪|連れ子|\bstep ?(?:mom|mother|dad|father|sister|sis|brother|bro|daughter|son|family)|\bincest\b|\bmother\b|\bdaughter\b|\bsister\b|\bfather\b|\bbrother\b|\baunt\b|\buncle\b|\bcousin\b|\bniece\b|\bnephew\b|in[- ]law/i;
 let JA_REV = null;
 function jaKeywords(title) {
   if (!JA_REV) {
@@ -7954,8 +7956,19 @@ function jaKeywords(title) {
 }
 function codeDesc(it) {
   if (it.manual && !it.title) return ['kw', it.t_try >= 2 ? '🔎 제목을 못 찾았어요 (아직 안 나왔거나 없는 품번)' : '⏳ 제목 찾는 중…'];
-  if (it.ko_skip || KO_SKIP_RE.test(it.title || '')) return ['skip', '⚠️ 미성년 연상 제목'];
-  return ['', ''];   // v13.4: 자동 한글 설명 끔 (사용자 선택) — ✏ 직접 쓴 설명만 · 없으면 원래 제목
+  const why = codeSkipWhy(it);
+  if (why) return ['skip', `✏ 직접 입력 필요 — ${why}`];
+  if (it.ko) return ['ko', it.ko];
+  const kw = jaKeywords(it.title || '');
+  return kw.length ? ['kw', '🔑 ' + kw.join(' · ')] : ['', ''];
+}
+// v13.5: 자동 설명을 만들지 않는 제목 (사용자가 ✏ 직접 씀)
+function codeSkipWhy(it) {
+  const t = it.title || '';
+  if (KO_SKIP_RE.test(t)) return '미성년 연상·학교 설정';
+  if (KO_NONCON_RE.test(t)) return '비동의 설정';
+  if (KO_FAMILY_RE.test(t)) return '가족 설정';
+  return it.ko_skip ? '설명 안 함' : '';
 }
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
@@ -8097,13 +8110,14 @@ function renderCodes() {
   const all = codesData.items;
   const cnt = new Map();
   for (const it of all) for (const k of new Set([...it.codes.map(codePrefix).filter(Boolean), it.label].filter(Boolean))) cnt.set(k, (cnt.get(k) || 0) + 1);
-  if (codesLab && !cnt.has(codesLab)) codesLab = '';
+  if (codesLab && codesLab !== '✏' && !cnt.has(codesLab)) codesLab = '';
   const sel = Object.assign(document.createElement('select'), { ariaLabel: '정렬' });
   for (const [v, t] of [['add', '🕘 올라온 순'], ['rel', '📅 발매일 순'], ['label', '🏷 레이블 순']]) sel.append(Object.assign(document.createElement('option'), { value: v, textContent: t, selected: v === codesSort }));
   sel.addEventListener('change', () => { codesSort = sel.value; store.set('ms.codesSort', codesSort); renderCodes(); });
   const hs = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (codesHideSeen ? ' on' : ''), textContent: (codesHideSeen ? '✓ ' : '') + '누른 품번 숨기기' });
   hs.addEventListener('click', () => { codesHideSeen = !codesHideSeen; store.set('ms.codesHideSeen', codesHideSeen); renderCodes(); });
-  const chips = [['', '전체 ' + all.length], ...[...cnt].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
+  const needN = all.filter(it => codeSkipWhy(it) && !it.memo).length;
+  const chips = [['', '전체 ' + all.length], ...(needN ? [['✏', `✏ 입력 필요 ${needN}`]] : []), ...[...cnt].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesLab === k ? ' on' : ''), textContent: t });
     b.addEventListener('click', () => { codesLab = k; renderCodes(); });
     return b;
@@ -8120,7 +8134,7 @@ function renderCodes() {
       $('codesTools').append(row); } }
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
-    && (!codesLab || it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab))
+    && (!codesLab || (codesLab === '✏' ? codeSkipWhy(it) && !it.memo : it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab)))
     && (!codesHideSeen || !it.codes.some(c => codesClicked[c]))
     && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc)));
   { const k = [q, codesLab, codesSrc, codesSort, codesHideSeen].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
