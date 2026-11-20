@@ -2035,7 +2035,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '12.7', APP_DATE = '2026-11-20';
+const APP_VERSION = '12.8', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -2046,7 +2046,10 @@ let pvJpAlt = [], pvJpAltKey = '';
 let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false), enOpen = store.get('ms.enOpen', false);
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
-let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);   // v12.0: 움직이는 미리보기 · 자동 다음
+let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
+let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrailers = [];
+const TRAILER_SITES = new Set(['JavTrailers']);   // v12.8: 공식 예고편만 있는 사이트
+let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]   // v12.0: 움직이는 미리보기 · 자동 다음
 let pvInline = store.get('ms.pvInline', true), pvHideSeen = store.get('ms.pvHideSeen', false), pvSort = store.get('ms.pvSort', 'mix'), pvSite = '';
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
@@ -6705,9 +6708,18 @@ function previewData() {
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
+  codeTrailers = [];
   if (!trendActive() && !pvShowCodeMiss) {
     const res = findCodes($('keyword').value).map(codeRe).filter(Boolean);
-    if (res.length) { const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href)))); codeMiss = cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
+    if (res.length) {
+      const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href))));
+      codeMiss = cards.length - keepC.length;
+      // v12.8: 예고편만 있는 사이트(JavTrailers)는 '나왔다'로 안 침 → 그것뿐이면 '아직 없음' + 예고편 따로
+      const real = keepC.filter(c => !TRAILER_SITES.has(c.site));
+      codeTrailers = real.length ? [] : keepC;
+      cards.length = 0; cards.push(...real);
+      if (!real.length && keepC.length && !codeMiss) codeMiss = keepC.length;
+    }
   }
   return { cards, nSites: lists.length, hidden, notJp, codeMiss };
 }
@@ -6789,7 +6801,8 @@ function pvCard(c, label) {
   });
   img.src = c.thumb;
   th.appendChild(img);
-  if (c.dur) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: c.dur }));
+  if (c.dur && !TRAILER_SITES.has(c.site)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: c.dur }));
+  if (TRAILER_SITES.has(c.site)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: '🎞 예고편' }));
   if (c.pv && pvMotion) { th.dataset.pv = c.pv; motionIO().observe(th); }
   if (c.sites.length > 1) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-multi', textContent: `📎 ${c.sites.length}곳` }));
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
@@ -7117,10 +7130,10 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
-  if (!allCards.length && codeMiss) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
+  if (!allCards.length && (codeMiss || codeTrailers.length)) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
   const head = document.createElement('div');
   head.className = 'pv-head';
@@ -7918,8 +7931,6 @@ function codeDetail(it) {
 /* ───────── v12.7: 품번이 아직 없을 때 ─────────
    ① 없음 (품번 모음에 있으면 발매일) ② 🎯 같은 시리즈(품번 앞글자 같은 다른 번호) ③ 💡 같은 내용(제목 핵심어) ④ 👩 같은 배우
    ⑤ ⏰ 나오면 알려줘 (앱을 열 때 JAV 사이트 몇 곳에서 확인) ⑥ 숫자만 같은 다른 품번은 접어 둠 */
-let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false;
-let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]
 const altJav = () => trendSites(['javLinks']).filter(s => !/\{tag|\{dash/.test(s.search) && s.lang === 'ja' || s.jav && !/\{tag|\{dash/.test(s.search)).slice(0, 8);
 function codeItem(code) { return codesData && codesData.items.find(x => x.codes.some(c => c.toLowerCase() === code.toLowerCase())); }
 function altPlan(code) {
@@ -7970,6 +7981,10 @@ function noCodeView(codeMiss) {
   if (it && it.link) row.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));
   head.append(row); out.push(head);
   const all = [];
+  if (codeTrailers.length) {
+    out.push(Object.assign(document.createElement('div'), { className: 'pv-alt-h', textContent: `🎞 예고편만 있어요 · ${codeTrailers.length}` }));
+    const g = Object.assign(document.createElement('div'), { className: 'pv-grid' }); codeTrailers.forEach(c => g.appendChild(pvCard(c, c.label || c.site))); out.push(g); all.push(...codeTrailers);
+  }
   for (const p of altPlanNow) {
     const cs = altCards(p), wait = p.urls.some(u => (resInfo[u] || {}).st === 'wait');
     out.push(Object.assign(document.createElement('div'), { className: 'pv-alt-h', textContent: `${p.name}${cs.length ? ' · ' + cs.length : wait ? ' · 찾는 중…' : ' · 없음'}` }));
