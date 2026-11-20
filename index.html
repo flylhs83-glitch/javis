@@ -499,7 +499,10 @@
   .codes-acc input { width: 9em; padding: 4px 8px; font-size: 13px; }
   .code-row { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
   .code-row .cd { margin-right: 6px; padding: 2px 9px; border-radius: 8px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
-  .code-row .t { display: block; margin-top: 3px; color: var(--text); }
+  .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
+  .code-row .ko.kw { font-weight: 400; color: #ddd; }
+  .code-row .ko.skip { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .code-row .t { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
   .code-row .m { display: block; font-size: 12px; color: var(--muted); }
   .code-row a { color: var(--accent2); font-size: 12px; margin-right: 10px; }
   .gloss-box input[type=search] { width: 100%; margin: 8px 0 4px; }
@@ -735,7 +738,7 @@
 <details id="codesBox" class="gloss-box">
   <summary>🗂 품번 모음 <span class="hint" id="codesSum">X 제작사 계정에서 새 작품을 모아요</span></summary>
   <div class="row nowrap" style="margin-top:8px">
-    <input type="search" id="codesQ" placeholder="품번·제목·라벨 찾기" autocomplete="off">
+    <input type="search" id="codesQ" placeholder="품번·제목·설명 찾기" autocomplete="off">
     <button id="codesRefresh" type="button" class="secondary">↻ 지금</button>
   </div>
   <div id="codesAcc" class="codes-acc"></div>
@@ -1961,7 +1964,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.7', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.8', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7417,6 +7420,26 @@ async function loadCodes(q = '') {
   if (codesData.items[0]) store.set('ms.codesSeen', codesData.items[0].id);
   renderCodes();
 }
+// v11.8: 작품 한 줄 한글 설명 — 서버가 번역한 것(it.ko) · 없으면 제목 속 일본어를 사전으로 뽑은 핵심어
+//   학교·교복·어린 여자를 떠올리게 하는 제목은 설명 안 만듦 (서버와 같은 기준)
+const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル/i;
+let JA_REV = null;
+function jaKeywords(title) {
+  if (!JA_REV) {
+    JA_REV = new Map();
+    for (const [ko, ja] of Object.entries(JA_DICT)) for (const t of String(ja).split(/\s+/)) if (t.length >= 2 && !JA_REV.has(t)) JA_REV.set(t, ko);
+    JA_REV = [...JA_REV].sort((a, b) => b[0].length - a[0].length);
+  }
+  let t = title; const out = [];
+  for (const [ja, ko] of JA_REV) if (t.includes(ja)) { if (!out.includes(ko)) out.push(ko); t = t.split(ja).join(' '); if (out.length >= 6) break; }
+  return out;
+}
+function codeDesc(it) {
+  if (it.ko_skip || KO_SKIP_RE.test(it.title || '')) return ['skip', '설명 생략'];
+  if (it.ko) return ['ko', it.ko];
+  const kw = jaKeywords(it.title || '');
+  return kw.length ? ['kw', '🔑 ' + kw.join(' · ')] : ['', ''];
+}
 function renderCodes() {
   if (!codesData) return;
   const acc = codesData.accounts.map(a => {
@@ -7430,7 +7453,7 @@ function renderCodes() {
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && inp.value.trim()) loadCodes('?add=' + encodeURIComponent(inp.value.trim().replace(/^@/, ''))); });
   $('codesAcc').replaceChildren(...acc, inp);
   const q = ($('codesQ').value || '').trim().toLowerCase();
-  const items = codesData.items.filter(it => !q || [it.codes.join(' '), it.title, it.label, it.text].join(' ').toLowerCase().includes(q));
+  const items = codesData.items.filter(it => !q || [it.codes.join(' '), it.title, it.label, it.text, codeDesc(it)[1]].join(' ').toLowerCase().includes(q));
   $('codesList').replaceChildren(...(items.length ? items.slice(0, 300).map(it => {
     const row = Object.assign(document.createElement('div'), { className: 'code-row' });
     for (const c of it.codes) {
@@ -7438,6 +7461,8 @@ function renderCodes() {
       b.addEventListener('click', () => { $('keyword').value = c; afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
       row.append(b);
     }
+    const [dk, dt] = codeDesc(it);
+    if (dt) row.append(Object.assign(document.createElement('span'), { className: 'ko ' + dk, textContent: dt }));
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
     row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', '@' + it.acc].filter(Boolean).join(' · ') }));
     if (it.link) row.append(Object.assign(document.createElement('a'), { href: it.link, target: '_blank', rel: 'noopener noreferrer', textContent: 'FANZA ↗' }));

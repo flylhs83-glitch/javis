@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.7'
+SERVER_VERSION = '3.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -928,6 +928,8 @@ def codes_refresh(force=False):
     with _codes_lock:
         d = codes_load()
         if not force and time.time() - d['at'] < CODES_EVERY:
+            if any(not (it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3) for it in d['items'][:50]) and codes_fill_ko(d, 5):
+                codes_save(d)   # 예전에 모은 글도 설명 채우기 (조금씩)
             return d, 0
         seen = {it['id'] for it in d['items']}
         added = 0
@@ -952,8 +954,69 @@ def codes_refresh(force=False):
                 d['items'].insert(0, parse_post(acc, pid, post)); seen.add(pid); added += 1
         d['items'] = sorted(d['items'], key=lambda x: x.get('at', ''), reverse=True)[:3000]
         d['at'] = time.time()
+        codes_fill_ko(d)
         codes_save(d)
         return d, added
+
+
+# 작품 한 줄 한글 설명 (제목 번역) — 구글 번역 → 안 되면 MyMemory · 한 번 번역하면 codes.json에 저장
+# 학교·교복·어린 여자를 떠올리게 하는 제목은 설명을 만들지 않음 (보이는 건 거르는 말 기준 그대로)
+KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル', re.I)
+
+
+# 번역기가 어색하게 옮기는 업계 말 바로잡기 (일본어 → 미리 바꿈 · 한국어 → 뒤에서 바꿈)
+JA_FIX = {'ボテ腹': '大きなお腹の', '肉便器': '精液便所', '膣出し': '中出し', '種付け': '中出し', 'ハメ撮り': 'POV撮影', '寝取られ': 'NTR', 'イラマ': 'ディープスロート'}
+KO_FIX = {'고기 변기': '육변기', '고기변기': '육변기', '정액 변소': '육변기', '질 내 사정': '질내사정', '질내 사정': '질내사정', '내사정': '질내사정', '질질내사정': '질내사정'}
+
+
+def ko_fix(out):
+    for a, b in KO_FIX.items():
+        out = out.replace(a, b)
+    return out
+
+
+def ko_line(text):
+    for a, b in JA_FIX.items():
+        text = text.replace(a, b)
+    text = re.sub(r'\s+', ' ', text).strip()[:200]
+    if not text:
+        return ''
+    q = urllib.parse.quote(text)
+    try:
+        c, body, _ = fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=ko&dt=t&q=' + q)
+        if c == 200 and body.lstrip().startswith('['):
+            out = ''.join(seg[0] for seg in json.loads(body)[0] if seg and seg[0]).strip()
+            if out:
+                return ko_fix(out)[:120]
+    except Exception:
+        pass
+    try:
+        c, body, _ = fetch('https://api.mymemory.translated.net/get?langpair=ja|ko&q=' + q)
+        if c == 200:
+            out = (json.loads(body).get('responseData') or {}).get('translatedText') or ''
+            if out and 'MYMEMORY WARNING' not in out and 'QUERY LENGTH' not in out:
+                return ko_fix(H.unescape(out).strip())[:120]
+    except Exception:
+        pass
+    return ''
+
+
+def codes_fill_ko(d, limit=15):
+    # 설명이 없는 글만 · 한 번에 limit개까지 (서버가 켜져 있으면 다음 번에 이어서)
+    n = 0
+    for it in d['items']:
+        if n >= limit:
+            break
+        if it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3:
+            continue
+        if KO_SKIP.search(it.get('title', '')):
+            it['ko_skip'] = 1
+            continue
+        it['ko'] = ko_line(it.get('title', ''))
+        if not it['ko']:
+            it['ko_try'] = it.get('ko_try', 0) + 1
+        n += 1
+    return n
 
 
 def codes_view(d):
