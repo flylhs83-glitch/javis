@@ -2048,7 +2048,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.1', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.2', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7932,7 +7932,7 @@ async function loadCodes(q = '') {
 }
 // v11.8: 작품 한 줄 한글 설명 — 서버가 번역한 것(it.ko) · 없으면 제목 속 일본어를 사전으로 뽑은 핵심어
 //   학교·교복·어린 여자를 떠올리게 하는 제목은 설명 안 만듦 (서버와 같은 기준)
-const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b/i;
+const KO_SKIP_RE = /J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b/i;
 let JA_REV = null;
 function jaKeywords(title) {
   if (!JA_REV) {

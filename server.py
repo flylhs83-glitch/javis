@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.3'
+SERVER_VERSION = '4.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -995,7 +995,7 @@ def codes_refresh(force=False):
 
 # 작품 한 줄 한글 설명 (제목 번역) — 구글 번역 → 안 되면 MyMemory · 한 번 번역하면 codes.json에 저장
 # 학교·교복·어린 여자를 떠올리게 하는 제목은 설명을 만들지 않음 (보이는 건 거르는 말 기준 그대로)
-KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
+KO_SKIP = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
 
 
 # 번역기가 어색하게 옮기는 업계 말 바로잡기 (일본어 → 미리 바꿈 · 한국어 → 뒤에서 바꿈)
@@ -1068,6 +1068,32 @@ def norm_code(c):
     return f'{m.group(1)}-{m.group(2)}' if m else ''
 
 
+_javdb_lock = threading.Lock()
+_javdb_last = [0.0]
+JAVDB_ITEM = re.compile(r'<div class="video-title">\s*<strong>([^<]+)</strong>\s*([^<]+)</div>')
+
+
+def javdb_title(code):
+    # 4.4: JavDB — 품번·일본어 제목이 따로 있어서 정확함 · 빨리 여러 번 부르면 잠깐 막아서 4초 간격
+    with _javdb_lock:
+        wait = 4 - (time.time() - _javdb_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        _javdb_last[0] = time.time()
+        try:
+            c, h, _ = fetch('https://javdb.com/search?q=' + urllib.parse.quote(code) + '&f=all')
+        except Exception:
+            return None
+    if c != 200:
+        return None
+    key = re.sub(r'[-_ ]', '', code).lower()
+    for m in JAVDB_ITEM.finditer(h):
+        if re.sub(r'[-_ ]', '', m.group(1)).lower() == key:
+            t = re.sub(r'\s+', ' ', H.unescape(m.group(2))).strip()
+            return re.sub(r'\s*(?:（ブルーレイディスク）|生写真\d+枚付き|\(Blu-ray\))', '', t).strip() or ''
+    return ''
+
+
 def code_title(code):
     key = re.sub(r'[-_ ]', '', code).lower()
     q = urllib.parse.quote(code)
@@ -1082,7 +1108,7 @@ def code_title(code):
                 t = re.sub(r'\s+', ' ', TITLE_JUNK.sub(' ', t)).strip(' -—|:')
                 if len(t) >= 4:
                     return t
-    return ''
+    return javdb_title(code) or ''
 
 
 def codes_add_manual(codes, grp):
@@ -1102,12 +1128,25 @@ def codes_add_manual(codes, grp):
     return n
 
 
+_fill_busy = [False]
+
+
 def codes_fill_manual():
+    if _fill_busy[0]:
+        return
+    _fill_busy[0] = True
+    try:
+        _codes_fill_manual()
+    finally:
+        _fill_busy[0] = False
+
+
+def _codes_fill_manual():
     # 제목 찾기 → 번역 (조금씩 저장해서 화면에서 바로 보이게)
     for _ in range(40):
         with _codes_lock:
             d = codes_load()
-            todo = [it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2][:4]
+            todo = [it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4][:4]
         if not todo:
             break
         got = {it['id']: code_title(it['codes'][0]) for it in todo}
@@ -1274,6 +1313,8 @@ class Handler(SimpleHTTPRequestHandler):
                         d['accounts'].remove(rm); d['items'] = [it for it in d['items'] if it['acc'] != rm]
                     codes_save(d)
             d, added = codes_refresh(force=(qs.get('refresh') or [''])[0] == '1' or bool(add))
+            if any(it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4 for it in d['items']) and not _fill_busy[0]:
+                threading.Thread(target=codes_fill_manual, daemon=True).start()   # 4.4: 못 찾은 제목 다시 (JavDB)
             return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
         if p.path == '/info':
             sync_files()
