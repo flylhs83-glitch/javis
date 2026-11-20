@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.9'
+SERVER_VERSION = '4.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -916,6 +916,7 @@ def codes_load():
     d.setdefault('accounts', ['toyohikofficial'])
     d.setdefault('items', [])
     d.setdefault('at', 0)
+    d.setdefault('kinds', {})   # 4.0: 계정 성격 — 'new' 신규 위주 · 'pop' 인기·리뷰
     return d
 
 
@@ -1055,7 +1056,22 @@ def codes_fill_ko(d, limit=15):
 def codes_view(d):
     # 거르는 말(HIDE_TITLE)에 걸리는 글은 화면에 안 보냄 — 미리보기와 같은 기준
     items = [it for it in d['items'] if not HIDE_TITLE.search(it.get('title', '') + ' ' + it.get('text', ''))]
-    return {'accounts': d['accounts'], 'at': d['at'], 'items': items, 'hid': len(d['items']) - len(items)}
+    # 4.0: 같은 품번은 하나로 (여러 계정이 올렸으면 계정을 모두 적고, 설명·링크·발매일은 있는 것으로 채움)
+    merged, by = [], {}
+    for it in items:
+        key = it['codes'][0] if it.get('codes') else 'id:' + it['id']
+        if key in by:
+            m = by[key]
+            if it['acc'] not in m['accs']:
+                m['accs'].append(it['acc'])
+            for k in ('ko', 'link', 'label'):
+                if not m.get(k) and it.get(k):
+                    m[k] = it[k]
+            m['dates'] = m.get('dates') or it.get('dates') or []
+            continue
+        m = {**it, 'accs': [it['acc']]}
+        by[key] = m; merged.append(m)
+    return {'accounts': d['accounts'], 'kinds': d.get('kinds', {}), 'at': d['at'], 'items': merged, 'hid': len(d['items']) - len(items), 'dup': len(items) - len(merged)}
 
 
 def codes_loop():
@@ -1107,12 +1123,24 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/codes':   # 🗂 품번 모음 · ?refresh=1 지금 새로 읽기 · ?add=계정 / ?del=계정
             qs = urllib.parse.parse_qs(p.query)
             add, rm = (qs.get('add') or [''])[0].lstrip('@'), (qs.get('del') or [''])[0].lstrip('@')
+            kind = (qs.get('kind') or [''])[0]   # 계정:new · 계정:pop · 계정: (지우기)
+            if kind and ':' in kind:
+                ka, kv = kind.split(':', 1)
+                with _codes_lock:
+                    d = codes_load()
+                    if ka in d['accounts']:
+                        if kv in ('new', 'pop'):
+                            d['kinds'][ka] = kv
+                        else:
+                            d['kinds'].pop(ka, None)
+                        codes_save(d)
             if add or rm:
                 with _codes_lock:
                     d = codes_load()
                     if add and ACC_RE.match(add) and add not in d['accounts']:
                         d['accounts'].append(add); d['at'] = 0
                     if rm in d['accounts']:
+                        d['kinds'].pop(rm, None)
                         d['accounts'].remove(rm); d['items'] = [it for it in d['items'] if it['acc'] != rm]
                     codes_save(d)
             d, added = codes_refresh(force=(qs.get('refresh') or [''])[0] == '1' or bool(add))
