@@ -1955,7 +1955,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.3', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.4', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6195,6 +6195,8 @@ const JA_ALT = {
 };
 // 일본만 결과가 적을 때 자동으로 더 찾을 검색어: 일본식 표현 → 앞 두 단어 → 첫 단어
 const UNC_TITLE = /無修正|uncensored|無碼|无码|モザイクなし|モザ無し|無修整/i;
+const LEAK_TITLE = /流出|\bleak(?:ed|s)?\b|unc(?:ensored)? ?leak/i;   // v11.4: ＋流出 표시
+let pvMarkOnly = store.get('ms.pvMarkOnly', false);   // v11.4: 🔓 무수정(流出) 표시 있는 영상만
 const withUnc = q => q && $('nomo').checked && !q.includes('無修正') ? q + ' 無修正' : q;
 const jaOfPart = p => JA_DICT[p.src] || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '');
 function jpAltQueries() {   // 자동: 조건은 그대로, 표현만 바꿈 (단어를 몰래 빼지 않음)
@@ -6357,11 +6359,15 @@ function previewData() {
     cards.push(c);
   }
   }
-  // v11.3: 검색 주제(지하철·사무실처럼 고른 단어)가 제목에 있는 영상을 먼저 → 그 안에서 노모면 무수정 표시 영상을 앞으로
-  //   (전에는 노모일 때 'uncensored' 제목이면 주제와 상관없이 다 앞으로 와서 '지하철섹스'에 지하철 영상이 뒤로 밀렸음)
-  const core = coreTerms();
-  const tier = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return (core.length && core.some(w => t.includes(w)) ? 0 : 2) + (nomo && !UNC_TITLE.test(c.orig || c.title) ? 1 : 0); };
-  if (core.length || nomo) { const ranked = cards.map((c, i) => [c, tier(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...ranked); }
+  // v11.4 순서: ① 노모·流出 표시 (필터라서 가장 먼저) → ② 그 안에서 검색 주제(지하철·사무실 등)가 제목에 있는 것 → ③ 나머지
+  const leak = $('leakOn').checked, core = coreTerms();
+  const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_TITLE.test(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
+  const off = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
+  if (core.length || nomo || leak) {
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
+    if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; }   // 🔓 표시 있는 것만
+    cards.length = 0; cards.push(...ranked);
+  }
   return { cards, nSites: lists.length, hidden, notJp };
 }
 // 검색 주제 말: 고른 단어들의 영어·일본어·중국어 (sex·uncensored·hardcore처럼 어디에나 붙는 말은 빼고)
@@ -6605,6 +6611,7 @@ function renderPreview() {
   frow.append(
     ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
     ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),
+    ...($('nomo').checked || $('leakOn').checked ? [ftog('🔓 무수정·流出 표시만', pvMarkOnly, v => { pvMarkOnly = v; store.set('ms.pvMarkOnly', v); })] : []),
     ftog('자동 확인', resAuto, v => { resAuto = v; store.set('ms.resAuto', v); if (v) scheduleCheck(); }),
     ftog('결과 없는 사이트 숨기기', resHide, v => { resHide = v; store.set('ms.resHide', v); document.body.classList.toggle('hide-nores', v); }),
     ftog('앱에서 재생', pvInline, v => { pvInline = v; store.set('ms.pvInline', v); }),

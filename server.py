@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.6'
+SERVER_VERSION = '3.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -803,9 +803,9 @@ JS_SAFE = "-_.!~*'()"   # 화면(encodeURIComponent)과 같은 방식으로 인�
 
 # 나라 표시 말은 빼지 않음 (빼면 그 나라 칸의 뜻이 없어짐)
 KEEP_WORDS = {'brazilian', 'colombian', 'mexican', 'czech', 'russian', 'ukrainian', 'thai', 'vietnamese', 'pinay', 'japanese', 'chinese', 'korean',
-              '国产', '日本', 'ไทย', 'việt', 'nam'}
-# 3.6: 어디에나 붙는 꾸밈말 — ✂ 때 이것부터 뺌 (전에는 uncensored를 절대 안 빼서 '지하철'이 대신 빠졌음)
-DROP_FIRST = {'uncensored', '無修正', '流出', 'hardcore', 'rough', 'ハード', '激しい', '激烈', '重口'}
+              '国产', '日本', 'ไทย', 'việt', 'nam', 'uncensored', '無修正', '流出'}   # 3.7: 노모·流出은 필터라 절대 안 뺌
+# 3.6: 강도 꾸밈말 — ✂ 때 이것부터 뺌 (주제 말은 지킴)
+DROP_FIRST = {'hardcore', 'rough', 'ハード', '激しい', '激烈', '重口', 'sex', 'fuck', 'fucking', 'porn', 'セックス', '做爱'}   # 강도 말 · 어디에나 붙는 말
 
 
 def shorter(url, w, keep=None):
