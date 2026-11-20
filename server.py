@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.4'
+SERVER_VERSION = '4.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1036,7 +1036,12 @@ def ko_line(text):
     return ''
 
 
+AUTO_KO = False   # 4.5: 자동 한글 설명 끔 (사용자 선택) — 설명은 사용자가 ✏ 직접 씀 · 제목 찾기는 그대로
+
+
 def codes_fill_ko(d, limit=15):
+    if not AUTO_KO:
+        return 0
     # 설명이 없는 글만 · 한 번에 limit개까지 (서버가 켜져 있으면 다음 번에 이어서)
     n = 0
     for it in d['items']:
