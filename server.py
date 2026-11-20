@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.8'
+SERVER_VERSION = '3.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -66,6 +66,18 @@ def thumb_of(a, keys=THUMB_ATTRS):
     return ''
 
 
+# 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
+PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url')
+
+
+def pv_of(a):
+    for k in PV_KEYS:
+        v = (a.get(k) or '').strip()
+        if '.mp4' in v and '.av1.' not in v:
+            return v
+    return ''
+
+
 class P(HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
@@ -75,6 +87,7 @@ class P(HTMLParser):
         self.stack = []          # open <a> hrefs
         self.bg = ''             # 2.9: 바로 앞 칸의 background-image (썸네일이 링크 밖 배경으로 깔린 사이트용)
         self.lab = ''            # 3.0: 바로 앞 칸(article 등)의 aria-label · data-title (제목이 링크 밖에 있는 사이트용)
+        self.pvp = ''            # 3.9: 링크 앞 칸에 붙은 움직이는 미리보기
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -83,6 +96,13 @@ class P(HTMLParser):
             self.bg = urljoin(self.base, m.group(1))
         if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
             self.lab = a.get('data-title') or a.get('aria-label')
+        pv = pv_of(a)
+        if pv and tag != 'a':
+            if self.stack and self.stack[-1]:
+                it0 = self.get(self.stack[-1])
+                it0['pv'] = it0['pv'] or urljoin(self.base, pv)
+            else:
+                self.pvp = urljoin(self.base, pv)
         if tag == 'a':
             href = a.get('href') or ''
             full = urljoin(self.base, href) if href and not href.startswith(('javascript', '#', 'mailto')) else ''
@@ -93,6 +113,9 @@ class P(HTMLParser):
                 it = self.get(full)
                 if bg and not it['bg']:
                     it['bg'] = bg
+                if not it['pv'] and (pv or self.pvp):
+                    it['pv'] = urljoin(self.base, pv) if pv else self.pvp
+                self.pvp = ''
                 if not it['thumb']:                      # 3.0: 링크 자체에 붙은 썸네일 (data-poster 등)
                     v = thumb_of(a, THUMB_SURE)
                     if v:
@@ -133,7 +156,7 @@ class P(HTMLParser):
 
     def get(self, href):
         if href not in self.items:
-            self.items[href] = {'href': href, 'title': '', 'thumb': '', 'dur': '', 'text': '', 'bg': ''}
+            self.items[href] = {'href': href, 'title': '', 'thumb': '', 'dur': '', 'text': '', 'bg': '', 'pv': ''}
             self.order.append(href)
         return self.items[href]
 
@@ -159,8 +182,15 @@ def json_items(html_text, base):
         dm = re.search(r'"duration"\s*:\s*(\d+)', seg)
         if href and thumb and len(title) >= 4:
             s_ = int(dm.group(1)) if dm else 0
-            out.append({'href': urljoin(base, href), 'title': H.unescape(title)[:140], 'thumb': urljoin(base, thumb),
-                        'dur': (f'{s_ // 3600}:{s_ % 3600 // 60:02d}:{s_ % 60:02d}' if s_ >= 3600 else f'{s_ // 60}:{s_ % 60:02d}') if s_ else ''})
+            o = {'href': urljoin(base, href), 'title': H.unescape(title)[:140], 'thumb': urljoin(base, thumb),
+                 'dur': (f'{s_ // 3600}:{s_ % 3600 // 60:02d}:{s_ % 60:02d}' if s_ >= 3600 else f'{s_ // 60}:{s_ % 60:02d}') if s_ else ''}
+            try:
+                pv = next((dec(v) for v in (get('trailerFallbackUrl'), get('trailerURL'), get('previewFallbackUrl')) if v and '.mp4' in v and '.av1.' not in v), '')
+            except Exception:
+                pv = ''
+            if pv:
+                o['pv'] = urljoin(base, pv)
+            out.append(o)
     return out
 
 
@@ -200,7 +230,10 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         if d and d.isdigit():
             s = int(d); d = f'{s // 60}:{s % 60:02d}'
         https = lambda x: 'https://' + x[7:] if x.startswith('http://') else x   # 섞인 http 링크도 https로
-        out.append({'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d})
+        o = {'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d}
+        if it['pv']:
+            o['pv'] = https(it['pv'])
+        out.append(o)
         if len(out) >= limit:
             break
     return out
