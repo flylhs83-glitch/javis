@@ -529,7 +529,7 @@
   .codes-tools .labs { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }
   .codes-tools .lab { padding: 3px 9px; border-radius: 12px; border: 1px solid var(--line); background: #151a22; color: var(--text); font-size: 12px; }
   .codes-tools .lab.on, .codes-tools .on { border-color: var(--accent2); color: var(--accent2); }
-  #codesList { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+  #codesList { border-top: 1px solid var(--line); }
   .code-row { position: relative; }
   .code-row .fold { position: absolute; right: 2px; top: 10px; font-size: 11px; color: var(--muted); padding: 4px 6px; cursor: pointer; }
   .code-row.compact { padding: 6px 22px 6px 0; }
@@ -2059,7 +2059,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.6', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.7', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8194,7 +8194,13 @@ function renderCodes() {
     more.addEventListener('click', () => { codesShow += 30; renderCodes(); });
     $('codesList').append(more);
   }
+  if (items.length > 10) {
+    const up = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary codes-more', textContent: '↑ 품번 모음 맨 위로' });
+    up.addEventListener('click', () => goTo($('codesBox')));
+    $('codesList').append(up);
+  }
   $('codesSum').dataset.n = items.length;
+  if (codesData.hid) $('codesSum').textContent = $('codesSum').textContent.replace(/ · 거르는 말로 숨김 \d+$/, '') + ` · 거르는 말로 숨김 ${codesData.hid}`;
 }
 $('codesBox').addEventListener('toggle', () => { if ($('codesBox').open) loadCodes(); });   // v12.1: 열 때마다 최신 (서버가 한 시간 지났으면 새로 읽음)
 $('recentBox').addEventListener('toggle', renderRecent);
@@ -8204,10 +8210,17 @@ $('codesQ').addEventListener('input', renderCodes);
 // v13.0: 사용자가 보낸 품번 목록 — 새 화면을 처음 열 때 한 번만 서버 품번 모음에 넣음 (이미 있는 품번은 건너뜀)
 const CODE_SEEDS = [['게시물 1', 'Fc2-3121790 EDD-202 SSNI-392 ABP-668 MMNA-018 KDG-022 PRED-068 IPX-058 MKMP-094 ABP-487 IPX-232 KAWD-348 SNIS-852 ABP-324 SOE-920 PGD-911'], ['게시물 2', 'SNIS-074 EYAN-001 IPX-019 SSNI-139 SSNI-266 STAR-599 EBOD-441 EBOD-601 YSN-418'], ['게시물 3', 'MBDD-2198 MBDD-2199 BEBL-081 CJOD-543 CJOD-545 CJOD-547 DSOD-142 HMN-916 JQJ-007 JUR-908 JUR-910 JUR-913 KAVR-524 KIWVR-927 MSAJ-023 MTHG-002 PRVR-096 ROE-576 SNOS-422 SNOS-429 SNOS-442 SNOS-455 SNOS-459 SNOS-462 SNOS-469 SNOS-470 SNOS-471 SNOS-473 SNOS-474 SNOS-475 SNOS-477 SNOS-518 SNOS-521'], ['추천', 'SSIS-798 MIDV-312 SSIS-912 JUL-1356 PRED-701 IPX-1245 SSIS-845 MIAA-914 STARS-1021 TYSF-145 IPX-1189 FSDSS-734 SSIS-445 MIDV-267']];
 setTimeout(async () => {
-  if (!RES_OK || store.get('ms.seed130', false)) return;
+  if (!RES_OK || store.get('ms.seed136', false)) return;
+  // v13.6: 서버가 직접 추가를 아는지(4.2 이상) 확인하고, 받은 품번이 실제로 들어갔을 때만 '끝'으로 (전에는 서버가 옛 버전이어도 끝으로 해서 빠졌음)
   try {
-    for (const [grp, list] of CODE_SEEDS) await fetch('/codes?addcodes=' + encodeURIComponent(list.split(' ').join(',')) + '&grp=' + encodeURIComponent(grp));
-    store.set('ms.seed130', true);
+    let ok = true;
+    for (const [grp, list] of CODE_SEEDS) {
+      const r = await fetch('/codes?addcodes=' + encodeURIComponent(list.split(' ').join(',')) + '&grp=' + encodeURIComponent(grp)).then(x => x.json());
+      const have = new Set((r.items || []).flatMap(x => x.codes || []));
+      const want = list.split(' ').map(c => /^fc2/i.test(c) ? 'FC2-PPV-' + c.replace(/\D/g, '') : c.toUpperCase());
+      if (want.some(c => !have.has(c)) && !(r.items || []).some(x => x.manual)) ok = false;
+    }
+    if (ok) store.set('ms.seed136', true);
   } catch {}
 }, 5000);
 $('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가
