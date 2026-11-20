@@ -502,6 +502,14 @@
   .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
   .code-row .ko.kw { font-weight: 400; color: #ddd; }
   .code-row .ko.skip { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .trend-btn { display: block; width: 100%; margin: 6px 0; padding: 10px; border-radius: 12px; border: 1px solid #a5481b; background: linear-gradient(90deg, #3a1a0c, #26140c); color: #ffb37a; font-weight: 700; font-size: 15px; }
+  .trend-btn small { display: block; font-weight: 400; font-size: 12px; color: #c99; }
+  .pv-trend { margin: 4px 0 10px; padding: 8px 10px; border-radius: 12px; background: #1f1510; border: 1px solid #5a2e15; }
+  .pv-trend .h { font-weight: 700; color: #ffb37a; }
+  .pv-trend .cs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+  .pv-trend .cs button { padding: 4px 10px; border-radius: 14px; border: 1px solid #6b3a1d; background: #2b1a10; color: #fff; font-size: 13px; }
+  .pv-trend .cs .shuffle { border-color: var(--accent2); color: var(--accent2); }
+  .pv-trend .st { font-size: 12px; color: var(--muted); }
   .code-row .t { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
   .code-row .m { display: block; font-size: 12px; color: var(--muted); }
   .code-row a { color: var(--accent2); font-size: 12px; margin-right: 10px; }
@@ -565,6 +573,7 @@
 <button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
 
+<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
 <div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
@@ -1964,7 +1973,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '11.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '11.9', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4839,7 +4848,8 @@ function render() {
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
     sortByRes(box);
   }
-  if (query) scheduleCheck();
+  $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
+  if (query) scheduleCheck(); else if (trendOn) scheduleTrend();
 }
 
 /* ───────── 주소 점검 (미러 자동 선택) ─────────
@@ -6167,7 +6177,121 @@ async function checkResults() {
     if (pvJpAlt.length) checkResults();
   }   // 차례로 열기 목록을 결과 있는 곳 위주로 다시 짬 · 즐겨찾기면 지금 결과 기억
 }
+/* ───────── 🔥 지금 뜨는 (v11.9): 검색어 없이 🔥 버튼이나 지역만 눌러도 미리보기 ─────────
+   ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기)
+   ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
+   노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
+const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/best/", "www.xnxx.com": "/best/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/", "tktube.live": "/", "javtiful.com": "/trending/", "javgiga.com": "/", "kissjav.li": "/most-popular/", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
+const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
+let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
+const trendActive = () => trendOn && RES_OK && !$('english').value.trim();
+const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
+const trendSlot = () => { const h = new Date().getHours(); return h < 6 ? ['🌙 새벽', 2] : h < 18 ? ['☀️ 낮', 0] : ['🌆 저녁', 1]; };
+function seeded(n) { let x = (n >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; }
+function pickTrendCombos() {
+  const d = new Date(), [, nHard] = trendSlot();
+  const rnd = seeded(d.getFullYear() * 1e6 + (d.getMonth() + 1) * 1e4 + d.getDate() * 100 + Math.floor(d.getHours() / 3) + trendSeed * 7919);
+  const hw = new Set((PANEL_GROUPS.find(g => g.name.includes('하드')) || { subs: [] }).subs.flatMap(x => x[1]));
+  const pool = COMBOS.filter(c => !findCodes(c).length);
+  const hard = pool.filter(c => c.split(' ').some(w => hw.has(w))), soft = pool.filter(c => !hard.includes(c));
+  const out = [];
+  const add = arr => { for (let k = 0; k < 12 && arr.length; k++) { const c = arr[Math.floor(rnd() * arr.length)]; if (!out.includes(c)) { out.push(c); return; } } };
+  if (tasteOn) { const tc = tasteCombos(4); if (tc.length && rnd() < 0.7) out.push(tc[Math.floor(rnd() * tc.length)]); }
+  for (let k = 0; out.length < 3 && k < 6; k++) add(k < nHard ? hard : soft);
+  return out.slice(0, 3);
+}
+// 조합 → 영어·일본어 검색어 (사전 그대로, 같은 영어 단어는 한 번만)
+function comboQueries(combo) {
+  const r = translate(combo), seen = new Set(), en = [];
+  for (const p of r.parts || []) for (const w of String(p.opts[p.sel || 0] || '').split(' ')) if (w && !seen.has(w.toLowerCase())) { seen.add(w.toLowerCase()); en.push(w); }
+  const ja = [...new Set((r.parts || []).map(p => JA_DICT[p.src]).filter(Boolean))].join(' ');
+  return [en.join(' '), ja || null];
+}
+function trendSites(ids) {
+  return ids.flatMap(id => SITES[id] || []).filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !STORY_SITES.has(s.name));
+}
+function buildTrend() {
+  const reg = curRegionKey(), nomo = $('nomo').checked, leak = $('leakOn').checked, word = TREND_WORD[reg] || '';
+  const general = new Set(trendSites(['intlLinks', 'amateurLinks']).map(s => hostOf(baseOf(s))));
+  const ids = reg === 'all' ? ['intlLinks', 'amateurLinks', 'undergroundLinks', ...(nomo || leak ? ['javLinks'] : [])]
+    : [REGION_SEC[reg], ...((nomo || leak) && reg !== 'jp' ? ['javLinks'] : [])];
+  const sites = trendSites(ids);
+  const src = [], seenU = new Set();
+  const push = (s, u, tag) => { if (u && !seenU.has(u) && !isBlockedNow(u)) { seenU.add(u); src.push([s.name, s.name, u, tag]); } };
+  // ① 인기 목록 (노모·流出이면 그 조건 말로 검색)
+  for (const s of sites) {
+    const host = hostOf(baseOf(s));
+    if (nomo || leak) {
+      if (leak && !nomo && s.lang !== 'ja') continue;            // 流出은 일본어로 찾는 사이트에만 붙음
+      const en = [word || 'japanese', nomo ? 'uncensored' : ''].filter(Boolean).join(' ');
+      push(s, siteHref(s, en, nomo ? '無修正' : '日本人', nomo), 'pop');
+    } else if (TREND_PAGES[host] && !(reg !== 'all' && general.has(host))) push(s, baseOf(s).replace(/\/$/, '') + TREND_PAGES[host], 'pop');
+    else if (reg !== 'all') push(s, siteHref(s, word, null, false), 'pop');   // 나라 칸의 큰 사이트: 나라 말로
+  }
+  // ② 시간대 조합: 조합마다 사이트 몇 곳씩 나눠서 (같은 사이트에 조합이 몰리지 않게)
+  trendCombos = pickTrendCombos();
+  const big = sites.filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 18);
+  trendCombos.forEach((c, i) => {
+    let [en, ja] = comboQueries(c);
+    if (!en) return;
+    if (word && !en.toLowerCase().includes(word)) en = word + ' ' + en;
+    if (nomo && !/\buncensored\b/.test(en)) en += ' uncensored';
+    for (let k = 0; k < 6 && big.length; k++) { const s = big[(i * 6 + k) % big.length]; push(s, siteHref(s, en, ja, nomo), c); }
+  });
+  return src;
+}
+async function trendRun() {
+  if (!trendActive()) return;
+  const run = ++resRun;
+  trendSrc = buildTrend();
+  const now = Date.now();
+  const todo = [...new Set(trendSrc.map(x => x[2]))].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run) || (resInfo[u].t && now - resInfo[u].t > TREND_MS));
+  todo.forEach(u => resInfo[u] = { st: 'wait', run });
+  pvSig = ''; renderPreview();
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length && run === resRun) {
+      const u = todo[i++];
+      try {
+        const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json());
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', t: Date.now() };
+        if (r.st === 'unk' && r.why === 'blocked') blockedHosts[hostOf(u)] = Date.now();
+      } catch { resInfo[u] = { st: 'unk' }; }
+      schedulePreview();
+    }
+  };
+  await Promise.all(Array.from({ length: 12 }, worker));
+  if (run === resRun) { pvSig = ''; renderPreview(); }
+}
+$('trendBtn').addEventListener('click', () => startTrend(trendOn && trendActive()));
+function scheduleTrend() { clearTimeout(trendTimer); trendTimer = setTimeout(trendRun, 300); }
+function startTrend(reshuffle = false) {
+  trendOn = true; if (reshuffle) trendSeed++;
+  pvOpen = true; scheduleTrend();
+  setTimeout(() => $('pvBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+}
+// 미리보기 위 '지금 뜨는' 줄: 시간대 · 조합(누르면 그 조합으로 검색) · 🎲 다시 섞기 · 진행 상황
+function trendBar() {
+  const bar = Object.assign(document.createElement('div'), { id: 'pvTrend', className: 'pv-trend' });
+  const urls = [...new Set(trendSrc.map(x => x[2]))], wait = urls.filter(u => (resInfo[u] || {}).st === 'wait').length;
+  const ok = urls.filter(u => (resInfo[u] || {}).st === 'yes').length;
+  const cond = [$('nomo').checked && '🇯🇵 노모', $('leakOn').checked && '流出'].filter(Boolean).join(' + ');
+  bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `🔥 지금 뜨는 ${{ all: '', kr: '🇰🇷', jp: '🇯🇵', cn: '🇨🇳', sea: '🌏', lat: '🌎', ee: '🇪🇺' }[curRegionKey()] || ''}${cond ? ' · ' + cond : ''} · ${trendSlot()[0]} 조합` }));
+  const row = Object.assign(document.createElement('div'), { className: 'cs' });
+  for (const c of trendCombos) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c, title: '이 조합으로 검색' });
+    b.addEventListener('click', () => { $('keyword').value = c; afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    row.append(b);
+  }
+  const sh = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle', textContent: '🎲 다시 섞기' });
+  sh.addEventListener('click', () => startTrend(true));
+  row.append(sh);
+  bar.append(row, Object.assign(document.createElement('div'), { className: 'st', textContent: wait ? `가져오는 중… ${urls.length - wait}/${urls.length}곳` : `${ok}곳에서 가져옴 · 인기 목록은 3시간마다 새로 · 본 영상은 뒤로` }));
+  return bar;
+}
 function scheduleCheck() {
+  if (!$('english').value.trim()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
   clearTimeout(resTimer);
   if (resAuto && RES_OK) resTimer = setTimeout(checkResults, 1200);
 }
@@ -6427,7 +6551,9 @@ function previewData() {
     const others = Object.entries(COUNTRY_MARK).filter(([k]) => k !== c && !(pvSeaC === 'all' && R.countries[k]));
     if (!others.some(([, re]) => re.test(t))) return true;
     notJp++; return false; };
-  const lists = regionOn()
+  const lists = trendActive()
+    ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep)]).filter(x => x[1].length)
+    : regionOn()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
@@ -6455,6 +6581,7 @@ function previewData() {
     if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
   }
+  if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   return { cards, nSites: lists.length, hidden, notJp };
 }
 // 검색 주제 말: 고른 단어들의 영어·일본어·중국어 (sex·uncensored·hardcore처럼 어디에나 붙는 말은 빼고)
@@ -6660,8 +6787,15 @@ function zeroPreviewSites() {
   return [...new Set(pool.filter(([, u]) => (resInfo[u] || {}).st === 'yes' && !srcItems(u).length).map(([n]) => n))];
 }
 function renderPreview() {
+  renderPreview0();
+  const box = $('pvBox'), old = $('pvTrend');
+  if (!trendActive()) { if (old) old.remove(); return; }
+  const nb = trendBar();
+  if (old) old.replaceWith(nb); else box.prepend(nb);
+}
+function renderPreview0() {
   const box = $('pvBox');
-  if (!RES_OK || !$('english').value.trim()) { box.replaceChildren(); pvSig = ''; return; }
+  if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
   const { cards: allCards, nSites, hidden, notJp } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();
@@ -6893,6 +7027,7 @@ function setRegion(k) {
   if (REGION_SEC[k] && !$(REGION_SEC[k]).classList.contains('open')) { openSection(REGION_SEC[k], true); regionAutoOpened.add(REGION_SEC[k]); }
   renderRegionBar();
   if (k !== 'all' && $('english').value.trim()) checkResults();
+  else if (!$('english').value.trim()) { startTrend(); return; }   // v11.9: 검색어 없이 지역만 → 🔥 지금 뜨는
   pvSig = ''; renderPreview();
 }
 function renderRegionBar() {
@@ -6908,7 +7043,7 @@ function renderRegionBar() {
   $('regionSub').hidden = !pvSea || Object.keys(MREG[pvSeaR].countries).length < 2;   // 나라 하나짜리(한국)는 나라 고르기 줄 없음
   $('regionSub').replaceChildren(...(pvSea ? [['all', '전체'], ...Object.entries(MREG[pvSeaR].countries).map(([k, c]) => [k, c[0] + ' ' + c[1]])].map(([k, t]) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: pvSeaC === k ? 'on' : '', textContent: t });
-    b.addEventListener('click', () => { pvSeaC = k; store.set('ms.pvSeaC', k); renderRegionBar(); if ($('english').value.trim()) checkResults(); pvSig = ''; renderPreview(); });
+    b.addEventListener('click', () => { pvSeaC = k; store.set('ms.pvSeaC', k); renderRegionBar(); if ($('english').value.trim()) checkResults(); else if (trendOn) scheduleTrend(); pvSig = ''; renderPreview(); });
     return b;
   }) : []));
 }
