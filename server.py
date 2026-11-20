@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.2'
+SERVER_VERSION = '4.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1137,7 +1137,7 @@ def codes_view(d):
             m = by[key]
             if it['acc'] not in m['accs']:
                 m['accs'].append(it['acc'])
-            for k in ('ko', 'link', 'label'):
+            for k in ('ko', 'link', 'label', 'memo'):
                 if not m.get(k) and it.get(k):
                     m[k] = it[k]
             m['dates'] = m.get('dates') or it.get('dates') or []
@@ -1235,6 +1235,18 @@ class Handler(SimpleHTTPRequestHandler):
                 n = codes_add_manual(re.split(r'[\s,]+', addc)[:300], grp)
                 d = codes_load()
                 return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': n}, ensure_ascii=False).encode())
+            memo_c = (qs.get('memo') or [''])[0]   # 4.3: ✏ 사용자가 직접 쓰는 설명 (빈 글이면 지움)
+            if memo_c:
+                txt = re.sub(r'\s+', ' ', (qs.get('text') or [''])[0]).strip()[:200]
+                with _codes_lock:
+                    d = codes_load(); c = norm_code(memo_c) or memo_c
+                    for it in d['items']:
+                        if c in it.get('codes', []):
+                            if txt:
+                                it['memo'] = txt
+                            else:
+                                it.pop('memo', None)
+                    codes_save(d)
             delc = (qs.get('delcode') or [''])[0]
             if delc:
                 with _codes_lock:

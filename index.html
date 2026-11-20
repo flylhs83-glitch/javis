@@ -539,6 +539,7 @@
   .code-detail pre { white-space: pre-wrap; font-family: inherit; color: var(--muted); margin: 6px 0; }
   .code-detail .links a { margin-right: 10px; }
   .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
+  .code-row .ko.memo { color: #ffd27a; }
   .code-row .ko.kw { font-weight: 400; color: #ddd; }
   .code-row .ko.skip { font-weight: 400; font-size: 12px; color: var(--muted); }
   .trend-btn { display: block; width: 100%; margin: 6px 0; padding: 10px; border-radius: 12px; border: 1px solid #a5481b; background: linear-gradient(90deg, #3a1a0c, #26140c); color: #ffb37a; font-weight: 700; font-size: 15px; }
@@ -2047,7 +2048,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.0', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.1', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8103,7 +8104,7 @@ function renderCodes() {
   $('codesTools').replaceChildren(sel, hs, ...waits, Object.assign(document.createElement('div'), { className: 'labs' }));
   $('codesTools').lastChild.append(...chips);
   const q = ($('codesQ').value || '').trim().toLowerCase();
-  let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
+  let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
     && (!codesLab || it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab))
     && (!codesHideSeen || !it.codes.some(c => codesClicked[c])));
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
@@ -8118,13 +8119,17 @@ function renderCodes() {
     const kn = (it.accs || [it.acc]).map(a => kinds[a]).find(Boolean);
     if (kn) row.append(Object.assign(document.createElement('span'), { className: 'kn', textContent: KN[kn] }));
     const [dk, dt] = codeDesc(it);
-    if (dt) row.append(Object.assign(document.createElement('span'), { className: 'ko ' + dk, textContent: dt }));
+    if (it.memo) row.append(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo }));   // v13.1: 내가 쓴 설명이 맨 위
+    if (dt && !(it.memo && dk !== 'skip')) row.append(Object.assign(document.createElement('span'), { className: 'ko ' + (it.memo ? 'skip' : dk), textContent: dt }));
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
     row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', (it.accs || [it.acc]).map(a => it.manual ? '✍ ' + a : '@' + a).join(' ')].filter(Boolean).join(' · ') }));
     const act = Object.assign(document.createElement('div'), { className: 'acts' });
     const info = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: 'ℹ 자세히' });
     info.addEventListener('click', () => { const d = row.querySelector('.code-detail'); if (d) d.remove(); else row.append(codeDetail(it)); });
     act.append(info);
+    { const eb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: it.memo ? '✏ 설명 고치기' : '✏ 설명 쓰기' });
+      eb.addEventListener('click', () => { const v = prompt(`${it.codes[0] || ''} 설명 (200자까지 · 비우면 지움)`, it.memo || ''); if (v !== null && it.codes[0]) loadCodes('?memo=' + encodeURIComponent(it.codes[0]) + '&text=' + encodeURIComponent(v)); });
+      act.append(eb); }
     { const c0 = it.codes[0]; if (c0) { const on = waitCodes.some(x => x.code === c0.toUpperCase()); const wb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (on ? ' on' : ''), textContent: on ? '⏰ 기다리는 중' : '⏰ 나오면 알려줘' }); wb.addEventListener('click', () => { toggleWait(c0); renderCodes(); }); act.append(wb); } }
     const sim = dk === 'skip' ? [] : jaKeywords(it.title).slice(0, 3);
     if (sim.length) { const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔎 비슷한 작품: ' + sim.join(' ') });
