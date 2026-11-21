@@ -1,0 +1,635 @@
+/* ───────── 품번 인식: SSIS-123, ipx 456, fc2-ppv-1234567 ───────── */
+const CODE_STOP = new Set(['hd', 'fhd', 'uhd', 'mp', 'top', 'best', 'part', 'vol', 'ep', 'no', 'pov', 'jav', 'bbw', 'milf', 'cum']);
+// 정식 무수정 제작사 품번 형식 → 제작사 이름 (없으면 일반 모자이크 작품)
+const CN_CODE = [
+  [/^(?:md|mdx|mdl|mdsr|msd|mad|mdag|mdwp|mdhs)-/i, '麻豆 (마두)'], [/^(?:pmc|pme|pms|pmx|pmtc)-/i, '蜜桃 (미타오)'],
+  [/^(?:tmw|tmg|tmp|tml|tmy)-/i, '天美 (천미)'], [/^(?:xkg|xkvp|xkqp|xk)-/i, '星空 (싱쿵)'], [/^(?:jdbc|jdsy|jdxyx|jd)-/i, '精东 (징둥)'],
+  [/^91(?:cm|kcm)-/i, '91制片厂 (91제작소)'],
+];
+function classifyCode(code, text = '') {
+  if (/^heyzo-\d{4}$/i.test(code)) return { studio: 'HEYZO', ja: 'HEYZO', unc: true };
+  if (/^heydouga-/i.test(code)) return { studio: '헤이동가', ja: 'Hey動画', unc: true };
+  if (/^h4610-/i.test(code)) return { studio: '엣치한 4610', ja: 'エッチな4610', unc: true };
+  if (/^[hc]0930-/i.test(code)) return { studio: '엣치한 0930', ja: 'エッチな0930', unc: true };
+  if (/^kin8-/i.test(code)) return { studio: '킨파치텐고쿠', ja: '金8天国', unc: true };
+  if (/^xxx-av-/i.test(code)) return { studio: 'XXX-AV', ja: 'XXX-AV', unc: true };
+  if (/^gachi\d+/i.test(code)) return { studio: '가치인코', ja: 'ガチん娘', unc: true };
+  if (/^\d{6}_\d{3}$/.test(code) && /무라무라|muramura|ムラムラ/i.test(text)) return { studio: '무라무라', ja: 'ムラムラ', unc: true };
+  if (/^\d{6}_\d{3}$/.test(code) && /숙녀클럽|jukujo|熟女倶楽部/i.test(text)) return { studio: '숙녀클럽', ja: '熟女倶楽部', unc: true };
+  if (/^[nk]\d{4}$/i.test(code)) return { studio: '도쿄핫', ja: '東京熱', unc: true };
+  if (/^\d{6}-\d{3}$/.test(code)) return { studio: '카리비안', ja: 'カリビアンコム', unc: true };
+  if (/^\d{6}_\d{2}$/.test(code)) return { studio: '천연무스메', ja: '天然むすめ', unc: true };
+  if (/^\d{6}_\d{3}$/.test(code)) return /파코|pacopa|パコパコ/i.test(text)
+    ? { studio: '파코파코마마', ja: 'パコパコママ', unc: true }
+    : { studio: '일본도·파코마마·무라무라·숙녀클럽 중 하나 — 제작사 이름을 같이 쓰면 정확해요', ja: '一本道', unc: true };
+  if (/^fc2-ppv-/i.test(code)) return { studio: 'FC2 개인 판매', unc: null };
+  // v15.1: 중화권(중국·대만) 제작사 품번 — 보통 모자이크 없음 · 일본 정식 모자이크 작품으로 거르지 않음
+  { const cn = CN_CODE.find(([re]) => re.test(code)); if (cn) return { studio: cn[1], ja: '', unc: null, cn: true }; }
+  return { studio: '', unc: false };
+}
+
+function findCodes(text) {
+  const out = [];
+  const add = c => { if (!out.includes(c)) out.push(c); };
+  // 무수정 제작사: 날짜형(010124-001 / 010124_001 / 010124_01), 도쿄핫(n1234, k1234)
+  for (const m of text.matchAll(/(?:^|[^0-9])(\d{6})([-_])(\d{2,3})(?![0-9])/g)) add(`${m[1]}${m[2]}${m[3]}`);
+  for (const m of text.matchAll(/(?:^|[^a-z0-9])([nk])(\d{4})(?![a-z0-9])/gi)) add(`${m[1].toLowerCase()}${m[2]}`);
+  for (const m of text.matchAll(/\bfc2[-_ ]?(?:ppv[-_ ]?)?(\d{5,8})\b/gi)) add(`fc2-ppv-${m[1]}`);
+  let t = text.replace(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b/gi, ' ');
+  // 정식 무수정 제작사 고유 형식 (먼저 잡고 지워서 일반 형식과 안 겹치게)
+  const SPECIAL = [
+    [/\bhey(?:douga)?[-_ ]?(\d{4})[-_ ](\d{3,5})\b/gi, m => `heydouga-${m[1]}-${m[2]}`],
+    [/\b([hc])(4610|0930)[-_ ]?([a-z]{2,4}\d{4,6})\b/gi, m => `${m[1].toLowerCase()}${m[2]}-${m[3].toLowerCase()}`],
+    [/\bkin8[-_ ]?(\d{4})\b/gi, m => `kin8-${m[1]}`],
+    [/\bxxx[-_ ]?av[-_ ]?(\d{5})\b/gi, m => `xxx-av-${m[1]}`],
+    [/\bgachi[-_ ]?(\d{3,4})\b/gi, m => `gachi${m[1]}`],
+    [/\b91(cm|kcm)[-_ ]?(\d{2,4})\b/gi, m => `91${m[1].toLowerCase()}-${m[2]}`],   // v15.1: 91制片厂
+  ];
+  for (const [re, fmt] of SPECIAL) { for (const m of t.matchAll(re)) add(fmt(m)); t = t.replace(re, ' '); }
+  // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리
+  for (const m of t.matchAll(/(?:^|[^a-z0-9])([a-z]{2,6})([-_ ]?)(\d{3,5})(?![a-z0-9])/gi)) {
+    const [, letters, sep, num] = m;
+    if (CODE_STOP.has(letters.toLowerCase())) continue;
+    if (!sep && letters.length < 3) continue;
+    add(`${letters.toLowerCase()}-${num}`);
+  }
+  return out.slice(0, 3);
+}
+
+function translate(korean) {
+  const dict = DICT, keys = KEYS, phrases = PHRASES;
+
+  let text = ' ' + korean.trim().replace(/\s+/g, ' ') + ' ';
+  const held = [];
+  for (const p of phrases) {
+    const re = new RegExp(' ' + escRe(p) + '\\S{0,2} ', 'g');
+    text = text.replace(re, () => { held.push(p); return ` \u0000${held.length - 1} `; });
+  }
+
+  const parts = [], unknown = [], fixed = [], skipped = [];
+  const seenSkip = new Set();
+  const push = (src, opts) => {
+    if (!parts.some(p => p.opts[0] === opts[0])) parts.push({ src, opts, sel: 0 });
+  };
+  const toks = text.trim().split(' ').filter(Boolean);
+  for (let ti = 0; ti < toks.length; ti++) {
+    const tok = toks[ti];
+    // 👩 배우 이름 두 단어 (예: '앤절라 화이트' → 앤젤라화이트). 붙인 형태로 정확히/오타로 맞으면 배우로
+    const nxt = toks[ti + 1];
+    if (nxt && HANGUL_RE.test(tok) && HANGUL_RE.test(nxt) && !dict[tok]) {
+      const pair = tok + nxt.replace(PARTICLE_RE, '');
+      const hit = ACTRESS_KEYS.has(pair) ? pair : (() => { const f = fuzzyKey(pair); return f && ACTRESS_KEYS.has(f) ? f : null; })();
+      if (hit) { if (hit !== pair) fixed.push(`${tok} ${nxt}→${hit}`); push(hit, dict[hit]); ti++; continue; }
+    }
+    const ph = tok.match(/^\u0000(\d+)$/);
+    // 띄어 쓴 배우 이름이 구 단위로 잡히면 붙인 이름으로 통일 (관련 추천·탭과 맞추려고)
+    if (ph) { const k = held[+ph[1]]; const kk = ACTRESS_KEYS.has(compactKo(k)) ? compactKo(k) : k; push(kk, dict[kk]); continue; }
+    if (!HANGUL_RE.test(tok)) { push(tok, [tok]); continue; }
+
+    // 원형 → 조사 뗀 것 → 어미 뗀 것 → 둘 다 뗀 것 순서로 시도
+    const p1 = tok.replace(PARTICLE_RE, '');
+    const e1 = tok.replace(ENDING_RE, '');
+    const cands = [...new Set([tok, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
+    // 단어 그대로 불용어면 생략 ('입은'이 '입'(mouth)으로 바뀌지 않게), 아니면 사전에 없을 때만 생략
+    if (!dict[tok] && (STOPWORDS.has(tok) || (cands.some(c => STOPWORDS.has(c)) && !cands.some(c => dict[c])))) { skipped.push(tok); cands.forEach(c => seenSkip.add(c)); continue; }
+
+    let hitKeys = null;
+    for (const c of cands) {
+      if (dict[c]) { hitKeys = [c]; break; }
+      hitKeys = segment(c, keys);
+      if (hitKeys) break;
+    }
+    if (!hitKeys) {
+      for (const c of cands) {
+        const fk = fuzzyKey(c);
+        if (fk) { hitKeys = [fk]; fixed.push(`${c}→${fk}`); break; }
+      }
+    }
+    hitKeys ? hitKeys.forEach(k => push(k, dict[k])) : unknown.push(tok);
+  }
+  const combined = applyCombos(parts, seenSkip);
+  return { parts, unknown, fixed, skipped, combined };
+}
+
+/* ───────── 동의어 칩 ───────── */
+const $ = id => document.getElementById(id);
+let parts = [];
+
+const GLUE_WORDS = new Set(['in', 'law', 'of', 'on', 'the', 'a', 'an', 'and', 'with', 'to', 'for', 'at', 'by']);
+function partsToEnglish() {
+  // 단어 단위 중복 제거 (예: '질질' + '흘러내리는 정액' → dripping 한 번만)
+  // 앞 단어에 이미 나온 영어 단어만 빼고, 한 태그 안의 단어(back to back 등)는 그대로 둠
+  const seen = new Set(), out = [];
+  for (const p of parts) {
+    const ws = p.opts[p.sel].split(' ').filter(Boolean);
+    if (ws.every(w => seen.has(w.toLowerCase()))) continue;
+    // in·law·of 같은 연결 단어는 여러 단어 태그 안에서는 항상 유지 ('father in law' + 'daughter in law'가 'daughter'만 남지 않게)
+    for (const w of ws) if (!seen.has(w.toLowerCase()) || ws.length > 1 && (GLUE_WORDS.has(w.toLowerCase()) || ws.filter(x => x === w).length > 1)) out.push(w);
+    ws.forEach(w => seen.add(w.toLowerCase()));
+  }
+  // 🇯🇵 노모(버튼이든 무수정·노모 단어든 똑같이) → 영어 사이트에도 uncensored
+  // 실측: 영어 사이트의 uncensored 결과는 대부분 일본 무수정 영상 → 노모 의도에 맞음. '그냥'이면 아무것도 안 붙임
+  if ($('nomo') && $('nomo').checked && !out.some(w => w.toLowerCase() === 'uncensored') && !findCodes(out.join(' ')).length) out.push('uncensored');   // 품번 검색엔 안 붙임
+  return out.join(' ');
+}
+
+function renderChips() {
+  // 영어·품번처럼 그대로 쓰는 단어는 칩으로 보여줄 필요 없음
+  $('chips').replaceChildren(...parts.filter(p => HANGUL_RE.test(p.src)).map(p => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    const ko = document.createElement('span');
+    ko.className = 'ko';
+    ko.textContent = p.src;
+    chip.appendChild(ko);
+    if (p.opts.length > 1) {
+      const sel = document.createElement('select');
+      p.opts.forEach((o, i) => sel.add(new Option(o, i, false, i === p.sel)));
+      sel.addEventListener('change', () => {
+        p.sel = +sel.value;
+        $('english').value = partsToEnglish();
+        render();
+      });
+      chip.appendChild(sel);
+    } else {
+      const f = document.createElement('span');
+      f.className = 'fixed';
+      f.textContent = '→ ' + p.opts[0];
+      chip.appendChild(f);
+    }
+    // v10.2: 칩마다 ✕ — 그 단어만 검색어에서 빼기 (📖 단어 패널 위쪽 칩과 같은 기능을 바깥 화면에도)
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'chip-x', textContent: '✕', title: `'${p.src}' 빼기` });
+    x.setAttribute('aria-label', `${p.src} 빼기`);
+    x.addEventListener('click', () => removeWord(p.src));
+    chip.appendChild(x);
+    return chip;
+  }));
+  $('shuffleBtn').disabled = !parts.some(p => p.opts.length > 1);
+}
+
+// 검색어에서 이 단어(사전 키)로 바뀐 말만 빼기. 문장 조합(얼굴+정액→얼굴사정)으로 생긴 말이면 그 재료가 된 말들을 뺌
+function removeWord(src) {
+  const toks = kwTokens();
+  const hit = t => { const r = translate(t); return r.parts.some(x => x.src === src) || r.combined.some(c => c.endsWith('→' + src)); };
+  let keep = toks.filter(t => !hit(t));
+  if (keep.length === toks.length) {   // 여러 단어가 합쳐져서 생긴 말: 합친 기록에서 재료를 찾아 뺌
+    const used = (translate(toks.join(' ')).combined.find(c => c.endsWith('→' + src)) || '').split('→')[0].split('+').filter(Boolean);
+    keep = toks.filter(t => !used.some(u => t === u || t.startsWith(u)));
+  }
+  $('keyword').value = keep.join(' ');
+  afterPick();
+  $('keyword').dispatchEvent(new Event('input'));
+}
+
+// 동의어 조합을 순서대로 하나씩 넘김 (오도미터 방식)
+function nextVariant() {
+  const multi = parts.filter(p => p.opts.length > 1);
+  if (!multi.length) return;
+  for (const p of multi) {
+    p.sel = (p.sel + 1) % p.opts.length;
+    if (p.sel !== 0) break;  // 자리올림이 없으면 멈춤
+  }
+  $('english').value = partsToEnglish();
+  renderChips();
+  render();
+}
+
+/* ───────── 주소 선택 / 링크 생성 ───────── */
+function mirrorsOf(site) {
+  const own = site.mirrors || [site.url || site.base].filter(Boolean);
+  return [...new Set([...(extraMirrors[site.name] || []), ...own])];
+}
+function baseOf(site) {
+  const list = mirrorsOf(site);
+  return list.includes(activeBase[site.name]) ? activeBase[site.name] : list[0];
+}
+
+// JAV 사이트용 일본어 검색어. 영어 칸을 직접 고쳤으면 그 내용을 존중해서 영어 그대로 씀
+function jaQuery() {
+  if (!$('jaOn').checked || !parts.length) return null;
+  if ($('english').value.trim() !== partsToEnglish()) return null;   // 직접 수정됨
+  // 일본어 태그가 없는 한글 단어는 뺌 (일본어 검색에 영어가 섞이면 결과가 거의 0). 품번·직접 쓴 영어는 유지
+  const words = parts.filter(p => JA_DICT[p.src] || !HANGUL_RE.test(p.src))
+    .map(p => JA_DICT[p.src] || p.opts[p.sel]).join(' ').split(' ').filter(Boolean);
+  const q = [...new Set(words)].join(' ');
+  const hasJaTag = parts.some(p => JA_DICT[p.src]);
+  return /[ぁ-んァ-ン一-龯]/.test(q) || hasJaTag ? q : null;   // 일본어 글자나, SM·NTR·HEYZO처럼 영문 일본 태그가 하나라도 있을 때만
+}
+
+// 태그 페이지용: 첫 번째 핵심어를 소문자-하이픈 형태로 (big tits → big-tits)
+function firstTag(q) {
+  const direct = parts.length && $('english').value.trim() === partsToEnglish();
+  const tagPart = direct && (parts.find(p => HANGUL_RE.test(p.src)) || parts[0]);   // 품번은 태그로 안 씀
+  const first = direct ? tagPart.opts[tagPart.sel] : q.split(/\s+/).find(w => !/\d/.test(w)) || q.split(/\s+/)[0];
+  return (first || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+/* ───────── 📈 정렬 · ⏱ 길이 · 🎞 화질 필터 ─────────
+   사이트마다 주소 형식이 달라서 사이트별로 변환. 지원 안 하는 항목은 그 사이트에서 무시.
+   (확인: XVideos·xHamster·XNXX·YouPorn·RedTube·Eporner는 결과가 바뀌는 것까지 확인,
+    Pornhub은 최신순·HD 확인, 나머지는 널리 쓰이는 형식) */
+const addQ = (url, params) => params.length ? url + (url.includes('?') ? '&' : '?') + params.join('&') : url;
+const FILTERS = {
+  ph: (u, F) => addQ(u, [
+    { new: 'o=mr', views: 'o=mv', rating: 'o=tr', long: 'o=lg' }[F.sort],
+    { '-3': 'max_duration=10', '-10': 'max_duration=10', 10: 'min_duration=10', 20: 'min_duration=20' }[F.dur], F.hd && 'hd=1'].filter(Boolean)),
+  xv: (u, F) => addQ(u, [
+    { new: 'sort=uploaddate', views: 'sort=views', rating: 'sort=rating', long: 'sort=length' }[F.sort],
+    { '-3': 'durf=1-3min', '-10': 'durf=3-10min', 10: 'durf=10min_more', 20: 'durf=20min_more' }[F.dur], F.hd && 'quality=hd'].filter(Boolean)),
+  xh: (u, F) => addQ(u, [
+    { new: 'sort=newest', views: 'sort=views', rating: 'sort=rating', long: 'sort=longest' }[F.sort],
+    { '-3': 'max-duration=10', '-10': 'max-duration=10', 10: 'min-duration=10', 20: 'min-duration=20' }[F.dur], F.hd && 'quality=720p'].filter(Boolean)),
+  // XNXX는 경로 방식: /search/hits/20min+/hd-only/검색어
+  xnxx: (u, F) => {
+    const segs = [F.sort === 'views' && 'hits', { '-3': '0-10min', '-10': '0-10min', 10: '10min+', 20: '20min+' }[F.dur], F.hd && 'hd-only'].filter(Boolean);
+    return segs.length ? u.replace('/search/', `/search/${segs.join('/')}/`) : u;
+  },
+  // Eporner도 경로 방식: /search/검색어/most-viewed/
+  ep: (u, F) => {
+    const seg = { views: 'most-viewed', rating: 'top-rated', long: 'longest' }[F.sort];
+    return seg ? u.replace(/\/?$/, `/${seg}/`).replace(/\/\/(?=[a-z-]+\/$)/, '/') : u;
+  },
+  yp: (u, F) => addQ(u, [{ '-3': 'max_minutes=10', '-10': 'max_minutes=10', 10: 'min_minutes=10', 20: 'min_minutes=20' }[F.dur]].filter(Boolean)),
+  rt: (u, F) => addQ(u, [F.hd && 'hd=1'].filter(Boolean)),
+  // 음지: XXXBunker (short≈2~3분, medium≈4~10분, long≈10분+ 실측)
+  xb: (u, F) => addQ(u, [
+    { new: 'sort=dateadded', views: 'sort=views', rating: 'sort=rating', long: 'sort=duration' }[F.sort],
+    { '-3': 'duration=short', '-10': 'duration=medium', 10: 'duration=long', 20: 'duration=long' }[F.dur]].filter(Boolean)),
+  // 음지: PornTrex 경로 방식 /search/검색어/longest/ten-thirty-min/ (10분 이하 / 10~30분 / 30분+ 실측)
+  pt: (u, F) => {
+    const segs = [{ new: 'latest-updates', views: 'most-popular', rating: 'top-rated', long: 'longest' }[F.sort],
+      { '-3': 'ten-min', '-10': 'ten-min', 10: 'ten-thirty-min', 20: 'thirty-all-min' }[F.dur]].filter(Boolean);
+    return segs.length ? u.replace(/\/?$/, `/${segs.join('/')}/`) : u;
+  },
+};
+const FILTER_KIND = {
+  'Pornhub': 'ph', 'PH 아마추어': 'ph', 'XVideos': 'xv', 'XV 아마추어': 'xv', 'XHamster': 'xh', 'XH 아마추어': 'xh',
+  'XNXX': 'xnxx', 'Eporner': 'ep', 'Eporner 하드': 'ep', 'YouPorn': 'yp', 'RedTube': 'rt',
+  'XXXBunker': 'xb', 'PornTrex': 'pt',
+};
+function kindOf(n) { return FILTER_KIND[n] || FILTER_KIND[n.split(' ')[0]]; }
+// 사이트별로 실제 적용되는 항목 (버튼 표시·안내용)
+const FILTER_SUPPORT = {
+  ph: ['sort', 'dur', 'hd'], xv: ['sort', 'dur', 'hd'], xh: ['sort', 'dur', 'hd'],
+  xnxx: ['views', 'dur', 'hd'], ep: ['views', 'rating', 'long'], yp: ['dur'], rt: ['hd'],
+  xb: ['sort', 'dur'], pt: ['sort', 'dur'],
+};
+function curFilter() {
+  return { sort: $('fSort').value, dur: +$('fDur').value, hd: $('fHd').checked };
+}
+function filterActive(F = curFilter()) { return F.sort !== 'rel' || F.dur !== 0 || F.hd; }
+// 3분 이하를 정확히 지원하는 곳 (나머지는 '10분 이하'로 대체)
+const EXACT_3MIN = new Set(['xv', 'xb']);
+// 사이트별 각 항목 지원 여부: 'ok' 지원 / 'approx' 비슷하게 대체 / 'no' 미지원
+function itemSupport(k, item, F) {
+  const sup = FILTER_SUPPORT[k] || [];
+  if (item === 'sort') return sup.includes('sort') || sup.includes(F.sort) ? 'ok' : 'no';
+  if (item === 'hd') return sup.includes('hd') ? 'ok' : 'no';
+  if (item === 'dur') {
+    if (!sup.includes('dur')) return 'no';
+    if (F.dur === -3 && !EXACT_3MIN.has(k)) return 'approx';
+    if (k === 'pt' && F.dur === 10) return 'approx';           // PornTrex: 10~30분 구간
+    if (k === 'pt' && F.dur === 20) return 'approx';           // PornTrex: 30분+ 구간
+    if (k === 'xb' && F.dur === 20) return 'approx';           // XXXBunker: 10분+ 구간
+    return 'ok';
+  }
+}
+// 이 사이트에 지금 고른 필터가 얼마나 적용되는지: full / partial / none
+function filterStatus(site, F = curFilter()) {
+  const k = kindOf(site.name);
+  const picked = [F.sort !== 'rel' && 'sort', F.dur !== 0 && 'dur', F.hd && 'hd'].filter(Boolean);
+  if (!picked.length) return 'off';
+  if (!k || !site.search) return 'none';
+  const r = picked.map(i => itemSupport(k, i, F));
+  if (r.every(x => x === 'ok')) return 'full';
+  if (r.every(x => x === 'no')) return 'none';
+  return 'partial';
+}
+const filterApplies = (site, F) => ['full', 'partial'].includes(filterStatus(site, F));
+
+// 필터 지원표 (ⓘ 필터 지원 사이트 보기)
+function renderFilterTable(F) {
+  if (!$('filterInfo').open) return;
+  const mark = v => ({ ok: '<td class="ok">✓</td>', approx: '<td class="approx">≈</td>', no: '<td class="no">✗</td>' })[v];
+  // 지원 항목이 많은 사이트부터
+  const score = s => { const k = kindOf(s.name); return k ? FILTER_SUPPORT[k].length + (FILTER_SUPPORT[k].includes('sort') ? 2 : 0) : 0; };
+  const rows = ALL_SITES.filter(s => s.search && !isHidden(s)).sort((x, y) => score(y) - score(x)).map(s => {
+    const k = kindOf(s.name);
+    if (!k) return `<tr><td>${s.name}</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>`;
+    const sortCell = FILTER_SUPPORT[k].includes('sort') ? 'ok' : FILTER_SUPPORT[k].some(x => ['views', 'rating', 'long'].includes(x)) ? 'approx' : 'no';
+    const d = it => itemSupport(k, 'dur', { ...F, dur: it });
+    return `<tr><td>${s.name}</td>${mark(sortCell)}${mark(d(-3))}${mark(d(-10) === 'ok' && d(20) === 'ok' ? 'ok' : d(-10) === 'no' ? 'no' : 'approx')}${mark(itemSupport(k, 'hd', F))}</tr>`;
+  });
+  $('filterTable').innerHTML = `<table class="ftable"><tr><th>사이트</th><th>정렬</th><th>3분↓</th><th>길이</th><th>HD</th></tr>${rows.join('')}</table>`;
+}
+$('filterInfo').addEventListener('toggle', () => renderFilterTable(curFilter()));
+
+/* ───────── ✅ 정식 무수정에서 찾기 (품번 몰라도 됨) ─────────
+   노모를 켜면 표시. 제작사 버튼 = MissAV에서 '제작사 + 장면' 검색, 6곳 한번에 = 구글 OR 검색.
+   장면을 안 쓰면 그 제작사 작품 전체 둘러보기 */
+let uncOpen = store.get('ms.uncOpen', false);   // 저장이 막힌 화면에서도 누르면 바로 펼쳐지게 메모리에 보관
+const UNC_STUDIOS = [
+  ['카리비안', 'カリビアンコム'], ['일본도', '一本道'], ['헤이조', 'HEYZO'],
+  ['도쿄핫', '東京熱'], ['천연무스메', '天然むすめ'], ['파코마마', 'パコパコママ'],
+  ['헤이동가', 'Hey動画'], ['4610', 'エッチな4610'], ['0930', 'エッチな0930'], ['숙녀클럽', '熟女倶楽部'],
+  ['무라무라', 'ムラムラ'], ['가치인코', 'ガチん娘'], ['킨파치', '金8天国'], ['XXX-AV', 'XXX-AV'],
+];
+// 🇯🇵 정식 무수정 미리보기용: 제작사별 MissAV 검색 주소 [한글이름, 주소]
+let uncBlocked = false;   // MissAV가 서버 확인을 막으면 true (앱을 다시 열면 다시 시도)
+function uncTargets() {
+  if (uncBlocked) return [];
+  const ja = jaQuery();
+  if (!$('nomo').checked || !ja) return [];
+  const miss = ALL_SITES.find(s => s.name === 'MissAV');
+  if (!miss) return [];
+  const studioJa = UNC_STUDIOS.map(x => x[1]);
+  const scene = ja.split(/\s+/).filter(w => w && w !== '無修正' && !studioJa.includes(w)).join(' ');
+  if (!scene) return [];
+  return UNC_STUDIOS.map(([ko, jp]) => [ko, `${baseOf(miss)}/search/${encodeURIComponent((jp + ' ' + scene).trim())}`]);
+}
+function renderUncBar(ja) {
+  const box = $('uncBar');
+  if (!$('nomo').checked) { box.replaceChildren(); return; }
+  const miss = ALL_SITES.find(s => s.name === 'MissAV');
+  // 장면 단어 (제작사 이름·무수정은 빼고)
+  const studioJa = UNC_STUDIOS.map(x => x[1]);
+  const scene = (ja || '').split(/\s+/).filter(w => w && w !== '無修正' && !studioJa.includes(w)).join(' ');
+  const mk = (text, href, cls = '') => {
+    const a = Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener noreferrer', textContent: text, className: cls });
+    a.dataset.site = 'MissAV';
+    return a;
+  };
+  const head = document.createElement('div');
+  head.className = 'unc-head';
+  head.textContent = scene ? `✅ 무수정·유출 · 장면: ${scene}` : '✅ 무수정·유출 제작사';
+  const btns = UNC_STUDIOS.map(([ko, jp]) => mk(ko, `${baseOf(miss)}/search/${encodeURIComponent((jp + ' ' + scene).trim())}`));
+  const all = mk(`🔎 ${UNC_STUDIOS.length}곳 한번에 (구글)`, `https://www.google.com/search?q=${encodeURIComponent('(' + studioJa.join(' OR ') + ') ' + (scene || '無修正') + ' 品番')}`, 'all');
+  // 접힘/펼침 (기본 접힘). 접혀 있어도 '한번에' 버튼은 보임
+  const open = uncOpen;
+  head.textContent = (open ? '▼ ' : '▶ ') + head.textContent + (open ? '' : ` · ${UNC_STUDIOS.length}곳 펼치기`);
+  head.classList.add('toggle');
+  head.addEventListener('click', () => { uncOpen = !uncOpen; store.set('ms.uncOpen', uncOpen); renderUncBar(ja); });
+  box.replaceChildren(head, ...(open ? btns : []), all);
+}
+
+/* ───────── 🔎 품번 모를 때 (JAV 섹션) ─────────
+   ① 장면을 한글로 쓰면 일본어로 바꿔 구글에서 '品番'과 함께 검색 → 제목·품번이 나오는 페이지 찾기
+   ② 스크린샷으로 이미지 검색 ③ 랭킹·DB 둘러보기 ④ 커뮤니티에 물어보기 */
+function javHelpBox(query, ja) {
+  const box = document.createElement('div');
+  box.className = 'jav-help';
+  const link = (text, href, sub) => {
+    const a = Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+    if (sub) a.appendChild(Object.assign(document.createElement('small'), { textContent: sub }));
+    return a;
+  };
+  const group = (title, hint, links) => {
+    const g = document.createElement('div');
+    g.className = 'jh-group';
+    g.appendChild(Object.assign(document.createElement('div'), { className: 'jh-title', textContent: title }));
+    if (hint) g.appendChild(Object.assign(document.createElement('div'), { className: 'hint', textContent: hint }));
+    const row = document.createElement('div'); row.className = 'jh-row';
+    links.forEach(l => row.appendChild(l));
+    g.appendChild(row);
+    return g;
+  };
+  box.appendChild(Object.assign(document.createElement('div'), { className: 'jh-head', textContent: '🔎 품번 모를 때' }));
+
+  const jq = (ja || '').replace(/\s*無修正/g, '').trim();
+  const g1 = jq || query
+    ? [link('구글 검색', `https://www.google.com/search?q=${encodeURIComponent((jq || query + ' JAV') + ' 品番')}`, jq || query),
+       link('구글 이미지', `https://www.google.com/search?tbm=isch&q=${encodeURIComponent((jq || query + ' JAV') + ' 品番')}`, '썸네일로 고르기')]
+    : [];
+  box.appendChild(group('① 장면·내용으로 찾기',
+    g1.length ? '결과 제목에 SSIS-123 같은 품번이 있으면 검색창에 넣으세요 → 🎬 바로가기'
+              : '위 검색창에 장면을 한글로 쓰면 (예: 유부녀 질내사정 온천) 일본어로 바꿔서 찾아줘요', g1));
+  box.appendChild(group('② 스크린샷으로 찾기', '영상 캡처를 올리면 원본 페이지·품번이 나오는 경우가 많아요', [
+    link('구글 렌즈', 'https://lens.google.com/'), link('Yandex', 'https://yandex.com/images/'), link('Bing', 'https://www.bing.com/visualsearch'),
+  ]));
+  box.appendChild(group('③ 인기작에서 둘러보기', '', [
+    link('FANZA 랭킹', 'https://www.dmm.co.jp/digital/videoa/-/ranking/=/term=daily/'),
+    link('JAVLib 인기', 'https://www.javlibrary.com/en/vl_bestrated.php'),
+    link('R18.dev', 'https://www.r18.dev/', '작품 DB'),
+  ]));
+  box.appendChild(group('④ 물어보기', '스크린샷과 기억나는 장면을 올리면 다른 사람이 찾아줘요', [
+    link('r/tipofmypornotongue', 'https://www.reddit.com/r/tipofmypornotongue/'),
+  ]));
+  box.appendChild(Object.assign(document.createElement('div'), { className: 'hint',
+    textContent: '💡 배우 이름은 로마자로 쓰면 그대로 검색돼요 (예: Yua Mikami). 한글 이름은 변환이 안 돼요.' }));
+  return box;
+}
+
+// 📖 Literotica 하드코어 카테고리 바로가기 (무료·로그인 불필요, 주소 실제 확인)
+const STORY_CATS = [
+  ['애널', 'anal-sex-stories'], ['BDSM', 'bdsm-stories'], ['그룹·갱뱅', 'group-sex-stories'], ['페티시', 'fetish-stories'],
+  ['노출·관음', 'exhibitionist-voyeur'], ['금기·근친', 'taboo-sex-stories'], ['유부녀·불륜', 'loving-wives'], ['숙녀·밀프', 'mature-sex'],
+  ['인종', 'interracial-erotic-stories'], ['레즈', 'lesbian-sex-stories'], ['트랜스', 'transsexuals-crossdressers'],
+  ['게이', 'gay-sex-stories'], ['커플', 'erotic-couplings'], ['자위', 'masturbation-stories'],
+  ['판타지·SF', 'science-fiction-fantasy'], ['호러', 'erotic-horror'], ['그림 야설', 'illustrated-erotic-fiction'],
+  ['릴레이 야설', 'chain-stories'],
+];
+function storyCatRow() {
+  const wrap = document.createElement('div');
+  wrap.className = 'story-cats';
+  wrap.appendChild(Object.assign(document.createElement('div'), { className: 'sec-desc', textContent: '📖 Literotica 하드코어 카테고리 (최신 야설 목록)' }));
+  for (const [label, slug] of STORY_CATS) {
+    wrap.appendChild(Object.assign(document.createElement('a'), {
+      href: `https://www.literotica.com/c/${slug}`, target: '_blank', rel: 'noopener noreferrer', textContent: label,
+    }));
+  }
+  return wrap;
+}
+
+// 한글 사이트용 검색어: 알아들은 한글 단어들 (생략어·명령어 제외)
+function koQuery() {
+  const ko = parts.filter(p => HANGUL_RE.test(p.src)).map(p => p.src.replace(/ /g, ' '));
+  return ko.length ? ko.join(' ') : (lastCmdText || '').trim();
+}
+
+// 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
+function siteHref(site, query, ja, nomo) {
+  const base = baseOf(site);
+  // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
+  if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
+    return site.search.replace('{base}', base).replace('{q}', encodeURIComponent(lastCmdText.trim()));
+  if (!query || !site.search) return base + (site.home || '');
+  let q = query;
+  if (findCodes(query).length) {   // v14.2: 품번 + '모자이크 제거' → 사이트엔 품번만 (붙이면 결과가 줄어듦) · 거르기는 미리보기에서
+    q = query = query.replace(/\b(?:AI uncensored|decensor|mosaic removed)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (ja) ja = ja.replace(/モザイク(?:除去|破壊)|AI去码|去码/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // 無修正는 JAV 스트리밍(jav: true)에만. 공식 판매처(FANZA)엔 무수정이 없어서 붙이면 결과 0
+  if (site.loc) q = locQuery(site.loc) || query;   // v10.2: 이탈리아 현지 사이트
+  else if (site.lang === 'ko') { q = koQuery() || query; if (site.koPre && HANGUL_RE.test(q) && !q.includes(site.koPre)) q = site.koPre + ' ' + q; }
+  else if (/^(th|vi|ph|pre)$/.test(site.lang) && findCodes(query).length) q = query;
+  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;   // 품번은 나라 이름 없이 그대로
+  else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
+  else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
+  else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
+  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
+  // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
+  else if (site.lang === 'ja' && ja) q = site.jav ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
+  else if (site.jav && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
+  if ($('leakOn') && $('leakOn').checked && site.lang === 'ja' && !PAID.has(site.name)) {
+    const leakJa = '流出';
+    if (q && !q.includes(leakJa)) q = leakJa + ' ' + q;
+  }
+  // 공식 판매처(FANZA)는 정식 작품만 팔아서 流出·無修正이 들어가면 결과 0 → 빼고 검색 (사전 단어로 넣어도 동일)
+  if (site.lang === 'ja' && PAID.has(site.name)) q = q.replace(/\s*(?:流出|無修正)\s*/g, ' ').trim() || q;
+  // v9.8: 검색어가 주소 경로에 들어가는 사이트(/search/{q}/)는 따옴표가 있으면 404·첫 화면으로 튕김 → 그런 곳만 mom's → moms
+  //        (?s={q} 같은 곳은 그대로: WordPress 계열은 오히려 mom's 로 찾아야 결과가 나옴 · 실측)
+  q = hardWrap(q, site);   // v10.9: 🎚 강도
+  q = amaWrap(q, site);    // v15.7: 📱 아마추어 위주
+  if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
+  const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
+    .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
+    .replace('{dash}', encodeURIComponent(q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
+  const k = kindOf(site.name);
+  const fin = k && filterActive() ? FILTERS[k](url, curFilter()) : url;
+  if (HREF_Q.size > 3000) HREF_Q.clear();
+  HREF_Q.set(fin, q);
+  return fin;
+}
+let goHref = '';
+
+function render() {
+  const query = $('english').value.trim();
+  $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
+  $('comboSaveBtn').disabled = !$('keyword').value.trim();
+  $('stickyEn').textContent = query ? '→ ' + query : '';
+  const nomo = $('nomo').checked;
+  const ja = query ? jaQuery() : null;
+
+  // 🎯 명령어로 사이트를 지정했으면 큰 바로가기 버튼
+  goHref = cmdTarget ? siteHref(cmdTarget, query, ja, nomo) : '';
+  $('goBar').replaceChildren(...(cmdTarget ? [Object.assign(document.createElement('a'), {
+    href: goHref, target: '_blank', rel: 'noopener noreferrer', className: 'site-btn-go',
+  })] : []));
+  if (cmdTarget) {
+    const a = $('goBar').firstChild;
+    a.dataset.site = cmdTarget.name;
+    a.append(`🎯 ${cmdTarget.name}에서 ${query ? '검색 결과 열기' : '열기'}`);
+    const sm = document.createElement('small');
+    sm.textContent = query ? `"${query}"` : '검색어 없이 메인으로';
+    a.appendChild(sm);
+  }
+  const codes = findCodes($('keyword').value + ' ' + query);
+
+  // 품번 바로가기
+  // 품번마다: 제목 한 줄 + 사이트 버튼들
+  $('codeBar').replaceChildren(...codes.flatMap(code => {
+    const title = document.createElement('div');
+    title.className = 'code-title';
+    title.textContent = `🎬 품번 ${code.toUpperCase()} 바로가기`;
+    const cls = classifyCode(code, $('keyword').value);
+    const note = document.createElement('div');
+    note.className = 'code-note ' + (cls.unc ? 'unc' : cls.unc === false ? 'cen' : '');
+    note.textContent = cls.cn ? `🇨🇳 중화권 제작사 (${cls.studio}) · 보통 모자이크 없음 · 🇨🇳 중화권 칸에서도 찾아보세요` : cls.unc
+      ? `✅ 정식 무수정 제작사 (${cls.studio}) · 배우가 무수정 공개에 동의한 작품`
+      : cls.unc === false
+        ? 'ⓘ 원래 모자이크 작품 · "무수정"으로 올라온 건 유출이나 AI 제거본일 가능성이 높아요'
+        : `ⓘ ${cls.studio} · 개인 판매라 출처 확인이 어려워요`;
+    if (cls.unc !== false) {
+      // 무수정 제작사·FC2 작품: FANZA·JAVLibrary엔 없음 → MissAV + 구글
+      const mk = (text, href) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+      const miss = ALL_SITES.find(s => s.name === 'MissAV');
+      const l1 = mk('MissAV', cls.unc ? `${baseOf(miss)}/search/${encodeURIComponent(code)}` : `${baseOf(miss)}/${code}`); l1.dataset.site = 'MissAV';
+      const l2 = mk('구글 검색', `https://www.google.com/search?q=${encodeURIComponent((cls.ja || 'FC2') + ' ' + code)}`);
+      return [title, note, l1, l2];
+    }
+    const links = ALL_SITES.filter(s => s.code && !isHidden(s)).map(site => {
+      const a = document.createElement('a');
+      a.href = site.code.replace('{base}', baseOf(site)).replace('{code}', code);
+      a.dataset.site = site.name;
+      a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = (PAID.has(site.name) ? '💰 ' : '') + site.name.replace(/\s*\(.*\)/, '');
+      return a;
+    });
+    return [title, note, ...links];
+  }));
+  const F = curFilter();
+  if (filterActive(F)) {
+    const vis = ALL_SITES.filter(s => !isHidden(s) && s.search);
+    const st = vis.map(s => filterStatus(s, F));
+    const nFull = st.filter(x => x === 'full').length, nPart = st.filter(x => x === 'partial').length;
+    const nNone = st.filter(x => x === 'none').length;
+    $('filterNote').textContent =
+      `⚙ 필터 적용: 전부 ${nFull}곳 · 일부 ${nPart}곳 · 미적용 ${nNone}곳 (버튼 왼쪽 위 표시)` +
+      (F.dur === -3 ? ' · 3분 이하는 XVideos·XXXBunker만 정확, 나머지는 10분 이하로 대체 — 짧은 클립은 숏폼 섹션의 FikFap도 추천' : '');
+  } else $('filterNote').textContent = '';
+  renderFilterTable(F);
+  renderTasteBar();
+  renderSeqBar();
+  renderResBar();
+  renderUncBar(ja);
+  const jaShown = ja && ALL_SITES.some(s => s.lang === 'ja');
+  { const t = localQuery(TH_DICT), v = localQuery(VI_DICT); $('seaPreview').textContent = $('english').value.trim() ? `🇹🇭 ${t || 'thai + 영어'} · 🇵🇭 pinay + 영어 · 🇻🇳 ${v ? v + ' việt nam / ' : ''}vietnamese + 영어` : ''; }
+  { const zq = zhQuery(); $('zhPreview').textContent = zq ? `🇨🇳 중국어 검색어: ${zq}` : ($('english').value.trim() ? '🇨🇳 중국어로 바꿀 단어가 없어서 영어로 검색해요' : ''); }
+  $('jaPreview').textContent = jaShown ? `🇯🇵 JAV 사이트 검색어: ${ja}${nomo && !ja.includes('無修正') ? ' 無修正' : ''}` : '';
+
+  for (const [id, list] of Object.entries(SITES)) {
+    const box = $(id);
+    if (!box) { console.warn(`SITES.${id}에 맞는 <div id="${id}">가 없음`); continue; }
+    // ⚡ 접힌 섹션은 건너뜀 → 펼칠 때 그림 (타이핑할 때마다 버튼 60여 개를 새로 만들던 것 줄임)
+    if (!box.classList.contains('open')) { dirtySections.add(id); continue; }
+    dirtySections.delete(id);
+    const sd = document.createElement('div');
+    sd.className = 'sec-desc';
+    sd.textContent = SECTION_DESC[id] || '';
+    const ordered = tasteOn && $('tasteOrder').checked
+      ? list.filter(site => !isHidden(site)).map((s, i) => [s, siteScore(s.name), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0])
+      : list.filter(site => !isHidden(site));
+    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...ordered.map(site => { try {
+      const a = document.createElement('a');
+      a.href = siteHref(site, query, ja, nomo);
+      a.dataset.site = site.name;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'site-btn' + (query && !site.search ? ' home' : '');
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = (PAID.has(site.name) ? '💰 ' : '') + (SILENT.has(site.name) ? '🔇 ' : '') + (site.linkOnly ? '🔗 ' : '') + ((health[site.name] || {}).st === 'broken' ? '⚠ ' : '') + site.name;
+      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
+      if (site.linkOnly) {   // 연결만 한 곳: 검색어 안 넘기고 첫 화면만 · 결과 확인·미리보기 없음
+        a.classList.add('link-only');
+      } else if (query && !site.search) {
+        const s = document.createElement('small');
+        s.textContent = ' (검색X)';
+        nm.appendChild(s);
+      }
+      a.appendChild(nm);
+      if (SITE_DESC[site.name]) {
+        const d = document.createElement('span');
+        d.className = 'desc';
+        d.textContent = SITE_DESC[site.name];
+        a.appendChild(d);
+      }
+      const fs = query && site.search ? filterStatus(site) : 'off';   // 검색X 사이트는 표시 안 함
+      if (fs !== 'off') {
+        const fl = document.createElement('span');
+        fl.className = 'flt ' + fs;
+        fl.textContent = { full: '⚙필터', partial: '⚙일부', none: '필터X' }[fs];
+        a.appendChild(fl);
+      }
+      if (query && site.search) paintRes(a);
+      const dot = document.createElement('span');
+      dot.className = 'dot ' + (probeInfo.result[site.name] || '');
+      dot.dataset.site = site.name;
+      a.appendChild(dot);
+      a.title = a.href;
+      return a;
+    } catch (err) {
+      console.error('사이트 항목 오류:', site, err);
+      const bad = document.createElement('span');
+      bad.className = 'site-btn home';
+      bad.textContent = `${site && site.name || '?'} (설정 오류)`;
+      return bad;
+    } }));
+    if (id === 'storyLinks') box.appendChild(storyCatRow());
+    if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
+    sortByRes(box);
+  }
+  $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
+  if (query) scheduleCheck(); else if (trendOn) scheduleTrend();
+}
+

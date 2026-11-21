@@ -1,0 +1,392 @@
+/* ───────── v12.5: 🎬 우리 플레이어 (XVideos·XNXX·XHamster) ─────────
+   서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
+let ownVideo = null;
+let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
+const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
+const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+let _hlsLoad = null;
+const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
+// v12.9: 🎬 장면 그림 — 같은 영상을 뒤에서 하나 더 열어 장면 시간마다 멈춰서 작은 그림으로 (XVideos·XNXX·XHamster)
+let sceneToken = 0;
+async function captureScenes(v, shots) {
+  const my = sceneToken, info = v._srcInfo;
+  const tv = Object.assign(document.createElement('video'), { muted: true, preload: 'auto', playsInline: true });
+  tv.referrerPolicy = 'no-referrer'; tv.style.cssText = 'position:fixed;left:-9999px;width:160px;height:90px';
+  document.body.appendChild(tv);
+  let h = null;
+  try {
+    if (info.kind === 'hls' && !tv.canPlayType('application/vnd.apple.mpegurl')) { const Hls = await loadHls(); h = new Hls({ startLevel: 0, capLevelToPlayerSize: true, maxBufferLength: 4 }); h.loadSource(info.src); h.attachMedia(tv); }
+    else tv.src = info.src;
+    await new Promise((ok, no) => { tv.addEventListener('loadeddata', ok, { once: true }); tv.addEventListener('error', no, { once: true }); setTimeout(no, 15000); });
+    for (const [t, cv] of shots) {
+      if (my !== sceneToken || !cv.isConnected) break;
+      tv.currentTime = Math.min(Math.max(1, t + 3), (tv.duration || t + 4) - 1);   // 장면 시작 3초 뒤 (검은 화면 피함)
+      await new Promise(ok => { tv.addEventListener('seeked', ok, { once: true }); setTimeout(ok, 7000); });
+      await new Promise(ok => setTimeout(ok, 120));
+      try { cv.getContext('2d').drawImage(tv, 0, 0, cv.width, cv.height); cv.classList.add('on'); } catch {}
+    }
+  } catch {}
+  if (h) h.destroy();
+  tv.removeAttribute('src'); try { tv.load(); } catch {} tv.remove();
+}
+function makeOwnVideo(c, fallback) {
+  const v = Object.assign(document.createElement('video'), { controls: true, playsInline: true, autoplay: true, preload: 'auto', className: 'own-video' });
+  v.setAttribute('playsinline', ''); v.referrerPolicy = 'no-referrer';
+  ownVideo = v;
+  let failed = false;
+  const fail = () => { if (failed || ownVideo !== v) return; failed = true; fallback(); };
+  const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
+    if (ownVideo !== v) return;
+    if (r.st !== 'ok') return fail();
+    v._srcInfo = r;
+    if (r.kind === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
+      try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
+      catch { return fail(); }
+    } else v.src = r.src;
+    start();
+  }).catch(fail);
+  v.addEventListener('error', fail);
+  // ⏯ 이어보기: 15초 넘게 봤던 영상은 그 자리부터 (끝 20초 전까지만)
+  v.addEventListener('loadedmetadata', () => { const p = watchPos[c.href]; if (p > 15 && p < v.duration - 20) v.currentTime = p; });
+  let last = 0;
+  v.addEventListener('timeupdate', () => {
+    if (Date.now() - last < 5000) return; last = Date.now();
+    watchPos[c.href] = v.currentTime > v.duration - 20 ? 0 : Math.floor(v.currentTime);
+    const ks = Object.keys(watchPos); if (ks.length > 300) delete watchPos[ks[0]];
+    store.set('ms.pos', watchPos);
+  });
+  return v;
+}
+function closePvModal(fromBack = false) {
+  const m = $('pvModal');
+  if (!m) return;
+  if (!fromBack) ovPop('modal');
+  finishWatch();
+  if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
+  sceneToken++;
+  m.remove();
+  document.body.style.overflow = '';
+  pvSig = ''; renderPreview();     // 본 영상 표시 반영
+}
+function openPvModal(idx) {
+  const c = pvList[idx];
+  if (!c) return;
+  const emb = toEmbed(c.href);
+  if (!emb) { const w = window.open(c.href, '_blank'); if (w) try { w.opener = null; } catch {} markSeen(c.href); return; }
+  pvNow = idx;
+  if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
+  finishWatch(); watchNow = { href: c.href, title: c.title, site: c.label || c.site, t: Date.now() }; rememberWatch(c);
+  markSeen(c.href);
+  let m = $('pvModal');
+  if (!m) {
+    m = Object.assign(document.createElement('div'), { id: 'pvModal', className: 'pv-modal' });
+    document.body.appendChild(m);
+    ovPush('modal');
+    document.body.style.overflow = 'hidden';
+  }
+  const bar = document.createElement('div');
+  bar.className = 'pvm-bar';
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '✕' });
+  x.addEventListener('click', () => closePvModal());
+  // v10.3: 제목 아래에 재생 시간 · 사이트 · 몇 번째 (재생 창 안 플레이어 시간은 다른 사이트라 읽을 수 없어서, 검색 결과에 나온 길이를 보여줌)
+  const tbox = Object.assign(document.createElement('div'), { className: 'pvm-head' });
+  const meta = Object.assign(document.createElement('div'), { className: 'pvm-meta' });
+  if (c.dur) meta.append('⏱ ', Object.assign(document.createElement('b'), { textContent: c.dur }), ' · ');
+  meta.append(`${c.label || c.site || ''} · ${idx + 1}/${pvList.length}`);
+  tbox.append(Object.assign(document.createElement('div'), { className: 'pvm-title', textContent: c.title }), meta);
+  bar.append(tbox, x);
+  const pl = document.createElement('div');
+  pl.className = 'player on';
+  const f = document.createElement('iframe');
+  if (adBlockOn) f.setAttribute('sandbox', AD_SANDBOX);   // 주소를 넣기 전에 걸어야 적용됨
+  f.allow = 'autoplay; fullscreen; picture-in-picture'; f.allowFullscreen = true; f.referrerPolicy = 'no-referrer';
+  // v12.5: XVideos·XNXX·XHamster는 우리 플레이어 (장면 이동·±10초·이어보기·끝나면 다음) · 안 되면 원래 임베드
+  const own = ownPlayable(c.href);
+  let vid = null;
+  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); }); pl.appendChild(vid); }
+  else { f.src = emb; pl.appendChild(f); }
+  const row = document.createElement('div');
+  row.className = 'pvm-row';
+  const nav = d => {   // 다음/이전 재생 가능한 카드로
+    for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (toEmbed(pvList[j].href)) return openPvModal(j); }
+  };
+  const btn = (txt, fn, cls = 'secondary') => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: txt }); b.addEventListener('click', fn); return b; };
+  const fav = btn(window.__watchHas && window.__watchHas(c.href) ? '♥ 찜함' : '♡ 찜하기', () => {
+    const on = window.__watchToggle({ url: c.href, title: c.title, thumb: c.thumb });
+    fav.textContent = on ? '♥ 찜함' : '♡ 찜하기';
+  });
+  const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
+  row.append(btn('⏮ 이전', () => nav(-1)), fav, btn('⏭ 다음', () => nav(1)));
+  // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
+  const scenes = Object.assign(document.createElement('div'), { className: 'pvm-scenes' });
+  const isEp = /eporner\./.test(emb);
+  const renderScenes = () => {
+    const len = vid && isFinite(vid.duration) && vid.duration > 0 ? vid.duration : durSec(c.dur);
+    const go = t => { if (vid) { vid.currentTime = t; vid.play().catch(() => {}); } else if (isEp) { f.src = emb.replace(/[?#].*$/, '') + '?t=' + Math.floor(t); } };
+    const can = !!vid || isEp;
+    const kids = [];
+    sceneToken++;
+    if (can && len > 0) {
+      const n = len > 1800 ? 12 : len > 600 ? 10 : 6;
+      const shots = [];
+      for (let i = 0; i < n; i++) {
+        const t = Math.floor(len * i / n);
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: vid ? 'sc' : '' });
+        if (vid) { const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 90, className: 'sc-th' }); b.append(cv); shots.push([t, cv]); }   // v12.9: 그 시간대 장면 그림
+        b.append(Object.assign(document.createElement('span'), { textContent: (i ? '' : '▶ ') + fmtSec(t) }));
+        b.addEventListener('click', () => go(t)); kids.push(b);
+      }
+      if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
+    }
+    if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
+    if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
+    else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
+    scenes.replaceChildren(...kids);
+  };
+  renderScenes();
+  if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
+  m.replaceChildren(bar, pl, scenes, row, playerExtras(c, nav), site,
+    Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
+}
+// Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pvModal')) { e.preventDefault(); e.stopImmediatePropagation(); closePvModal(); } });
+// 카드 누르기: 본 영상으로 표시하고, 재생 가능하면 자비스 안에서 재생
+document.addEventListener('click', e => {
+  const a = e.target.closest('#pvBox .pv-card');
+  if (!a || e.target.closest('.pv-heart')) return;
+  const idx = pvList.findIndex(c => c.href === a.href);
+  if (pvInline && toEmbed(a.href) && idx >= 0) { e.preventDefault(); openPvModal(idx); }
+  else { markSeen(a.href); setTimeout(() => { pvSig = ''; renderPreview(); }, 300); }
+});
+function renderUncPreview() {
+  const { cards, nStudios, waiting, total } = uncPreviewData();
+  if (!total || (!cards.length && !waiting)) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'pv-unc';
+  const tg = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-toggle',
+    textContent: `${pvUncOpen ? '▼' : '▶'} 🇯🇵 무수정·유출 · ${cards.length}개 (${nStudios}/${total} 제작사)${waiting ? ' · 확인 중…' : ''}` });
+  tg.addEventListener('click', () => { pvUncOpen = !pvUncOpen; store.set('ms.pvUncOpen', pvUncOpen); pvSig = ''; renderPreview(); });
+  wrap.appendChild(tg);
+  if (pvUncOpen && cards.length) {
+    const grid = document.createElement('div');
+    grid.className = 'pv-grid';
+    for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.studio} 외 ${c.sites.length - 1}곳` : c.studio));
+    wrap.appendChild(grid);
+  } else if (pvUncOpen && !cards.length) {
+    wrap.appendChild(Object.assign(document.createElement('div'), { className: 'pv-hid', textContent: '제작사 검색 결과를 받는 중이에요' }));
+  }
+  return wrap;
+}
+// v9.8: 결과는 있는데(✅) 미리보기 카드가 0개인 사이트 → 카드 뽑는 규칙이 그 사이트에 안 맞는 것 (사이트 규칙을 손볼 곳)
+function zeroPreviewSites() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+  const pool = regionOn()
+    ? regionSources().map(([label, , u]) => [label, u])
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+      .map(s => [s.name, siteHref(s, query, ja, nomo)]);
+  return [...new Set(pool.filter(([, u]) => (resInfo[u] || {}).st === 'yes' && !srcItems(u).length).map(([n]) => n))];
+}
+function renderPreview() {
+  renderPreview0();
+  const box = $('pvBox'), old = $('pvTrend');
+  if (!trendActive()) { if (old) old.remove(); return; }
+  const nb = trendBar();
+  if (old) old.replaceWith(nb); else box.prepend(nb);
+}
+function renderPreview0() {
+  const box = $('pvBox');
+  if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
+  const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
+  const hidF = hiddenByFilter();
+  const unc = uncPreviewData();
+  // 👁 본 영상 숨기기 · 사이트 하나만 · 정렬
+  const siteCount = new Map();
+  allCards.forEach(c => siteCount.set(c.label || c.site, (siteCount.get(c.label || c.site) || 0) + 1));
+  if (pvSite && !siteCount.has(pvSite)) pvSite = '';
+  const seenN = allCards.filter(c => seenMap[c.href]).length;
+  let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
+  if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
+  else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
+  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  if (sig === pvSig) return;
+  pvSig = sig;
+  if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
+    const code = (findCodes($('keyword').value)[0] || '').toUpperCase();
+    const p = Object.assign(document.createElement('div'), { className: 'pv-nocode' });
+    p.append(Object.assign(document.createElement('b'), { textContent: `🔒 ${code} 무수정${$('leakOn').checked ? '·流出' : ''}판은 아직 없어요` }),
+      Object.assign(document.createElement('div'), { className: 'hint', textContent: `모자이크판만 ${codeCensored}개 있어요. 정식 모자이크 작품은 유출본이 나와야 무수정이 생겨요.` }));
+    const row = Object.assign(document.createElement('div'), { className: 'acts' });
+    const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `모자이크판 ${codeCensored}개 보기` });
+    sb.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); });
+    row.append(sb); p.append(row); box.replaceChildren(p); return;
+  }
+  if (!allCards.length && (codeMiss || codeTrailers.length)) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
+  if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
+  const head = document.createElement('div');
+  head.className = 'pv-head';
+  const tg = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-toggle', textContent: `${pvOpen ? '▼' : '▶'} ${pvJp ? '🇯🇵 ' : pvCn ? '🇨🇳 ' : pvSea ? MREG[pvSeaR].icon + ' ' : ''}미리보기 ${cards.length}${cards.length !== allCards.length ? '/' + allCards.length : ''}개 · ${nSites}곳` });
+  tg.addEventListener('click', () => { pvOpen = !pvOpen; store.set('ms.pvOpen', pvOpen); pvSig = ''; renderPreview(); });
+  const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
+  st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
+  head.append(tg, st);
+  box.classList.toggle('blur', pvBlur);
+  if (!pvOpen) { box.replaceChildren(head); return; }
+  const uncBox = renderUncPreview();
+  // 거르기: 📖 소설 사이트 빼기 · 🎬 맛보기(예고편·샘플·5분 미만) 빼기
+  const frow = document.createElement('div');
+  frow.className = 'pv-filter';
+  const ftog = (label, on, set) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: on ? 'on' : '', textContent: (on ? '✓ ' : '') + label });
+    b.addEventListener('click', () => { set(!on); pvSig = ''; renderPreview(); });
+    return b;
+  };
+  frow.append(
+    ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
+    ftog('🎞 움직이는 미리보기', pvMotion, v => { pvMotion = v; store.set('ms.pvMotion', v); if (!v) stopMotion(); }),
+    ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),
+    ...($('nomo').checked || $('leakOn').checked ? [ftog('🔓 무수정·流出 표시만', pvMarkOnly, v => { pvMarkOnly = v; store.set('ms.pvMarkOnly', v); })] : []),
+    ftog('자동 확인', resAuto, v => { resAuto = v; store.set('ms.resAuto', v); if (v) scheduleCheck(); }),
+    ftog('결과 없는 사이트 숨기기', resHide, v => { resHide = v; store.set('ms.resHide', v); document.body.classList.toggle('hide-nores', v); }),
+    ftog('앱에서 재생', pvInline, v => { pvInline = v; store.set('ms.pvInline', v); }),
+    ftog(`본 영상 숨기기${seenN ? ` (${seenN})` : ''}`, pvHideSeen, v => { pvHideSeen = v; store.set('ms.pvHideSeen', v); }),
+    (() => {   // 누를 때마다 끔 → 1분 → 3분 → 5분 → 10분 미만 순서로 바뀜
+      const steps = [0, 1, 3, 5, 10];
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: pvMin ? 'on' : '',
+        textContent: pvMin ? `✓ 맛보기 제외 · ${pvMin}분 미만` : '맛보기 제외 (꺼짐)' });
+      b.addEventListener('click', () => { pvMin = steps[(steps.indexOf(pvMin) + 1) % steps.length]; store.set('ms.pvMin', pvMin); pvSig = ''; renderPreview(); });
+      return b;
+    })(),
+    Object.assign(document.createElement('span'), { className: 'pv-hid', textContent: hidden ? `${hidden}개 숨김 (${[pvMin ? `예고편·샘플·${pvMin}분 미만` : '', +curFilter().dur ? '⏱ 길이 필터' : ''].filter(Boolean).join(' · ')})` : '' }),
+    (() => {
+      const n = hidF;
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개 · 목록` : '거르는 말 목록' });
+      b.addEventListener('click', openBanList);
+      return b;
+    })());
+  const srow = document.createElement('div');
+  srow.className = 'pv-sites';
+  const sortSel = document.createElement('select');
+  sortSel.setAttribute('aria-label', '미리보기 정렬');
+  for (const [v, l] of [['mix', '섞어서'], ['hard', '🔥 하드한 순'], ['long', '긴 영상부터'], ['short', '짧은 영상부터']]) sortSel.appendChild(Object.assign(document.createElement('option'), { value: v, textContent: l, selected: pvSort === v }));
+  sortSel.addEventListener('change', () => { pvSort = sortSel.value; store.set('ms.pvSort', pvSort); pvSig = ''; renderPreview(); });
+  const chip = (name, n) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: pvSite === name ? 'on' : '', textContent: name ? `${name} ${n}` : `전체 ${allCards.length}` });
+    b.addEventListener('click', () => { pvSite = name; pvSig = ''; renderPreview(); });
+    return b;
+  };
+  // 지역(전체·일본·중화권·동남아)은 검색창 아래 #regionBar 한 곳에서 고름
+  srow.append(sortSel, chip('', 0), ...[...siteCount.entries()].sort((a, b) => b[1] - a[1]).map(([n, k]) => chip(n, k)));
+  const acts = actressHitsMemo(cards);
+  const arow = document.createElement('div');
+  arow.className = 'pv-words pv-acts';
+  if (acts.length) {
+    arow.append(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '배우' }));
+    for (const [ko, n] of acts) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: ko });
+      b.appendChild(Object.assign(document.createElement('small'), { textContent: ' ' + n }));
+      b.title = '이 배우로 검색';
+      b.addEventListener('click', () => { $('keyword').value = ko; afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+      arow.appendChild(b);
+    }
+  }
+  const words = frequentWordsMemo(cards);
+  const wrow = document.createElement('div');
+  wrow.className = 'pv-words';
+  if (words.length) {
+    wrow.append(Object.assign(document.createElement('span'), { className: 'lbl', textContent: '많이 나온 말' }));
+    for (const [ko, n] of words) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: '+' + ko });
+      b.appendChild(Object.assign(document.createElement('small'), { textContent: ' ' + n }));
+      b.title = '검색어에 추가';
+      b.addEventListener('click', () => { $('keyword').value = ($('keyword').value.trim() + ' ' + ko).trim(); afterPick(); });
+      wrow.appendChild(b);
+    }
+  }
+  const grid = document.createElement('div');
+  grid.className = 'pv-grid';
+  if (codeCensored && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔒 모자이크판 ${codeCensored}개 숨김${codeTagWait ? ' (태그 확인 중…)' : ''} · 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
+  if (decensorHid) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🧹 모자이크 제거판만 보는 중 · 숨긴 ${decensorHid}개 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
+  if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
+  if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
+  for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
+  pvList = [...unc.cards.slice(0, pvLimit), ...cards];
+  const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
+    textContent: '🇯🇵 일본 작품이 적어요. "유부녀 질내사정"처럼 더 흔한 단어로 검색하거나, 일본만을 끄고 전체에서 보세요.' }) : null;
+  const dq = pvJp && cards.length < 24 && pvJpAltKey === $('english').value.trim() ? jpDropQuery(pvJpDrop + 1) : null;
+  const dropBtn = dq ? Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-drop',
+    textContent: `🔎 조건 하나 빼고 더 찾기 (빼는 말: ${dq.dropped.join(', ')})` }) : null;
+  if (dropBtn) dropBtn.addEventListener('click', () => { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; dropBtn.disabled = true; checkResults(); });       // 재생 창의 이전/다음 순서
+  const summary = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-summary', textContent: [
+    pvMin ? `맛보기 ${pvMin}분↓ 제외` : '', +curFilter().dur ? '⏱ 길이 필터' : '', pvHideSeen ? '본 영상 숨김' : '', !pvInline ? '앱 재생 끔' : '', pvBlur ? '흐리게' : '',
+    hidden ? `${hidden}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
+  summary.addEventListener('click', () => { pvSetOpen = true; store.set('ms.pvSetOpen', true); pvSig = ''; renderPreview(); });
+  const zero = zeroPreviewSites();
+  const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
+    textContent: `🔎 결과는 있는데 미리보기 0개: ${zero.join(', ')} — 사이트 버튼으로 들어가면 보여요. 이 이름을 알려주면 그 사이트 규칙을 맞춰 드려요.` }) : null;
+  const parts = [head, pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  if (cards.length > pvLimit) {
+    const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
+    more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
+    parts.push(more);
+  } else {
+    const n = pageSources().length;
+    if (n) {
+      const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more',
+        textContent: pvLoading ? `🔄 ${pvPage}페이지 불러오는 중…` : `🔄 다음 페이지 불러오기 (${n}곳 · 지금 ${pvPage}페이지)` });
+      more.disabled = pvLoading;
+      more.addEventListener('click', loadMorePages);
+      parts.push(more);
+    }
+  }
+  box.replaceChildren(...parts);
+}
+
+// v14.8: 🏷 영상 태그 (영상 페이지에서 · 서버 4.9) — 품번+노모에서 숨긴 카드의 태그를 확인해서 무수정·유출이면 다시 보이게 · 재생 창 태그 칩
+const tagCache = new Map(), tagWait = new Set();
+const TAG_UNC = /^(?:uncensored|decensored|de-censored|leak(?:ed)?|uncensored leak(?:ed)?|japanese uncensored|無修正|流出|无码|無碼)$/i;
+const tagsOf = href => tagCache.get(href) || [];
+const tagUnc = href => tagsOf(href).some(t => TAG_UNC.test(t.replace(/[,，]$/, '').trim()));
+function queueTags(hrefs, after) {
+  const todo = hrefs.filter(h => !tagCache.has(h) && !tagWait.has(h)).slice(0, 12);
+  if (!todo.length || !RES_OK) return;
+  todo.forEach(h => tagWait.add(h));
+  let i = 0;
+  const w = async () => { while (i < todo.length) { const h = todo[i++];
+    try { const r = await fetch('/tags?u=' + encodeURIComponent(h)).then(x => x.json()); tagCache.set(h, (r.tags || []).map(t => t.replace(/[,，]$/, '').trim()).filter(Boolean)); } catch { tagCache.set(h, []); }
+    tagWait.delete(h); } };
+  Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
+}
+const NEED_SERVER = '5.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+function renderVersion() {
+  const el = $('ver');
+  el.textContent = `v${APP_VERSION} · ${APP_DATE}`;
+  if (!RES_OK) return;
+  fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
+    if (!i || !i.server) return;
+    el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
+    if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
+      const bar = Object.assign(document.createElement('div'), { id: 'srvOld', className: 'srv-old' });
+      bar.append(`⚠️ 서버가 옛 버전(${i.server})이에요 — 이 화면은 서버 ${NEED_SERVER} 이상이 필요해요. `,
+        i.update ? '아래 버전 옆 [⬆ 서버 업데이트]를 누르세요.' : '다운로드 폴더에 새 jarvis-server 파일을 받은 뒤 이 화면을 새로 열면 [⬆ 서버 업데이트] 버튼이 생겨요.');
+      document.body.prepend(bar);
+    }
+    if (i.update) {
+      // 새 서버 파일이 다운로드돼 있음 → 직접 눌러야 적용 (자동 적용 안 함: 보안)
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `⬆ 서버 ${i.update}로 업데이트` });
+      b.style.cssText = 'margin-left:8px;padding:4px 10px;font-size:12px';
+      b.addEventListener('click', () => {
+        if (!confirm(`다운로드 폴더의 새 서버(${i.update})로 바꿀까요?\n직접 받은 jarvis-server 파일이 맞을 때만 누르세요.`)) return;
+        b.disabled = true; b.textContent = '적용 중…';
+        fetch('/apply-update', { method: 'POST' }).then(r => r.json()).then(r => {
+          b.textContent = r.ok ? '✅ 적용됨 · 3초 뒤 새로고침' : '적용 실패';
+          if (r.ok) setTimeout(() => location.reload(), 3000);
+        }).catch(() => { b.textContent = '적용 실패'; });
+      });
+      el.appendChild(b);
+    }
+  }).catch(() => {});
+}
+renderVersion();
+

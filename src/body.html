@@ -1,0 +1,265 @@
+</style>
+</head>
+<body>
+<header class="app-head"><h1>자비스 <span>검색</span></h1><div id="ver" class="ver"></div></header>
+
+<div id="topBar" class="top-bar">
+<div class="field">
+  <label for="keyword">🔍 검색어 · 품번 · 배우 이름</label>
+  <div class="row nowrap">
+    <div class="kw-wrap">
+      <input type="text" id="keyword" lang="ko" placeholder="예: 유부녀 질내사정 / SSIS-123" autocomplete="off" enterkeyhint="search" autofocus>
+      <button id="clearBtn" type="button" class="kw-clear" title="지우고 새로 검색" aria-label="검색어 지우기">✕</button>
+    </div>
+    <button id="dictToggle" type="button" class="secondary dict-toggle icon-btn" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
+    <button id="micBtn" type="button" class="secondary mic-btn" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+  </div>
+  <div id="micMsg" class="hint"></div>
+</div>
+<div id="kwChips" class="sheet-kw kw-row" hidden></div>
+<div id="suggest" class="suggest"></div>
+<div id="stickyEn" class="sticky-en"></div>
+</div>
+<div id="modeBar" class="mode-bar" role="radiogroup" aria-label="무수정 모드">
+  <input type="checkbox" id="nomo" checked hidden>
+  <input type="checkbox" id="leakOn" hidden>
+  <button type="button" role="radio" data-nomo="0">그냥</button>
+  <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
+  <button type="button" id="leakBtn" class="leak-btn" role="checkbox" aria-checked="false" title="일본어로 검색하는 사이트에 流出(모자이크판의 무모자이크 유출)을 붙여요 · 노모와 따로 켜고 꺼요">＋流出 <small>유출</small></button>
+</div>
+<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
+<div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
+
+<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
+<div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
+<div id="regionSub" class="pv-region sub" hidden></div>
+<div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
+<div class="filter-bar">
+  <select id="fSort" aria-label="정렬">
+    <option value="rel">📈 관련순</option><option value="new">📈 최신순</option><option value="views">📈 조회순</option>
+    <option value="rating">📈 평점순</option><option value="long">📈 길이순</option>
+  </select>
+  <select id="fDur" aria-label="길이">
+    <option value="0">⏱ 모든 길이</option><option value="-3">⏱ ~3분</option><option value="-10">⏱ ~10분</option><option value="10">⏱ 10분+</option><option value="20">⏱ 20분+</option>
+  </select>
+  <label class="hd-toggle"><input type="checkbox" id="fHd"> HD</label>
+</div>
+<div id="filterNote" class="hint"></div>
+<div id="moodBar" class="mood-bar"></div>
+<details id="filterInfo">
+  <summary>ⓘ 필터 지원 사이트 보기</summary>
+  <p class="hint">✓ 지원 · ≈ 비슷한 구간으로 대체 · ✗ 미지원(일반 검색으로 열림). 버튼 왼쪽 위에 ⚙필터 / ⚙일부 / 필터X로도 표시돼요.</p>
+  <div id="filterTable"></div>
+</details>
+</div>
+<div id="sheetDim" class="sheet-dim" hidden></div>
+<div id="wordPanel" class="word-panel sheet" hidden>
+  <div class="sheet-head">
+    <span class="sheet-kw" id="sheetKw"></span>
+    <button id="sheetDone" type="button">✓ 완료</button>
+  </div>
+  <div id="catTabs" class="cat-tabs"></div>
+  <input id="panelFind" class="panel-find" type="search" placeholder="🔎 단어 찾기 (한글·영어·일본어 · 모든 묶음에서)" autocomplete="off">
+  <div id="catWords" class="cat-words"></div>
+  <p class="hint" id="catHint"></p>
+  <div class="sheet-extra">   <!-- v11.0: 검색어를 만들어 주는 기능은 단어 패널 안으로 -->
+    <div id="randBar" class="mood-bar"></div>
+    <div id="playBox" class="play-box"></div>
+  </div>
+</div>
+<div id="enLine" class="en-line">
+  <button id="enToggle" type="button" class="en-text" aria-expanded="false" title="영어 검색어 · 동의어 고치기"><span id="enLineText">→ 검색어를 넣으면 영어로 바뀌어요</span><small> ✏️</small></button>
+  <button id="shuffleBtn" type="button" class="secondary" title="동의어를 바꿔 다른 검색어 조합 만들기" aria-label="다른 표현"><b>🔀</b>다른 표현</button>
+  <button id="copyBtn" type="button" class="secondary" title="영어 검색어 복사"><b>📋</b><span>복사</span></button>
+  <button id="favBtn" type="button" class="secondary" title="즐겨찾기에 저장/삭제"><b>📌</b>즐겨찾기</button>
+  <button id="comboSaveBtn" type="button" class="secondary" title="검색어 + 설정을 내 조합으로 저장"><b>💾</b>조합 저장</button>
+</div>
+<div id="enBox" class="en-box" hidden>
+  <div id="chips"></div>
+  <div class="field">
+    <label for="english">→ 사이트에 보낼 영어 (직접 고쳐도 돼요)</label>
+    <input type="text" id="english" placeholder="변환 결과가 여기에 표시됩니다" autocomplete="off">
+  </div>
+</div>
+<div id="status"></div>
+<div id="quickAdd" class="quick-add" hidden>
+  <div class="row nowrap">
+    <input type="text" id="qaKo" aria-label="한글">
+    <span class="arrow">→</span>
+    <input type="text" id="qaEn" placeholder="영어 (쉼표로 동의어)" aria-label="영어">
+  </div>
+  <div class="row nowrap" style="margin-top:6px">
+    <button id="qaSave" type="button">내 사전에 저장</button>
+    <button id="qaCancel" type="button" class="secondary">취소</button>
+  </div>
+</div>
+<div id="goBar" class="go-bar"></div>
+<div id="seqBar" class="seq-bar"></div>
+<div id="favNewBar" class="fav-new"></div>
+<div id="resBar" class="res-bar"></div>
+<div id="myComboBar" class="my-combo"></div>
+<div id="pvBox" class="pv-box"></div>
+<div id="tasteBar" class="taste-bar"></div>
+<div id="related" class="related"></div>
+<div id="codeBar" class="code-bar"></div>
+
+
+<h2 data-target="krLinks">🇰🇷 한국</h2>
+<div id="krLinks" class="section"></div>
+
+<h2 data-target="intlLinks">해외 주요 사이트</h2>
+<div id="intlLinks" class="section"></div>
+
+<h2 data-target="undergroundLinks">음지 사이트</h2>
+<div id="undergroundLinks" class="section"></div>
+
+<h2 data-target="javLinks">JAV 스트리밍 · 공식 · 작품 정보</h2>
+<div id="javLinks" class="section"><div id="jaPreview" class="hint"></div><div id="uncBar" class="unc-bar"></div></div>
+
+<h2 data-target="cnLinks">🇨🇳 중화권 (중국·대만)</h2>
+<div id="cnLinks" class="section"><div id="zhPreview" class="hint"></div></div>
+
+<h2 data-target="seaLinks">🌏 동남아 (태국·필리핀·베트남)</h2>
+<div id="seaLinks" class="section"><div id="seaPreview" class="hint"></div></div>
+
+<h2 data-target="latLinks">🌎 라틴 (브라질·콜롬비아·멕시코)</h2>
+<div id="latLinks" class="section"></div>
+
+<h2 data-target="eeLinks">🇪🇺 동유럽 (체코·러시아·우크라이나)</h2>
+<div id="eeLinks" class="section"></div>
+
+<h2 data-target="amateurLinks">숏폼 · 아마추어</h2>
+<div id="amateurLinks" class="section"></div>
+
+<h2 data-target="storyLinks">📖 야설 · 🎧 성인 오디오 (무료)</h2>
+<div id="storyLinks" class="section"></div>
+
+<h2 data-target="playerBox">📼 찜 목록 · 링크 재생</h2>
+<div id="playerBox" class="section" style="display:none;flex-direction:column"></div>
+
+<details id="banBox" class="ban-box">
+  <summary>🚫 거르는 말 · 넣지 않은 말 보기</summary>
+  <div id="banList"></div>
+</details>
+<details id="toolsBox" class="tools-box">
+  <summary>🔧 관리 · 도구 <span class="hint">점검 · 사전 · 백업</span></summary>
+<details id="probeBox">
+  <summary>🛠 사이트 접속 점검 · 표시 설명</summary>
+  <div class="row" style="margin-top:8px">
+    <button id="probeBtn" class="secondary">🔍 주소 점검 (살아있는 미러 자동 선택)</button>
+  </div>
+  <div class="hint">버튼 오른쪽 위 점: ⚪ 아직 확인 안 함 · 🟡 확인 중 · 🟢 접속 됨 · 🔴 접속 안 됨 (차단·폐쇄·주소 변경)<br>
+  결과 배지: ✅ 결과 있음 · ✕ 없음 · ? 확인 불가 · … 확인 중 &nbsp;|&nbsp; 왼쪽 위: ⚙필터 적용 · ⚙일부 · 필터X 미적용</div>
+  <div id="probeStatus"></div>
+</details>
+
+<details>
+  <summary>📖 내 사전 (단어 직접 추가)</summary>
+  <p class="hint">기본 사전에 없는 단어를 추가하세요. 동의어는 쉼표로 구분합니다 (첫 번째가 기본값).<br>
+  같은 단어를 추가하면 기본 사전보다 우선합니다. 이 브라우저에만 저장됩니다.</p>
+  <div class="row">
+    <input type="text" id="udKo" placeholder="한글 (예: 거유)">
+    <input type="text" id="udEn" placeholder="영어 (예: big tits, busty)">
+    <button id="udAdd">추가</button>
+  </div>
+  <ul id="userDictList" class="list"></ul>
+</details>
+
+<details>
+  <summary>🌐 사이트 주소 바꾸기 (미러)</summary>
+  <p class="hint">사이트 주소가 바뀌었으면 새 주소를 추가하세요. 추가한 주소는 점검 때 함께 확인하고, 살아있으면 자동으로 사용합니다.</p>
+  <div class="row">
+    <select id="mSite"></select>
+    <input type="text" id="mUrl" placeholder="https://새주소.com">
+    <button id="mAdd">추가</button>
+  </div>
+  <div class="row" style="margin-top:6px"><button id="mFind" type="button" class="secondary">🔁 고른 사이트 새 주소 찾기</button></div>
+  <div id="findBox"></div>
+  <ul id="mirrorList" class="list"></ul>
+</details>
+
+<details id="setBox">
+  <summary>⚙ 화면 설정 · 백업</summary>
+<label class="check"><input type="checkbox" id="soundOnly" checked><span>🔊 소리 있는 영상만 <span class="hint">(짤·GIF 숨김)</span></span></label>
+<label class="check"><input type="checkbox" id="sortOn" checked><span>자동 정렬 <span class="hint">(분류 단어를 앞으로)</span></span></label>
+<label class="check"><input type="checkbox" id="jaOn" checked><span>JAV는 일본어로 검색</span></label>
+  <label class="check"><input type="checkbox" id="descOn" checked> 사이트 버튼에 설명 표시</label>
+  <label class="check"><input type="checkbox" id="hidePaid"> 💰 유료 사이트 숨기기 <span class="hint">(FANZA·Clips4Sale·ManyVids·Fansly·AnalVids)</span></label>
+  <label class="check"><input type="checkbox" id="tasteOn" checked> 🔥 취향 학습 (자주 쓰는 사이트·단어를 기억해서 추천에 반영)</label>
+  <label class="check"><input type="checkbox" id="tasteSlow"> 취향 오래 기억 (하루 감소 3% → 1%)</label>
+  <label class="check"><input type="checkbox" id="tasteOrder" checked> 자주 가는 사이트를 섹션 맨 위로</label>
+  <div class="row"><button id="tasteReset" type="button" class="secondary">🗑 취향 초기화</button><span id="tasteInfo" class="hint"></span></div>
+  <div id="healthBox" class="clear-box"></div>   <!-- v15.8: 🩺 사이트 상태 -->
+  <div class="clear-box">   <!-- v12.0: 기록 지우기 (자동으로 지우지 않음 · 누를 때만) -->
+    <b>🧹 기록 지우기</b> <span class="hint">고른 것만 지워요 · 🔥 취향 학습은 기본으로 남김</span>
+    <label class="check"><input type="checkbox" id="clrHist" checked> 🕘 최근 검색어</label>
+    <label class="check"><input type="checkbox" id="clrSeen" checked> ✓ 본 영상 표시 · 🕘 최근 본 영상</label>
+    <label class="check"><input type="checkbox" id="clrBad" checked> 바로 닫아서 뒤로 보낸 사이트</label>
+    <label class="check"><input type="checkbox" id="clrTaste"> 🔥 취향 학습 (자주 쓴 말·사이트·시간대)</label>
+    <button id="clrGo" type="button" class="secondary">🧹 지우기</button>
+  </div>
+  <div class="clear-box">   <!-- v12.0: 🔒 잠금 -->
+    <b>🔒 잠금 PIN</b> <span class="hint" id="pinInfo"></span>
+    <div class="row nowrap"><input type="password" id="pinNew" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리" autocomplete="off"><button id="pinSet" type="button" class="secondary">설정</button><button id="pinOff" type="button" class="secondary">끄기</button></div>
+    <p class="hint">켜 두면 앱을 열 때와, 다른 앱에 1분 넘게 있다가 돌아올 때 PIN을 물어요. 이 브라우저 안에만 저장되는 간단한 잠금이에요.</p>
+    <div class="row nowrap"><button id="fpSet" type="button" class="secondary">👆 지문으로 풀기 켜기</button><button id="fpOff" type="button" class="secondary">지문 끄기</button></div>
+    <p class="hint" id="fpInfo"></p>
+  </div>
+  <label class="check">🙈 숨기기 버튼 <select id="hideMode"><option value="cover">빈 화면 (누르면 돌아옴)</option><option value="calc">가짜 계산기 (= 길게 누르면 돌아옴)</option><option value="away">구글로 나가기 (뒤로가기로 돌아옴)</option></select></label>
+  <label class="check"><input type="checkbox" id="adBlockOn"> 🛡 재생 창 광고 막기 (팝업·다른 페이지로 넘기기 차단 · 어떤 사이트가 재생 안 되면 끄세요)</label>
+  <label class="check"><input type="checkbox" id="histOn"> 최근 검색 기록 저장 (검색한 단어 최대 20개 · 빈 검색창을 누르면 떠요)</label>
+  <p class="hint">내 사전·추가한 주소·기록을 파일로 저장하거나 다른 기기에서 불러올 수 있어요.</p>
+  <div class="row">
+    <button id="exportBtn" type="button" class="secondary">⬇ 백업 저장</button>
+    <button id="importBtn" type="button" class="secondary">⬆ 백업 불러오기</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+  <div id="backupMsg" class="hint"></div>
+</details>
+</details>
+
+<details id="recentBox" class="gloss-box">
+  <summary>🕘 최근 본 영상 <span class="hint" id="recentSum"></span></summary>
+  <p class="hint">재생 창에서 연 영상 60개까지 · 눌러서 다시 보기 (다른 사이트 플레이어라 보던 위치는 기억 못 해요)</p>
+  <div id="recentList"></div>
+</details>
+<details id="codesBox" class="gloss-box">
+  <summary>🗂 품번 모음 <span class="hint" id="codesSum">X 제작사 계정에서 새 작품을 모아요</span></summary>
+  <div class="row nowrap" style="margin-top:8px">
+    <input type="search" id="codesQ" placeholder="품번·제목·설명 찾기" autocomplete="off">
+    <button id="codesRefresh" type="button" class="secondary">↻ 지금</button>
+  </div>
+  <div id="codesAcc" class="codes-acc"></div>
+  <div id="codesTools" class="codes-tools"></div>
+  <details class="codes-add"><summary>✍ 품번 직접 추가 (여러 개 붙여넣기)</summary>
+    <textarea id="codesPaste" rows="4" placeholder="SSIS-798, IPX-232 … 쉼표·줄바꿈 아무거나 · FC2-3121790 도 돼요"></textarea>
+    <div class="row nowrap"><input type="text" id="codesGrp" placeholder="묶음 이름 (예: 추천)" maxlength="20"><button id="codesAddBtn" type="button" class="secondary">추가</button></div>
+    <p class="hint">제목은 서버가 JAV 사이트에서 찾아서 한글로 번역해요 (한 번에 몇 개씩 · 잠시 뒤 ↻)</p>
+  </details>
+  <p class="hint">앱을 열 때와 서버가 켜져 있는 동안 한 시간마다 계정마다 최근 글(약 5개)을 읽어요 · 여러 계정이 올린 같은 품번은 하나로 · 품번을 누르면 품번만으로 검색해요.</p>
+  <div id="codesList"></div>
+</details>
+
+<details id="glossBox" class="gloss-box">
+  <summary>📚 용어 백과사전 <span class="hint">누르면 펼쳐져요</span></summary>
+  <input type="search" id="glossQ" placeholder="용어 찾기 (예: 노모, 크림파이, NTR)" autocomplete="off">
+  <p class="hint">＋ 가 붙은 말은 눌러서 바로 검색어에 넣을 수 있어요.</p>
+  <div id="glossList"></div>
+</details>
+
+<nav id="bottomNav" class="bottom-nav" aria-label="빠른 이동">
+  <button type="button" data-go="top"><b>🔍</b>검색</button>
+  <button type="button" data-go="pv"><b>▦</b>미리보기</button>
+  <button type="button" data-go="sites"><b>☰</b>사이트</button>
+  <button type="button" data-go="codes"><b>🗂</b>품번</button>
+  <button type="button" data-go="fav"><b>♥</b><span>찜<span id="navFavN" class="n" hidden></span></span></button>
+  <button type="button" data-go="set"><b>⚙</b>설정</button>
+</nav>
+<button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>
+<div id="cover" class="cover" hidden>탭하면 돌아갑니다</div>
+<div id="calc" class="calc" hidden>   <!-- v15.5: 🙈 가짜 계산기 (= 길게 누르면 돌아옴) -->
+  <div class="calc-out" id="calcOut">0</div>
+  <div class="calc-keys"></div>
+</div>
+
+<script>
