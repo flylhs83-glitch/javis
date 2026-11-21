@@ -254,6 +254,7 @@
   .pv-th video.pv-motion { z-index: 1; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .pvm-row .on { border-color: var(--accent2); color: var(--accent2); }
   .pv-nocode { margin: 8px 0; padding: 10px; border-radius: 10px; background: #1a1f28; line-height: 1.5; }
+  .srv-old { position: sticky; top: 0; z-index: 70; background: #4a2a06; color: #ffd8a8; padding: 10px 12px; font-size: 14px; line-height: 1.45; border-bottom: 1px solid #a5481b; }
   .pv-nocode .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
   .pv-nocode .on { border-color: var(--accent2); color: var(--accent2); }
   .pv-alt-h { margin: 14px 0 6px; font-weight: 700; color: #ffb37a; }
@@ -2064,7 +2065,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.5', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.6', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7358,6 +7359,8 @@ function renderPreview0() {
   box.replaceChildren(...parts);
 }
 
+const NEED_SERVER = '4.8';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
   const el = $('ver');
   el.textContent = `v${APP_VERSION} · ${APP_DATE}`;
@@ -7365,6 +7368,12 @@ function renderVersion() {
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
+    if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
+      const bar = Object.assign(document.createElement('div'), { id: 'srvOld', className: 'srv-old' });
+      bar.append(`⚠️ 서버가 옛 버전(${i.server})이에요 — 이 화면은 서버 ${NEED_SERVER} 이상이 필요해요. `,
+        i.update ? '아래 버전 옆 [⬆ 서버 업데이트]를 누르세요.' : '다운로드 폴더에 새 jarvis-server 파일을 받은 뒤 이 화면을 새로 열면 [⬆ 서버 업데이트] 버튼이 생겨요.');
+      document.body.prepend(bar);
+    }
     if (i.update) {
       // 새 서버 파일이 다운로드돼 있음 → 직접 눌러야 적용 (자동 적용 안 함: 보안)
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `⬆ 서버 ${i.update}로 업데이트` });
@@ -8300,18 +8309,19 @@ setTimeout(async () => {
   } catch {}
 }, 5000);
 // v13.9: 두 번째 목록 (이미 있는 SSIS-798은 하나만) · 못 찾은 제목은 새 방법으로 한 번 더 찾고 그래도 없으면 서버가 지움
-const CODE_SEEDS2 = [['추천 2', 'PRED-716 PRED-557 START-023 SSIS-798 PRED-036 SSIS-776 PRED-781 SSIS-980'], ['추천 3', 'SSIS-784 SSIS-799 BONY-078 BONY-062']];
+const CODE_SEEDS2 = [['추천 2', 'PRED-716 PRED-557 START-023 SSIS-798 PRED-036 SSIS-776 PRED-781 SSIS-980'], ['추천 3', 'SSIS-784 SSIS-799 BONY-078 BONY-062'],
+  ['추천 4', 'MIDV-218 MIDV-345 MIDV-412 SSIS-512 SSIS-645 PRED-489 PRED-623 PRED-812 HMN-412 SSIS-678 SSIS-834 SSIS-901 SSIS-321 SSIS-456 STARS-789 IPX-987 MIDV-512 START-156 BONY-112 HMN-678 IPX-178 SSIS-189 PRED-234 MIDV-089']];
 setTimeout(async () => {
   if (!RES_OK) return;
   try {
-    if (!store.get('ms.seed140', false)) {
+    if (!store.get('ms.seed146', false)) {
       let ok = true;
       for (const [grp, list] of CODE_SEEDS2) {
         const r = await fetch('/codes?addcodes=' + encodeURIComponent(list.split(' ').join(',')) + '&grp=' + encodeURIComponent(grp)).then(x => x.json());
         const have = new Set((r.items || []).flatMap(x => x.codes || []));
         if (list.split(' ').some(c => !have.has(c))) ok = false;
       }
-      if (ok) store.set('ms.seed140', true);
+      if (ok) store.set('ms.seed146', true);
     }
     if (!store.get('ms.retry139', false)) { const r = await fetch('/codes?retry=1').then(x => x.json()); if (r && r.items) store.set('ms.retry139', true); }
   } catch {}
@@ -8693,13 +8703,16 @@ $('cover').addEventListener('click', () => setCover(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) setCover($('cover').hidden); });
 
 /* ───────── 백업 / 불러오기 ───────── */
-$('exportBtn').addEventListener('click', () => {
-  const data = { app: 'multi-search', v: 1, userDict, extraMirrors, history: histOn ? histList : [], favs: favList, taste, watch: window.__watchExport ? window.__watchExport() : [] };
+$('exportBtn').addEventListener('click', async () => {
+  let codes = null;   // v14.6: 품번 모음(서버 codes.json)도 같이 — 직접 추가 품번·묶음·✏ 내 설명·계정
+  if (RES_OK) try { const d = await fetch('/codes').then(r => r.json());
+    codes = { accounts: d.accounts || [], kinds: d.kinds || {}, manual: (d.items || []).filter(x => x.manual).map(x => ({ code: x.codes[0], grp: x.acc })), memos: (d.items || []).filter(x => x.memo && x.codes[0]).map(x => ({ code: x.codes[0], memo: x.memo })) }; } catch {}
+  const data = { app: 'multi-search', v: 1, codes, userDict, extraMirrors, history: histOn ? histList : [], favs: favList, taste, watch: window.__watchExport ? window.__watchExport() : [] };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'multi-search-backup.json' });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  $('backupMsg').textContent = '백업 파일을 저장했어요.';
+  $('backupMsg').textContent = '백업 파일을 저장했어요.' + (codes ? ` (품번 직접 추가 ${codes.manual.length}개 · 내 설명 ${codes.memos.length}개 포함)` : '');
 });
 $('importBtn').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async e => {
@@ -8724,6 +8737,15 @@ $('importFile').addEventListener('change', async e => {
         } catch {}
       }
     }
+    if (d.codes && RES_OK) try {   // v14.6: 품번 모음 되살리기
+      const c = d.codes;
+      for (const a of (c.accounts || []).filter(x => typeof x === 'string')) await fetch('/codes?add=' + encodeURIComponent(a));
+      const byGrp = new Map(); for (const m of (c.manual || [])) if (m && m.code) { const g = String(m.grp || '직접 추가').slice(0, 20); if (!byGrp.has(g)) byGrp.set(g, []); byGrp.get(g).push(m.code); }
+      for (const [g, list] of byGrp) await fetch('/codes?addcodes=' + encodeURIComponent(list.join(',')) + '&grp=' + encodeURIComponent(g));
+      for (const m of (c.memos || [])) if (m && m.code && m.memo) await fetch('/codes?memo=' + encodeURIComponent(m.code) + '&text=' + encodeURIComponent(String(m.memo).slice(0, 200)));
+      for (const [a, k] of Object.entries(c.kinds || {})) await fetch('/codes?kind=' + encodeURIComponent(a + ':' + k));
+      codesData = null;
+    } catch {}
     if (Array.isArray(d.history) && histOn)
       histList = [...new Set([...histList, ...d.history.filter(h => typeof h === 'string')])].slice(0, 20);
     if (d.taste && typeof d.taste === 'object') {

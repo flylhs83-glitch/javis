@@ -30,6 +30,7 @@
 ```
 node tests/check_translate.js      # 번역 회귀 (기존 단어 번역이 바뀌었는지)
 python3 tests/check_filter.py       # 거르는 말이 합의 목록 그대로인지
+node tests/check_codes.js          # 품번 검색 규칙 (정확한 품번 · 무수정 제작사 예외 · 노모·流出·모자이크 제거 표시)
 ```
 의도한 번역 변경이면 `node tests/check_translate.js --update`로 기준값 갱신.
 
