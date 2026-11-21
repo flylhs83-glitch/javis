@@ -1,0 +1,181 @@
+/* ───────── v12.0: 🧹 기록 지우기 (누를 때만) · 🔒 잠금 PIN ───────── */
+$('clrGo').addEventListener('click', () => {
+  const what = [$('clrHist').checked && '최근 검색어', $('clrSeen').checked && '본 영상', $('clrBad').checked && '뒤로 보낸 사이트', $('clrTaste').checked && '취향 학습'].filter(Boolean);
+  if (!what.length || !confirm(what.join(' · ') + ' 을(를) 지울까요?')) return;
+  if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); }
+  if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); renderRecent(); }
+  if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); }
+  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); updateTasteInfo(); }
+  pvSig = ''; renderPreview(); renderPanel();
+});
+const pinHash = v => { let h = 2166136261; for (const ch of 'jv|' + v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+function pinInfo() { $('pinInfo').textContent = store.get('ms.pin', '') ? '켜짐' : '꺼짐'; }
+$('pinSet').addEventListener('click', () => { const v = $('pinNew').value.trim(); if (!/^\d{4,8}$/.test(v)) return alert('숫자 4~8자리로 넣어 주세요'); store.set('ms.pin', pinHash(v)); $('pinNew').value = ''; pinInfo(); });
+$('pinOff').addEventListener('click', () => { if (store.get('ms.pin', '') && confirm('잠금을 끌까요?')) { store.set('ms.pin', ''); pinInfo(); } });
+function lockNow() {
+  if (!store.get('ms.pin', '') || $('lockScreen')) return;
+  const box = Object.assign(document.createElement('div'), { id: 'lockScreen', className: 'lock-screen' });
+  const inp = Object.assign(document.createElement('input'), { type: 'password', inputMode: 'numeric', maxLength: 8, autocomplete: 'off' });
+  const msg = Object.assign(document.createElement('div'), { className: 'msg', textContent: '🔒 PIN을 넣어 주세요' });
+  inp.addEventListener('input', () => {
+    if (pinHash(inp.value) === store.get('ms.pin', '')) { box.remove(); document.body.style.overflow = ''; }
+    else if (inp.value.length >= 8) { inp.value = ''; msg.textContent = '틀렸어요'; }
+  });
+  box.append(Object.assign(document.createElement('div'), { textContent: '자비스', style: 'font-size:22px;font-weight:700' }), inp, msg);
+  document.body.appendChild(box); document.body.style.overflow = 'hidden';
+  if (store.get('ms.fp', '') && fpOk()) {   // 👆 지문 먼저 (취소하면 PIN)
+    const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '👆 지문으로 열기' });
+    const go = async () => { msg.textContent = '👆 지문을 대 주세요'; if (await fpUnlock()) { box.remove(); document.body.style.overflow = ''; } else msg.textContent = '지문이 안 됐어요 · PIN을 넣거나 다시 눌러 주세요'; };
+    fb.addEventListener('click', go); box.append(fb); setTimeout(go, 300);
+  } else setTimeout(() => inp.focus(), 50);
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); stopMotion(); }
+  else if (hiddenAt && Date.now() - hiddenAt > 60e3) lockNow();
+});
+// v12.4: 👆 지문(폰 화면 잠금)으로 풀기 — 브라우저 패스키(WebAuthn) · PIN은 그대로 예비로 남음
+//   패스키는 주소가 이름(localhost)이어야 함: 127.0.0.1·파일로 열면 안 됨
+const fpOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && location.hostname === 'localhost');
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function fpInfo() {
+  const on = !!store.get('ms.fp', '');
+  $('fpInfo').textContent = on ? '👆 지문 켜짐 (안 되면 PIN으로 열어요)'
+    : fpOk() ? '먼저 PIN을 설정한 뒤 켜세요. 폰에 지문(화면 잠금)이 등록돼 있어야 해요.'
+    : location.protocol === 'file:' ? '파일로 연 화면에서는 안 돼요. 자비스 서버 주소 http://localhost:' + (location.port || 8765) + ' 로 열어야 해요.'
+    : location.hostname === '127.0.0.1' ? '주소를 127.0.0.1 대신 http://localhost:' + location.port + ' 로 열어야 해요. (주소가 바뀌면 이 브라우저 기록이 따로라서, 먼저 백업하고 새 주소에서 불러오세요)'
+    : '이 브라우저에서는 지문 잠금을 쓸 수 없어요.';
+}
+$('fpSet').addEventListener('click', async () => {
+  if (!store.get('ms.pin', '')) return alert('먼저 PIN을 설정해 주세요 (지문이 안 될 때 쓰는 예비)');
+  if (!fpOk()) { fpInfo(); return alert($('fpInfo').textContent); }
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: '자비스', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'jarvis', displayName: '자비스' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    store.set('ms.fp', b64(cred.rawId)); fpInfo(); alert('👆 지문 잠금을 켰어요');
+  } catch (e) { alert('지문 등록이 안 됐어요: ' + (e.name || e.message)); }
+});
+$('fpOff').addEventListener('click', () => { if (store.get('ms.fp', '') && confirm('지문 잠금을 끌까요? (PIN은 남아요)')) { store.set('ms.fp', ''); fpInfo(); } });
+async function fpUnlock() {
+  const id = store.get('ms.fp', '');
+  if (!id || !fpOk()) return false;
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: unb64(id) }], userVerification: 'required', timeout: 60000 } });
+    return true;   // 폰이 지문(또는 화면 잠금)을 확인했을 때만 성공함
+  } catch { return false; }
+}
+pinInfo(); fpInfo(); lockNow();
+/* ───────── 빠른 숨김: 🙈 버튼 또는 Esc ───────── */
+let hideMode = store.get('ms.hideMode', 'cover');
+$('hideMode').value = hideMode;
+$('hideMode').addEventListener('change', () => { hideMode = $('hideMode').value; store.set('ms.hideMode', hideMode); });
+function setCover(on) {
+  if (on && hideMode === 'away') { try { stopMotion(); if (ownVideo) ownVideo.pause(); } catch {} location.href = 'https://www.google.com/'; return; }   // 뒤로가기로 돌아옴
+  if (on && hideMode === 'calc') { $('calc').hidden = false; document.body.style.overflow = 'hidden'; try { if (ownVideo) ownVideo.pause(); stopMotion(); } catch {} document.activeElement?.blur(); return; }
+  if (!on) { $('calc').hidden = true; document.body.style.overflow = ''; }
+  $('cover').hidden = !on; if (on) document.activeElement?.blur();
+}
+// 가짜 계산기: 진짜로 계산도 됨 · '=' 를 0.8초 이상 누르면 돌아옴
+{ let cur = '0';
+  const out = () => { $('calcOut').textContent = cur; };
+  const press = k => {
+    if (k === 'C') cur = '0';
+    else if (k === '=') { try { const v = Function('"use strict";return (' + cur.replace(/×/g, '*').replace(/÷/g, '/') + ')')(); cur = String(Math.round(v * 1e9) / 1e9); } catch { cur = '0'; } }
+    else if (k === '⌫') cur = cur.length > 1 ? cur.slice(0, -1) : '0';
+    else cur = (cur === '0' && /[0-9.]/.test(k) ? '' : cur) + k;
+    out();
+  };
+  for (const k of ['C', '⌫', '÷', '×', '7', '8', '9', '-', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.']) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: k, className: k === '=' ? 'eq' : '' });
+    if (k === '=') { let t = 0; b.addEventListener('pointerdown', () => { t = setTimeout(() => { t = 0; cur = '0'; out(); setCover(false); }, 800); }); b.addEventListener('pointerup', () => { if (t) { clearTimeout(t); t = 0; press('='); } }); b.addEventListener('pointerleave', () => { if (t) { clearTimeout(t); t = 0; } }); }
+    else b.addEventListener('click', () => press(k));
+    document.querySelector('#calc .calc-keys').appendChild(b);
+  } }
+$('hideBtn').addEventListener('click', () => setCover(true));
+$('cover').addEventListener('click', () => setCover(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) setCover($('cover').hidden); });
+
+/* ───────── 백업 / 불러오기 ───────── */
+$('exportBtn').addEventListener('click', async () => {
+  let codes = null;   // v14.6: 품번 모음(서버 codes.json)도 같이 — 직접 추가 품번·묶음·✏ 내 설명·계정
+  if (RES_OK) try { const d = await fetch('/codes').then(r => r.json());
+    codes = { accounts: d.accounts || [], kinds: d.kinds || {}, manual: (d.items || []).filter(x => x.manual).map(x => ({ code: x.codes[0], grp: x.acc })), memos: (d.items || []).filter(x => x.memo && x.codes[0]).map(x => ({ code: x.codes[0], memo: x.memo })) }; } catch {}
+  const data = { app: 'multi-search', v: 1, codes, userDict, extraMirrors, history: histOn ? histList : [], favs: favList, taste, watch: window.__watchExport ? window.__watchExport() : [] };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'multi-search-backup.json' });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('backupMsg').textContent = '백업 파일을 저장했어요.' + (codes ? ` (품번 직접 추가 ${codes.manual.length}개 · 내 설명 ${codes.memos.length}개 포함)` : '');
+});
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== 'multi-search') throw new Error('형식이 다름');
+    const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+    let nd = 0, nm = 0;
+    if (isObj(d.userDict)) for (const [k, v] of Object.entries(d.userDict)) {
+      const arr = asArr(v).filter(x => typeof x === 'string' && x.trim());
+      if (typeof k === 'string' && k.trim() && arr.length) { userDict[k.trim()] = arr; nd++; }
+    }
+    if (isObj(d.extraMirrors)) for (const [k, v] of Object.entries(d.extraMirrors)) {
+      for (const u of asArr(v)) {
+        try {
+          const o = new URL(u).origin;
+          if (!/^https?:/.test(o)) continue;
+          (extraMirrors[k] ||= []).includes(o) || (extraMirrors[k].push(o), nm++);
+        } catch {}
+      }
+    }
+    if (d.codes && RES_OK) try {   // v14.6: 품번 모음 되살리기
+      const c = d.codes;
+      for (const a of (c.accounts || []).filter(x => typeof x === 'string')) await fetch('/codes?add=' + encodeURIComponent(a));
+      const byGrp = new Map(); for (const m of (c.manual || [])) if (m && m.code) { const g = String(m.grp || '직접 추가').slice(0, 20); if (!byGrp.has(g)) byGrp.set(g, []); byGrp.get(g).push(m.code); }
+      for (const [g, list] of byGrp) await fetch('/codes?addcodes=' + encodeURIComponent(list.join(',')) + '&grp=' + encodeURIComponent(g));
+      for (const m of (c.memos || [])) if (m && m.code && m.memo) await fetch('/codes?memo=' + encodeURIComponent(m.code) + '&text=' + encodeURIComponent(String(m.memo).slice(0, 200)));
+      for (const [a, k] of Object.entries(c.kinds || {})) await fetch('/codes?kind=' + encodeURIComponent(a + ':' + k));
+      codesData = null;
+    } catch {}
+    if (Array.isArray(d.history) && histOn)
+      histList = [...new Set([...histList, ...d.history.filter(h => typeof h === 'string')])].slice(0, 20);
+    if (d.taste && typeof d.taste === 'object') {
+      for (const kind of ['sites', 'words']) for (const [k, v] of Object.entries(d.taste[kind] || {})) {
+        if (typeof k !== 'string' || !v || typeof v.c !== 'number') continue;
+        const cur = taste[kind][k] || { c: 0, t: 0 };
+        taste[kind][k] = { c: cur.c + Math.max(0, Math.min(v.c, 1e5)), t: Math.max(cur.t, +v.t || 0) };
+      }
+      taste.n = (taste.n || 0) + (+d.taste.n || 0);
+      store.set('ms.taste', taste);
+    }
+    if (Array.isArray(d.watch) && window.__watchImport) window.__watchImport(d.watch);
+    if (Array.isArray(d.favs)) favList = [...new Set([...favList, ...d.favs.filter(h => typeof h === 'string')])].slice(0, 50);
+    store.set('ms.userDict', userDict); store.set('ms.extraMirrors', extraMirrors); store.set('ms.histList', histList); store.set('ms.favs', favList);
+    rebuildDict(); renderUserDict(); renderMirrorUI(); renderPanel(); render();
+    $('backupMsg').textContent = `불러오기 완료: 단어 ${nd}개, 주소 ${nm}개`;
+  } catch (err) {
+    $('backupMsg').textContent = '불러오기 실패: 올바른 백업 파일이 아니에요.';
+  }
+});
+
+/* ───────── 시작 ───────── */
+buildPlayer();
+renderUserDict();
+renderMirrorUI();
+renderChips();
+render();
+updateNavFav(); updateNavActive();
+renderTabs();
+renderPanel();
+renderRelated();
+renderMoodBar();
+renderPlayBox();
+openSet.forEach(id => $(id) && openSection(id, true));
+// 미러가 여러 개인 사이트는 12시간마다 자동 점검
+if (Date.now() - probeInfo.at > 12 * 3600 * 1000) probeAll(true);

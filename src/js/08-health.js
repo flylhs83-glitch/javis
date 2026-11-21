@@ -1,0 +1,256 @@
+/* ───────── 🔎 결과 있는 곳 확인 ─────────
+   브라우저는 CORS 때문에 다른 사이트 검색 결과를 못 읽음 → Termux의 자비스 서버(server.py)가
+   대신 검색 페이지를 받아서 '영상 링크 수 / 결과 없음 문구'로 판단해 줌.
+   그래서 http://localhost:8765 로 열었을 때만 동작 (content:// 파일로 열면 안내만 표시) */
+document.body.classList.toggle('hide-nores', resHide);
+function paintRes(a) {
+  const r = resInfo[a.href];
+  a.classList.toggle('res-no', !!r && r.st === 'no');
+  let b = a.querySelector('.res');
+  if (!r) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('span'); a.appendChild(b); }
+  b.className = 'res ' + r.st;
+  b.textContent = { wait: '…', yes: (r.n >= 20 ? '✅ 20+' : `✅ ${r.n}`) + (r.alt ? ' ✂' : ''), no: '❌ 없음', unk: '?' }[r.st];
+  b.title = r.alt && r.st === 'yes' ? '모든 단어로는 0개라 끝 단어를 빼고 찾은 결과예요 (누르면 그 검색으로 열려요)'
+    : { wait: '확인 중', yes: '검색 결과 있음 (영상 링크 수 추정)', no: '검색 결과 없음', unk: '확인 불가 (로봇 확인·로그인·앱 전용 화면 등)' }[r.st];
+  if (r.alt && r.st === 'yes') a.dataset.alt = r.alt; else delete a.dataset.alt;
+}
+// v10.2: ✂ 표시된 버튼은 단어를 줄여 결과가 나온 주소로 열기
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a.site-btn');
+  if (!a || !a.dataset.alt) return;
+  e.preventDefault();
+  const w = window.open(a.dataset.alt, '_blank');
+  if (w) try { w.opener = null; } catch {}
+}, true);
+function resRank(a) {
+  if (a.classList.contains('home') || PAID.has(a.dataset.site)) return 3;
+  const r = resInfo[a.href];
+  return !r ? 1 : { yes: 0, unk: 1, wait: 1, no: 2 }[r.st] ?? 1;
+}
+function sortByRes(box) {
+  const btns = [...box.querySelectorAll(':scope > a.site-btn')];
+  if (btns.length < 2 || btns.some(a => (resInfo[a.href] || {}).st === 'wait')) return;
+  const sorted = btns.map((a, i) => [a, resRank(a), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
+  if (sorted.every((a, i) => a === btns[i])) return;
+  const anchor = btns[btns.length - 1].nextSibling;
+  sorted.forEach(a => box.insertBefore(a, anchor));
+}
+function paintAllRes() {
+  document.querySelectorAll('.section a.site-btn').forEach(paintRes);
+  renderResBar();
+}
+// '… 中文' 칸(XVideos 中文 등)은 같은 사이트를 중국어로 한 번 더 찾는 것 → 🇨🇳 중화권만이거나 중화권 섹션을 펼쳤을 때만 확인 (요청 절약)
+// 🌏🌎🇪🇺 나라를 고르는 지역들 (동남아·라틴·동유럽) — 섹션 · 나라 · 제목으로 나라 구분하는 말
+const MREG = {
+  kr: { sec: 'krLinks', icon: '🇰🇷', label: '한국', countries: {
+    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b/i] } },
+  sea: { sec: 'seaLinks', icon: '🌏', label: '동남아', loose: 'ph', countries: {
+    th: ['🇹🇭', '태국', /[\u0E00-\u0E7F]|\bthai(?:land)?\b/i],
+    ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog)\b/i],
+    vi: ['🇻🇳', '베트남', /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]|vietnam|\bviet\b/i] } },
+  lat: { sec: 'latLinks', icon: '🌎', label: '라틴', countries: {
+    br: ['🇧🇷', '브라질', /bra[sz]il|brasileir|[ãõ]|gostos|safad|caseir|corno|novinho|putinha/i],
+    co: ['🇨🇴', '콜롬비아', /colombi|paisa|culioner|caleñ|medell/i],
+    mx: ['🇲🇽', '멕시코', /mexic|chilang|culona|casera|pendej/i] } },
+  ee: { sec: 'eeLinks', icon: '🇪🇺', label: '동유럽', countries: {
+    cz: ['🇨🇿', '체코', /czech|česk|prague|praha/i],
+    ru: ['🇷🇺', '러시아', /russian|russia|[а-яё]{3}/i],
+    ua: ['🇺🇦', '우크라이나', /ukrain|україн|kyiv|kiev/i] } },
+};
+const SECS_OF_FLAGS = Object.values(MREG).map(r => r.sec);
+const MFLAG = Object.fromEntries(Object.values(MREG).flatMap(r => Object.entries(r.countries).map(([k, c]) => [k, c[0]])));
+const SEA_FLAG = MFLAG;   // (옛 이름 — 내 조합 이름 붙일 때 씀)
+// v10.5: 제목에 다른 나라 작품이라는 표시 (나라 확인을 느슨하게 할 때 이것만 뺌)
+const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czech|česk/i, ru: /russian|russia|русск/i, ua: /ukrain|україн/i,
+  th: /\bthai|[\u0E00-\u0E7F]/i, ph: /pinay|filipin|philippin/i, vi: /vietnam|\bviet\b/i, jp: /japan|\bjav\b|[\u3040-\u30ff]/i, kr: /korea/i,
+  cn: /chinese|china|国产|國產/i, in: /indian|\bdesi\b/i };
+const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
+const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
+const secOpen = id => !!($(id) && $(id).classList.contains('open'));
+const zhDupSkip = s => s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+  || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
+  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s)));   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
+function resTargets() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+    .map(s => siteHref(s, query, ja, nomo));
+}
+/* ───────── v15.8: 🩺 사이트 상태 자동 확인 ─────────
+   하루 한 번(앱을 연 뒤 뒤에서) 사이트마다 흔한 단어로 검색 → ✅ 정상 · 🚫 막힘(봇 차단·통신사 차단 — 사이트는 살아 있음) · ⚠ 깨짐(결과가 안 나옴 — 주소·화면이 바뀜)
+   깨진 사이트는 결과 확인·미리보기에서 건너뜀 (검색이 빨라짐) · 다음 확인에서 살아나면 다시 씀
+   절반 넘게 '막힘'이면 VPN이 꺼진 것으로 보고 깨짐 표시를 하지 않음 */
+let health = store.get('ms.health', {}), healthAt = store.get('ms.healthAt', 0), healthRun = false;
+// v15.9: 🔧 자동으로 고친 검색 주소 (사이트 이름 → 검색 주소 모양) · 원래 모양은 _search0 에 둠
+let searchFix = store.get('ms.searchFix', {}), repairLog = store.get('ms.repairLog', []);
+for (const s of ALL_SITES) if (searchFix[s.name] && s.search) { s._search0 = s._search0 || s.search; s.search = searchFix[s.name]; }
+const HEALTH_MS = 24 * 3600e3;
+const isBroken = s => /^(broken|app)$/.test((health[s.name] || {}).st || '');   // 깨짐·앱 방식은 결과 확인에서 건너뜀
+function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly); }
+const healthUrl = s => s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
+  : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false);
+async function runHealth(force = false) {
+  if (!RES_OK || healthRun || (!force && Date.now() - healthAt < HEALTH_MS)) return;
+  healthRun = true; renderHealth();
+  const sites = healthSites(), res = {};
+  let i = 0;
+  const w = async () => { while (i < sites.length) { const s = sites[i++];
+    let st = 'broken';
+    try { const r = await fetch('/check?u=' + encodeURIComponent(healthUrl(s))).then(x => x.json());
+      st = r.st === 'yes' ? 'ok' : (r.why === 'blocked' || r.why === 'geo' || r.err || /Error|Timeout/.test(r.why || '')) ? 'blocked' : r.why === 'js-or-empty' ? 'app' : 'broken';
+    } catch { st = 'blocked'; }
+    res[s.name] = { st, t: Date.now() }; renderHealth(res, sites.length); } };
+  await Promise.all([w(), w(), w(), w()]);
+  const n = Object.values(res), blocked = n.filter(x => x.st === 'blocked').length;
+  if (blocked > n.length / 2) for (const k of Object.keys(res)) if (res[k].st === 'broken') res[k].st = 'unsure';   // VPN 꺼짐으로 보고 깨짐 표시 안 함
+  health = res; healthAt = Date.now(); healthRun = false;
+  store.set('ms.health', health); store.set('ms.healthAt', healthAt);
+  renderHealth(); render();
+  repairBroken();
+}
+// v15.9: 🔧 깨진 곳 고치기 — ① 옛 주소가 새 주소로 넘겨주면 그 주소로 (자동) ② 같은 주소에서 다른 검색 주소 모양이 되면 그걸로 (자동)
+//   ③ 다른 도메인 후보는 가짜 사이트일 수 있어서 자동으로 안 바꾸고 '확인 필요'로 보여줌
+let repairRun = false, repairCands = {};
+async function repairBroken() {
+  if (!RES_OK || repairRun) return;
+  const targets = healthSites().filter(s => ['broken', 'blocked'].includes((health[s.name] || {}).st) && !/reddit|redgifs|fikfap|novelpia|joara|literotica/i.test(baseOf(s))).slice(0, 12);
+  if (!targets.length) return;
+  repairRun = true; renderHealth();
+  for (const s of targets) {
+    let fixed = '';
+    try {
+      const r = await fetch('/find?u=' + encodeURIComponent(baseOf(s))).then(x => x.json());
+      if (r.moved) { useMirror(s.name, r.moved); fixed = '새 주소 ' + new URL(r.moved).host; }
+      else if (r.alive && (health[s.name] || {}).st === 'broken' && s.search) {
+        const q = s.lang === 'ja' ? 'セックス' : s.lang === 'zh' ? '做爱' : 'sex';
+        const f = await fetch('/repair?u=' + encodeURIComponent(baseOf(s)) + '&w=' + encodeURIComponent(q)).then(x => x.json());
+        if (f.ok && f.ok[0]) { s._search0 = s._search0 || s.search; s.search = f.ok[0].search; searchFix[s.name] = s.search; store.set('ms.searchFix', searchFix); fixed = '검색 주소 ' + s.search.replace('{base}', ''); }
+      } else if ((r.ok || []).length) repairCands[s.name] = r.ok.slice(0, 3);
+    } catch {}
+    if (fixed) { health[s.name] = { st: 'ok', t: Date.now(), fixed }; repairLog = [{ name: s.name, fixed, t: Date.now() }, ...repairLog].slice(0, 30); store.set('ms.repairLog', repairLog); store.set('ms.health', health); }
+    renderHealth();
+  }
+  repairRun = false; renderHealth(); render();
+}
+function renderHealth(partial, total) {
+  const box = $('healthBox'); if (!box) return;
+  const h = partial || health, v = Object.entries(h);
+  const c = st => v.filter(([, x]) => x.st === st).map(([k]) => k);
+  const head = healthRun ? `🩺 확인 중… ${v.length}/${total || healthSites().length}곳`
+    : healthAt ? `🩺 ✅ 정상 ${c('ok').length} · 🚫 막힘 ${c('blocked').length} · ⚠ 깨짐 ${c('broken').length} · 📱 앱 방식 ${c('app').length}${c('unsure').length ? ` · ? ${c('unsure').length}` : ''} · ${new Date(healthAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 확인`
+    : '🩺 아직 확인 안 함';
+  const kids = [Object.assign(document.createElement('div'), { textContent: head })];
+  if (!healthRun && c('broken').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '⚠ 깨짐 (검색에서 건너뜀): ' + c('broken').join(' · ') }));
+  if (!healthRun && c('app').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📱 앱 방식 (화면을 스크립트로 그려서 결과를 못 읽음 · 사이트 버튼으로 들어가면 돼요 · 결과 확인에서 건너뜀): ' + c('app').join(' · ') }));
+  if (!healthRun && c('blocked').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🚫 막힘 (VPN을 켜면 될 수 있음): ' + c('blocked').join(' · ') }));
+  if (!healthRun && c('unsure').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '절반 넘게 막혀서 VPN이 꺼진 것 같아요 — 깨짐 판단은 미뤘어요. VPN을 켜고 지금 확인을 눌러 보세요.' }));
+  if (repairRun) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 깨진 곳 고치는 중… (새 주소·검색 주소 찾기)' }));
+  const fixedNow = v.filter(([, x]) => x.fixed);
+  if (!healthRun && fixedNow.length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 고침: ' + fixedNow.map(([k, x]) => `${k} (${x.fixed})`).join(' · ') }));
+  for (const [name, cands] of Object.entries(repairCands)) {
+    const row = Object.assign(document.createElement('div'), { className: 'hint' });
+    row.append(`🔍 ${name} 새 주소 후보 (가짜일 수 있어서 열어보고 고르세요): `);
+    for (const cd of cands) {
+      const a = Object.assign(document.createElement('a'), { href: cd.url, target: '_blank', rel: 'noopener noreferrer', textContent: new URL(cd.url).host });
+      const u = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '이 주소 쓰기' });
+      u.style.cssText = 'padding:1px 8px;font-size:12px;margin:0 6px 0 4px';
+      u.addEventListener('click', () => { useMirror(name, cd.url); delete repairCands[name]; health[name] = { st: 'ok', t: Date.now(), fixed: '새 주소 ' + new URL(cd.url).host }; store.set('ms.health', health); renderHealth(); });
+      row.append(a, u);
+    }
+    kids.push(row);
+  }
+  if (Object.keys(searchFix).length) { const rb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔧 고친 검색 주소 되돌리기 (${Object.keys(searchFix).length})` });
+    rb.addEventListener('click', () => { for (const s of ALL_SITES) if (s._search0) s.search = s._search0; searchFix = {}; store.set('ms.searchFix', {}); renderHealth(); render(); }); kids.push(rb); }
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '지금 확인', disabled: healthRun });
+  b.addEventListener('click', () => runHealth(true));
+  kids.push(b);
+  box.replaceChildren(...kids);
+}
+setTimeout(() => { renderHealth(); runHealth(); }, 15000);
+// 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
+const resCtl = {};
+function resTargetPairs() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+    .map(s => [siteHref(s, query, ja, nomo), s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
+      : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false)]);   // ctl: 사이트별 대조 단어   // 중국어 사이트 대조 검색은 做爱
+}
+// ⚡ Cloudflare 등으로 서버 확인이 막힌 사이트(주소)는 30분 동안 다시 묻지 않음 → 요청·시간 절약
+//    (사이트 버튼은 그대로 열림 · '다시 확인'을 누르면 바로 다시 물어봄 · VPN 위치 차단(geo)은 VPN을 바꿀 수 있어서 기억 안 함)
+const blockedHosts = {};
+const BLOCK_MS = 30 * 60 * 1000;
+const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } };
+const isBlockedNow = u => { const t = blockedHosts[hostOf(u)]; return !!t && Date.now() - t < BLOCK_MS; };
+async function checkResults() {
+  const query = $('english').value.trim();
+  if (!query || !RES_OK) return;
+  const run = ++resRun;
+  pvLimit = 24;
+  if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
+  pvPage = 1;
+  { const kw = $('keyword').value.trim(); favPrev = favList.includes(kw) && favSnap[kw] ? new Set(favSnap[kw].seen) : null; }
+  resTargetPairs().forEach(([u, c]) => { resCtl[u] = c; });
+  { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2])]);
+    const keys = Object.keys(resInfo);
+    if (keys.length > 300) for (const k of keys.slice(0, keys.length - 200)) if (!keep.has(k)) { delete resInfo[k]; delete resCtl[k]; } }
+  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run));
+  // ↑ 앞 확인이 중간에 새 확인으로 바뀌면 그때 '확인 중'으로 남은 곳도 다시 맡음 (안 그러면 영영 '확인 중')
+  todo.forEach(u => resInfo[u] = { st: 'wait', run });
+  // 막힌 사이트는 묻지 않고 바로 '?'로
+  for (let k = todo.length - 1; k >= 0; k--) if (isBlockedNow(todo[k])) { resInfo[todo[k]] = { st: 'unk', why: 'blocked', skipped: true }; todo.splice(k, 1); }
+  const jpTube = new Set(regionSources().filter(x => /🇰🇷|🇯🇵|🇨🇳|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(x[0]) && /xvideos|xnxx/.test(x[2])).map(x => x[2]));   // 원래 제목(번역 전)으로 받기
+  paintAllRes();
+  HARD_VARS.clear();
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length && run === resRun) {
+      const u = todo[i++];
+      try {
+        const r = await fetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || '')).then(x => x.json());
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
+      } catch { resInfo[u] = { st: 'unk' }; }
+      document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
+      renderResBar();
+      schedulePreview();
+    }
+  };
+  await Promise.all(Array.from({ length: 12 }, worker));
+  // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
+  if (run === resRun && hardExtra().length) {
+    const extra = [];
+    for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
+      const q = HREF_Q.get(u), info = resInfo[u];
+      if (!q || !info || info.st !== 'yes') continue;
+      const enc = encodeURIComponent(q), vs = [];
+      for (const lv of hardExtra()) {
+        const q2 = hardWrapLv(q, null, lv);
+        if (q2 === q || !u.includes(enc)) continue;
+        const v = u.replace(enc, encodeURIComponent(q2));
+        HREF_Q.set(v, q2); vs.push(v);
+        if (!resInfo[v]) extra.push([v, u]);
+      }
+      if (vs.length) HARD_VARS.set(u, vs);
+    }
+    let k = 0;
+    const w2 = async () => {
+      while (k < extra.length && run === resRun) {
+        const [v, base] = extra[k++];
+        try {
+          const r = await fetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || '')).then(x => x.json());
+          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        } catch { resInfo[v] = { st: 'unk' }; }
+        schedulePreview();
+      }
+    };
+    await Promise.all(Array.from({ length: 12 }, w2));
+  }
+  if (run === resRun) { seqKey = ''; renderSeqBar(); saveFavSnap(); document.querySelectorAll('.section.open').forEach(sortByRes); }
+  if (run === resRun) { const ut = uncTargets();
+    if (ut.length && ut.every(([, u]) => (resInfo[u] || {}).st === 'unk')) { uncBlocked = true; pvSig = ''; renderPreview(); } }
+  // 🇯🇵 일본만인데 일본 작품이 적으면: 일본식 표현·더 넓은 검색어로 한 번 더 (검색어마다 한 번만)
+  if (run === resRun && pvJp && pvJpAltKey !== query && previewData().cards.length < 24) {
+    pvJpAlt = jpAltQueries(); pvJpAltKey = query;
+    if (pvJpAlt.length) checkResults();
+  }   // 차례로 열기 목록을 결과 있는 곳 위주로 다시 짬 · 즐겨찾기면 지금 결과 기억
+}
