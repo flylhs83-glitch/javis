@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.8'
+SERVER_VERSION = '4.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1276,6 +1276,50 @@ def video_src(url):
     return out
 
 
+# 4.9: 🏷 영상 페이지의 태그·카테고리 (제목에 없는 무수정·장면 정보를 잡으려고)
+TAG_HREF = re.compile(r'/(?:tags?|categor(?:y|ies)|genres?|keywords?|search/tag|c)/[^"\'#?]{1,60}', re.I)
+_tag_cache = OrderedDict()
+
+
+def video_tags(url):
+    if not host_ok(url):
+        return {'st': 'no', 'tags': []}
+    hit = _tag_cache.get(url)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    try:
+        code, h, _ = fetch(url)
+    except Exception:
+        return {'st': 'err', 'tags': []}
+    tags = []
+    # 사이트 메뉴(카테고리 목록·머리·바닥) 링크는 빼고, 영상 제목(<h1>) 뒤 ~ 바닥(<footer>) 앞만
+    i = h.find('<h1')
+    body = h[i if i >= 0 else 0:]
+    j = body.find('<footer')
+    body = body[:j] if j > 0 else body
+    body = re.sub(r'<(nav|header|aside)\b.*?</\1>', ' ', body, flags=re.S | re.I)
+    body = re.sub(r'<ul\b[^>]*class="[^"]*(?:menu|nav|dropdown|sidebar)[^"]*".*?</ul>', ' ', body, flags=re.S | re.I)
+    for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', body, re.S | re.I):
+        href, inner = m.group(1), re.sub(r'<[^>]+>', ' ', m.group(2))
+        t = re.sub(r'\s+', ' ', H.unescape(inner)).strip()
+        if TAG_HREF.search(href) and 1 < len(t) <= 40 and not re.match(r'^\d+$', t) and t.lower() not in ('tags', 'categories', 'more', 'all', '+'):
+            if t not in tags:
+                tags.append(t)
+        if len(tags) >= 30:
+            break
+    # 페이지 안 JSON 태그 (XHamster 등)
+    for m in re.finditer(r'"(?:tags|categories)"\s*:\s*\[([^\]]{0,4000})\]', h):
+        for n in re.findall(r'"(?:name|title|label)"\s*:\s*"([^"]{2,40})"', m.group(1)):
+            n = H.unescape(n)
+            if n not in tags:
+                tags.append(n)
+    res = {'st': 'ok' if code == 200 else 'unk', 'tags': tags[:30]}
+    _tag_cache[url] = (time.time(), res)
+    while len(_tag_cache) > 500:
+        _tag_cache.popitem(last=False)
+    return res
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
@@ -1384,6 +1428,9 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/tags':   # 4.9: 🏷 영상 태그
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
         if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_src(u)).encode())

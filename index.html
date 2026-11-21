@@ -260,6 +260,9 @@
   .pv-alt-h { margin: 14px 0 6px; font-weight: 700; color: #ffb37a; }
   .pv-cm { margin: 14px 0; }
   .pv-nocode a { color: var(--accent2); }
+  .pvm-tags { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; margin-top: 4px; }
+  .pvm-tags .h { font-size: 13px; align-self: center; }
+  .pvm-tags button { padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: #151a22; color: var(--muted); font-size: 12px; }
   .pvm-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .pvm-scenes button { padding: 5px 10px; border-radius: 14px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
   .pvm-scenes button.sc { display: flex; flex-direction: column; align-items: center; padding: 3px; border-radius: 8px; width: calc(20% - 5px); min-width: 64px; }
@@ -2065,7 +2068,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.7', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.8', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -2077,6 +2080,7 @@ let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false),
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
 let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
+let codeTagWait = false;
 let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrailers = [], codeCensored = 0, pvShowCensored = false, decensorHid = 0, pvShowKw = '';
 const TRAILER_SITES = new Set(['JavTrailers']);   // v12.8: 공식 예고편만 있는 사이트
 let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]   // v12.0: 움직이는 미리보기 · 자동 다음
@@ -6766,8 +6770,9 @@ function previewData() {
       const codesNow = findCodes($('keyword').value);
       const censoredWork = codesNow.length && codesNow.every(c => classifyCode(c, $('keyword').value).unc === false);   // v14.5: 원래 모자이크 작품일 때만 거름
       if ((nomoOn || leakOn) && real.length && !pvShowCensored && censoredWork) {
-        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href); return (nomoOn && UNC_LIKE(t)) || (leakOn && LEAK_TITLE.test(t)); });
-        codeCensored = real.length - ok.length;
+        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href); return (nomoOn && (UNC_LIKE(t) || tagUnc(c.href))) || (leakOn && LEAK_TITLE.test(t)); });
+        queueTags(real.filter(c => !ok.includes(c)).map(c => c.href));   // 제목에 표시가 없으면 태그 확인 → 무수정이면 다시 보임
+        codeCensored = real.length - ok.length; codeTagWait = real.some(c => !ok.includes(c) && tagWait.has(c.href));
         // v14.4: 노모만 → 정식 무수정 → 유출 → 모자이크 제거판 / 노모+流出 → 유출 먼저 (전에는 둘이 똑같았음)
         const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href);
         const rank = c => { const t = tx(c), lk = LEAK_TITLE.test(t), dc = DECENSOR_TITLE.test(t); return nomoOn && leakOn ? (lk ? 0 : dc ? 2 : 1) : (dc ? 2 : lk ? 1 : 0); };
@@ -6880,7 +6885,7 @@ function pvCard(c, label) {
   th.appendChild(heart);
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
-    Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
+    Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;
 }
 
@@ -6989,6 +6994,10 @@ function playerExtras(c, nav) {
     b.textContent = pvAutoNext ? '⏯ 자동 다음 켜짐' : '⏯ 자동 다음'; b.classList.toggle('on', pvAutoNext);
     armAutoNext(sec, nav);
   }, pvAutoNext));
+  { const tg = Object.assign(document.createElement('div'), { className: 'pvm-tags' });   // v14.8: 🏷 이 영상 태그 (누르면 그 태그로 검색)
+    const draw = () => { const ts = tagsOf(c.href).slice(0, 16); tg.replaceChildren(...(ts.length ? [Object.assign(document.createElement('span'), { className: 'h', textContent: '🏷' }), ...ts.map(t => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', () => { closePvModal(); $('keyword').value = t; afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); }); return b; })] : [])); };
+    draw(); if (!tagCache.has(c.href)) queueTags([c.href], draw);
+    box.append(tg); }
   const sim = similarWords(c.title);
   if (sim.length) box.append(mk('🔁 비슷한 거: ' + sim.join(' '), () => { closePvModal(); $('keyword').value = sim.join(' '); afterPick(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
   for (const [ko] of titleActs(c.title).slice(0, 2)) {
@@ -7225,7 +7234,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -7322,7 +7331,7 @@ function renderPreview0() {
   }
   const grid = document.createElement('div');
   grid.className = 'pv-grid';
-  if (codeCensored && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔒 모자이크판 ${codeCensored}개 숨김 · 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
+  if (codeCensored && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔒 모자이크판 ${codeCensored}개 숨김${codeTagWait ? ' (태그 확인 중…)' : ''} · 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (decensorHid) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🧹 모자이크 제거판만 보는 중 · 숨긴 ${decensorHid}개 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
@@ -7359,7 +7368,22 @@ function renderPreview0() {
   box.replaceChildren(...parts);
 }
 
-const NEED_SERVER = '4.8';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+// v14.8: 🏷 영상 태그 (영상 페이지에서 · 서버 4.9) — 품번+노모에서 숨긴 카드의 태그를 확인해서 무수정·유출이면 다시 보이게 · 재생 창 태그 칩
+const tagCache = new Map(), tagWait = new Set();
+const TAG_UNC = /^(?:uncensored|decensored|de-censored|leak(?:ed)?|uncensored leak(?:ed)?|japanese uncensored|無修正|流出|无码|無碼)$/i;
+const tagsOf = href => tagCache.get(href) || [];
+const tagUnc = href => tagsOf(href).some(t => TAG_UNC.test(t.replace(/[,，]$/, '').trim()));
+function queueTags(hrefs, after) {
+  const todo = hrefs.filter(h => !tagCache.has(h) && !tagWait.has(h)).slice(0, 12);
+  if (!todo.length || !RES_OK) return;
+  todo.forEach(h => tagWait.add(h));
+  let i = 0;
+  const w = async () => { while (i < todo.length) { const h = todo[i++];
+    try { const r = await fetch('/tags?u=' + encodeURIComponent(h)).then(x => x.json()); tagCache.set(h, (r.tags || []).map(t => t.replace(/[,，]$/, '').trim()).filter(Boolean)); } catch { tagCache.set(h, []); }
+    tagWait.delete(h); } };
+  Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
+}
+const NEED_SERVER = '4.9';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
   const el = $('ver');
