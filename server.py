@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.0'
+SERVER_VERSION = '5.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1081,8 +1081,12 @@ def norm_code(c):
     m = re.match(r'^FC2[- ]?(?:PPV[- ]?)?(\d{5,8})$', c)
     if m:
         return 'FC2-PPV-' + m.group(1)
-    m = re.match(r'^([A-Z]{2,8})-?(\d{2,6})$', c)
+    m = re.match(r'^(91K?CM|[A-Z]{2,8})-?(\d{2,6})$', c)   # 5.1: 91CM-123 (91制片厂)
     return f'{m.group(1)}-{m.group(2)}' if m else ''
+
+
+# 5.1: 중화권 제작사 품번 — 제목을 찾을 곳이 마땅치 않아서, 못 찾아도 지우지 않음 (✏ 직접 쓰기)
+CN_CODE = re.compile(r'^(?:MD|MDX|MDL|MDSR|MSD|MAD|MDAG|MDWP|MDHS|PMC|PME|PMS|PMX|PMTC|TMW|TMG|TMP|TML|TMY|XKG|XKVP|XKQP|XK|JDBC|JDSY|JDXYX|JD|91CM|91KCM)-', re.I)
 
 
 _javdb_lock = threading.Lock()
@@ -1204,7 +1208,7 @@ def _codes_fill_manual():
                         it['t_at'] = time.time()
                         it['t_why'] = why
             # 4.8: 직접 추가했는데 두 번 찾아도 없는 품번은 지움 (사이트가 막혀서 못 찾은 건 남김 → VPN 켜면 다시)
-            d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 2 and it.get('t_why') != 'geo')]
+            d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 2 and it.get('t_why') != 'geo' and not CN_CODE.match((it.get('codes') or [''])[0]))]
             codes_fill_ko(d, 8)
             codes_save(d)
     with _codes_lock:
@@ -1410,7 +1414,7 @@ class Handler(SimpleHTTPRequestHandler):
             if (qs.get('purge') or [''])[0] == '1':   # 4.8: 제목 못 찾은 직접 추가 품번 지금 지우기 (막혀서 못 찾은 것도)
                 with _codes_lock:
                     d = codes_load()
-                    d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 1)]
+                    d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 1 and not CN_CODE.match((it.get('codes') or [''])[0]))]
                     codes_save(d)
             delc = (qs.get('delcode') or [''])[0]
             if delc:

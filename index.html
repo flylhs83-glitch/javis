@@ -2070,7 +2070,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.1', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.2', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7398,7 +7398,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.0';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.1';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
   const el = $('ver');
@@ -8054,6 +8054,7 @@ function jaKeywords(title) {
   return out;
 }
 function codeDesc(it) {
+  if (it.manual && !it.title && it.codes[0] && classifyCode(it.codes[0].toLowerCase()).cn) return ['kw', `🇨🇳 중화권 품번 (${classifyCode(it.codes[0].toLowerCase()).studio}) — 제목을 찾을 곳이 없어서 ✏ 직접 쓰기`];
   if (it.manual && !it.title) return ['kw', it.t_why === 'geo' ? '🌐 사이트가 막혀서 못 찾았어요 — VPN을 켜면 다시 찾아요' : it.t_try >= 4 ? '🔎 제목을 못 찾았어요 (아직 안 나왔거나 없는 품번)' : it.t_try ? `🔎 아직 못 찾음 · 30분 뒤 다시 (${it.t_try}/4)` : '⏳ 제목 찾는 중…'];
   const why = codeSkipWhy(it);
   if (why) return ['skip', `✏ 직접 입력 필요 — ${why}`];
@@ -8088,8 +8089,9 @@ const CODE_CATS = [
   ['💆 업소·에스테', /風俗|ソープ|エステ|デリヘル|メンエス|マッサージ|massage|esthe|업소|마사지/i],
   ['⛓ 하드·조교', /調教|拘束|緊縛|肉便器|SM|M女|ドM|bondage|bdsm|하드|조교|육변기/i],
   ['🥽 VR', /\bVR\b|【VR】/i],
+  ['🇨🇳 중화권', /(?!)/],   // v15.2: 품번으로 판단 (codeCats)
 ];
-const codeCats = it => codeSkipWhy(it) ? [] : CODE_CATS.filter(([, re]) => re.test([it.title, it.ko, it.memo, it.text].filter(Boolean).join(' '))).map(([n]) => n);
+const codeCats = it => codeSkipWhy(it) ? [] : [...((it.codes || []).some(c => classifyCode(c.toLowerCase()).cn) ? ['🇨🇳 중화권'] : []), ...CODE_CATS.filter(([, re]) => re.test([it.title, it.ko, it.memo, it.text].filter(Boolean).join(' '))).map(([n]) => n)];
 let codesCat = '';
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
@@ -8286,7 +8288,7 @@ function renderCodes() {
   if (codesHidePending) items = items.filter(it => !(it.manual && !it.title));
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
   else if (codesSort === 'label') items = [...items].sort((x, y) => (x.label || '~').localeCompare(y.label || '~') || (x.codes[0] || '').localeCompare(y.codes[0] || ''));
-  { const pend = it => it.manual && !it.title ? 1 : 0; items = items.map((it, i) => [it, i]).sort((a, b) => pend(a[0]) - pend(b[0]) || a[1] - b[1]).map(x => x[0]); }   // v14.7: 제목 찾는 중은 맨 아래
+  { const pend = it => it.manual && !it.title && !(it.codes[0] && classifyCode(it.codes[0].toLowerCase()).cn) ? 1 : 0; items = items.map((it, i) => [it, i]).sort((a, b) => pend(a[0]) - pend(b[0]) || a[1] - b[1]).map(x => x[0]); }   // v14.7: 제목 찾는 중은 맨 아래
   $('codesList').replaceChildren(...(items.length ? items.slice(0, codesShow).map(it => {
     const rk = it.id, open = codesOpenRows.has(rk);
     const row = Object.assign(document.createElement('div'), { className: 'code-row' + (open ? '' : ' compact') });
@@ -8385,7 +8387,7 @@ setTimeout(async () => {
 }, 7000);
 $('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가
   const raw = $('codesPaste').value.trim(); if (!raw) return;
-  const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => x.toUpperCase()))];
+  const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b91k?cm[-_ ]?\d{2,4}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => x.toUpperCase()))];
   if (!list.length) return alert('품번을 못 찾았어요');
   await loadCodes('?addcodes=' + encodeURIComponent(list.join(',')) + '&grp=' + encodeURIComponent($('codesGrp').value.trim() || '직접 추가'));
   $('codesPaste').value = '';
