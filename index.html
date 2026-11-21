@@ -528,6 +528,7 @@
   .codes-acc input { width: 9em; padding: 4px 8px; font-size: 13px; }
   .code-row { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.45; position: relative; z-index: 0; }   /* v14.7: 표지가 검색줄 위로 올라오지 않게 */
   .code-row .cd { margin-right: 6px; padding: 2px 9px; border-radius: 8px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
+  a.site-btn.broken { opacity: .55; }
   .clear-box { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
   .lock-screen { position: fixed; inset: 0; z-index: 9999; background: #0b0d12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
   .lock-screen input { font-size: 24px; text-align: center; width: 180px; letter-spacing: 6px; padding: 10px; border-radius: 12px; border: 1px solid #333; background: #111; color: #fff; }
@@ -801,6 +802,7 @@
   <label class="check"><input type="checkbox" id="tasteSlow"> 취향 오래 기억 (하루 감소 3% → 1%)</label>
   <label class="check"><input type="checkbox" id="tasteOrder" checked> 자주 가는 사이트를 섹션 맨 위로</label>
   <div class="row"><button id="tasteReset" type="button" class="secondary">🗑 취향 초기화</button><span id="tasteInfo" class="hint"></span></div>
+  <div id="healthBox" class="clear-box"></div>   <!-- v15.8: 🩺 사이트 상태 -->
   <div class="clear-box">   <!-- v12.0: 기록 지우기 (자동으로 지우지 않음 · 누를 때만) -->
     <b>🧹 기록 지우기</b> <span class="hint">고른 것만 지워요 · 🔥 취향 학습은 기본으로 남김</span>
     <label class="check"><input type="checkbox" id="clrHist" checked> 🕘 최근 검색어</label>
@@ -2082,7 +2084,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.7', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.8', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4954,7 +4956,8 @@ function render() {
       a.className = 'site-btn' + (query && !site.search ? ' home' : '');
       const nm = document.createElement('span');
       nm.className = 'nm';
-      nm.textContent = (PAID.has(site.name) ? '💰 ' : '') + (SILENT.has(site.name) ? '🔇 ' : '') + (site.linkOnly ? '🔗 ' : '') + site.name;
+      nm.textContent = (PAID.has(site.name) ? '💰 ' : '') + (SILENT.has(site.name) ? '🔇 ' : '') + (site.linkOnly ? '🔗 ' : '') + ((health[site.name] || {}).st === 'broken' ? '⚠ ' : '') + site.name;
+      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
       if (site.linkOnly) {   // 연결만 한 곳: 검색어 안 넘기고 첫 화면만 · 결과 확인·미리보기 없음
         a.classList.add('link-only');
       } else if (query && !site.search) {
@@ -6255,14 +6258,60 @@ const zhDupSkip = s => s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && 
   || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s)));   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
     .map(s => siteHref(s, query, ja, nomo));
 }
+/* ───────── v15.8: 🩺 사이트 상태 자동 확인 ─────────
+   하루 한 번(앱을 연 뒤 뒤에서) 사이트마다 흔한 단어로 검색 → ✅ 정상 · 🚫 막힘(봇 차단·통신사 차단 — 사이트는 살아 있음) · ⚠ 깨짐(결과가 안 나옴 — 주소·화면이 바뀜)
+   깨진 사이트는 결과 확인·미리보기에서 건너뜀 (검색이 빨라짐) · 다음 확인에서 살아나면 다시 씀
+   절반 넘게 '막힘'이면 VPN이 꺼진 것으로 보고 깨짐 표시를 하지 않음 */
+let health = store.get('ms.health', {}), healthAt = store.get('ms.healthAt', 0), healthRun = false;
+const HEALTH_MS = 24 * 3600e3;
+const isBroken = s => /^(broken|app)$/.test((health[s.name] || {}).st || '');   // 깨짐·앱 방식은 결과 확인에서 건너뜀
+function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly); }
+const healthUrl = s => s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
+  : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false);
+async function runHealth(force = false) {
+  if (!RES_OK || healthRun || (!force && Date.now() - healthAt < HEALTH_MS)) return;
+  healthRun = true; renderHealth();
+  const sites = healthSites(), res = {};
+  let i = 0;
+  const w = async () => { while (i < sites.length) { const s = sites[i++];
+    let st = 'broken';
+    try { const r = await fetch('/check?u=' + encodeURIComponent(healthUrl(s))).then(x => x.json());
+      st = r.st === 'yes' ? 'ok' : (r.why === 'blocked' || r.why === 'geo' || r.err || /Error|Timeout/.test(r.why || '')) ? 'blocked' : r.why === 'js-or-empty' ? 'app' : 'broken';
+    } catch { st = 'blocked'; }
+    res[s.name] = { st, t: Date.now() }; renderHealth(res, sites.length); } };
+  await Promise.all([w(), w(), w(), w()]);
+  const n = Object.values(res), blocked = n.filter(x => x.st === 'blocked').length;
+  if (blocked > n.length / 2) for (const k of Object.keys(res)) if (res[k].st === 'broken') res[k].st = 'unsure';   // VPN 꺼짐으로 보고 깨짐 표시 안 함
+  health = res; healthAt = Date.now(); healthRun = false;
+  store.set('ms.health', health); store.set('ms.healthAt', healthAt);
+  renderHealth(); render();
+}
+function renderHealth(partial, total) {
+  const box = $('healthBox'); if (!box) return;
+  const h = partial || health, v = Object.entries(h);
+  const c = st => v.filter(([, x]) => x.st === st).map(([k]) => k);
+  const head = healthRun ? `🩺 확인 중… ${v.length}/${total || healthSites().length}곳`
+    : healthAt ? `🩺 ✅ 정상 ${c('ok').length} · 🚫 막힘 ${c('blocked').length} · ⚠ 깨짐 ${c('broken').length} · 📱 앱 방식 ${c('app').length}${c('unsure').length ? ` · ? ${c('unsure').length}` : ''} · ${new Date(healthAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 확인`
+    : '🩺 아직 확인 안 함';
+  const kids = [Object.assign(document.createElement('div'), { textContent: head })];
+  if (!healthRun && c('broken').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '⚠ 깨짐 (검색에서 건너뜀): ' + c('broken').join(' · ') }));
+  if (!healthRun && c('app').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📱 앱 방식 (화면을 스크립트로 그려서 결과를 못 읽음 · 사이트 버튼으로 들어가면 돼요 · 결과 확인에서 건너뜀): ' + c('app').join(' · ') }));
+  if (!healthRun && c('blocked').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🚫 막힘 (VPN을 켜면 될 수 있음): ' + c('blocked').join(' · ') }));
+  if (!healthRun && c('unsure').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '절반 넘게 막혀서 VPN이 꺼진 것 같아요 — 깨짐 판단은 미뤘어요. VPN을 켜고 지금 확인을 눌러 보세요.' }));
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '지금 확인', disabled: healthRun });
+  b.addEventListener('click', () => runHealth(true));
+  kids.push(b);
+  box.replaceChildren(...kids);
+}
+setTimeout(() => { renderHealth(); runHealth(); }, 15000);
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
     .map(s => [siteHref(s, query, ja, nomo), s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
       : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false)]);   // ctl: 사이트별 대조 단어   // 중국어 사이트 대조 검색은 做爱
 }
@@ -6695,7 +6744,7 @@ function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   const list = regionOn() ? regionSources().map(x => [x[1], x[2]])
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !(pvNoStory && STORY_SITES.has(s.name))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
 async function loadMorePages() {
@@ -6762,7 +6811,7 @@ function previewData() {
     ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep)]).filter(x => x[1].length)
     : regionOn()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length);
   const cards = [], byKey = new Map();
@@ -7252,7 +7301,7 @@ function zeroPreviewSites() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   const pool = regionOn()
     ? regionSources().map(([label, , u]) => [label, u])
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return [...new Set(pool.filter(([, u]) => (resInfo[u] || {}).st === 'yes' && !srcItems(u).length).map(([n]) => n))];
 }
