@@ -2038,6 +2038,8 @@ const BASE_DICT = {
   '젖꼭지고문': ["nipple torture"], '클리고문': ["clit torture"], '사정지옥': ["cum torture", "ruined orgasm"], '강제절정': ["forced orgasm", "orgasm torture"], '기구고문': ["orgasm torture", "toy torture"], '엠남': ["submissive man", "femdom"],
   '풀스로트': ["full throat", "deepthroat"], '레즈조교': ["lesbian domination", "lesbian bdsm"], '역조교': ["femdom", "female domination"], '하드갱뱅': ["hardcore gangbang", "rough gangbang"], '하드애널': ["hard anal", "rough anal"], '연속절정고문': ["forced orgasm", "multiple orgasms"],
   '목구멍사정': ["throatpie", "deepthroat cum"], '이중펠라': ["double blowjob"], '흠씬': ["rough", "pounding"], '파워피스톤': ["pounding", "hard fucking"], '고속피스톤': ["pounding", "fast fucking"],
+  // ── v15.1: 🇺🇸 서양 스튜디오 ──
+  '브라저스': ["brazzers"], '리얼리티킹스': ["reality kings"], '노티아메리카': ["naughty america"], '투시': ["tushy"], '빅슨': ["vixen"], '블랙드': ["blacked"], '이블엔젤': ["evil angel"], '줄스조던': ["jules jordan"],
   // ── v12.2: 💧 체액 교환·섞임 · 🙏 몸 반응 · 🌳 일상 ──
   '긁어먹기': ["creampie eating"], '교환': ["cum swap"], '흘러나온': ["dripping", "creampie dripping"], '밀어넣기': ["cum push back"], '묻은': ["cum stained"], '출근': ["at work", "office"], '맡으며': ["sniffing"], '정액맛': ["cum taste", "cum in mouth"], '정액교환': ["cum swap", "snowball"], '정액긁어먹기': ["creampie eating", "fingering creampie"], '정액재삽입': ["cum push back", "creampie push"], '정액가두기': ["creampie plug", "plugged creampie"], '체액범벅': ["sloppy mess", "messy sex"], '미끌미끌': ["slippery wet", "oily"], '허벅지보짓물': ["pussy juice dripping down thighs", "pussy juice"], '정액얼룩': ["cum stained", "cum stain"], '벌렁벌렁': ["twitching pussy", "throbbing"], '질경련': ["pussy contractions", "twitching pussy"], '벌어진보지': ["gaping pussy", "pussy gape"], '착정': ["milking", "cum milking"], '화장실자위': ["bathroom masturbation", "toilet masturbation"],
   // ── v12.1: 💧 절여진 몸(지속 상태) · 🙏 중독 결과 · 🏢 젖은 채 일상 · 👨 의붓아빠 설정 ──
@@ -2068,7 +2070,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.0', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.1', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -2101,7 +2103,7 @@ let RANK = null;   // 자동 정렬용 단어 순위 캐시
    [한글(띄어쓰기 포함), 영어/로마자, 일본어 표기(일본 배우만)]
    띄어 쓴 것·붙여 쓴 것 둘 다 인식. 서양 사이트엔 영어, JAV 사이트엔 일본어 이름으로 검색 */
 const ACTRESSES_WEST = [
-  ['앤젤라 화이트', 'Angela White'], ['리사 앤', 'Lisa Ann'], ['줄리아 앤', 'Julia Ann'], ['브랜디 러브', 'Brandi Love'],
+  ['앤젤라 화이트', 'Angela White'], ['라나 로즈', 'Lana Rhoades'], ['리사 앤', 'Lisa Ann'], ['줄리아 앤', 'Julia Ann'], ['브랜디 러브', 'Brandi Love'],
   ['아벨라 데인저', 'Abella Danger'], ['라일리 리드', 'Riley Reid'], ['아드리아나 체칙', 'Adriana Chechik'], ['미아 말코바', 'Mia Malkova'],
   ['엘사 진', 'Elsa Jean'], ['오텀 폴스', 'Autumn Falls'], ['에바 엘피', 'Eva Elfie'], ['블레이크 블러섬', 'Blake Blossom'],
   ['바이올렛 마이어스', 'Violet Myers'], ['켄드라 러스트', 'Kendra Lust'], ['코리 체이스', 'Cory Chase'], ['조니 신스', 'Johnny Sins'],
@@ -2610,6 +2612,8 @@ const JA_DICT_BASE = {
   '젖꼭지고문': '乳首責め', '클리고문': 'クリ責め', '사정지옥': '射精地獄', '강제절정': '強制絶頂', '기구고문': '玩具責め', '엠남': 'M男',
   '풀스로트': 'イラマチオ', '레즈조교': 'レズ 調教', '역조교': '逆調教', '하드갱뱅': 'ハード 乱交', '하드애널': 'ハード アナル', '연속절정고문': '連続絶頂',
   '목구멍사정': 'イラマ 口内射精', '이중펠라': 'Wフェラ', '흠씬': '激しい', '파워피스톤': '激ピストン', '고속피스톤': '高速ピストン',
+  // ── v15.1: 🇺🇸 서양 스튜디오 (일본·중국 사이트에도 영어 이름) ──
+  '브라저스': 'Brazzers', '리얼리티킹스': 'Reality Kings', '노티아메리카': 'Naughty America', '투시': 'Tushy', '빅슨': 'Vixen', '블랙드': 'Blacked', '이블엔젤': 'Evil Angel', '줄스조던': 'Jules Jordan',
   // ── v12.2: 💧 체액 교환·섞임 · 🙏 몸 반응 · 🌳 일상 ──
   '긁어먹기': '中出し 舐め', '교환': 'ザーメンキス', '흘러나온': '垂れ流し', '밀어넣기': '押し戻し', '묻은': '精液 染み', '출근': '出勤', '맡으며': '匂い嗅ぎ', '정액맛': '精液の味', '정액교환': 'ザーメンキス', '정액긁어먹기': '中出し 指 舐め', '정액재삽입': 'ザーメン 押し戻し', '정액가두기': '中出し 栓', '체액범벅': 'ぐちょぐちょ 汁まみれ', '미끌미끌': 'ぬるぬる', '허벅지보짓물': '太もも マン汁', '정액얼룩': '精液 染み', '벌렁벌렁': 'ヒクヒク', '질경련': 'マンコ 痙攣', '벌어진보지': 'くぱぁ ガバガバ', '착정': '搾精', '화장실자위': 'トイレ オナニー',
   // ── v12.1: 💧 절여진 몸(지속 상태) · 🙏 중독 결과 · 🏢 젖은 채 일상 · 👨 의붓아빠 설정 ──
@@ -4327,6 +4331,8 @@ const ZH_DICT = {
   '거핑': '扩张', '애널갭': '肛门扩张', '목조르기': '掐脖', '뺨때리기': '扇耳光', '이중질': '双插', '대량부카케': '颜射',
   '딥애널': '肛交', '첫애널': '第一次肛交', '하드비디에스엠': '重口 SM', '오줌먹기': '喝尿', '강제절정': '强制高潮', '엠남': 'M男',
   '풀스로트': '深喉', '하드갱뱅': '群交', '하드애널': '肛交', '파워피스톤': '猛操', '고속피스톤': '猛操',
+  // ── v15.1: 🇺🇸 서양 스튜디오 ──
+  '브라저스': 'Brazzers', '리얼리티킹스': 'Reality Kings', '노티아메리카': 'Naughty America', '투시': 'Tushy', '빅슨': 'Vixen', '블랙드': 'Blacked', '이블엔젤': 'Evil Angel', '줄스조던': 'Jules Jordan',
   // ── v12.2: 💧 체액 교환·섞임 · 🙏 몸 반응 · 🌳 일상 ──
   '긁어먹기': '吃精', '교환': '交换', '흘러나온': '流出', '밀어넣기': '塞回', '묻은': '沾', '출근': '上班', '맡으며': '闻', '정액맛': '精液味道', '정액교환': '交换精液', '정액긁어먹기': '抠出精液 吃', '정액재삽입': '精液 塞回', '정액가두기': '内射 塞住', '체액범벅': '体液 湿透', '미끌미끌': '滑溜', '허벅지보짓물': '大腿 淫水', '정액얼룩': '精液 污渍', '벌렁벌렁': '抽搐', '질경련': '阴道 痉挛', '벌어진보지': '松穴', '착정': '榨精', '화장실자위': '厕所 自慰',
   // ── v12.1: 💧 절여진 몸(지속 상태) · 🙏 중독 결과 · 🏢 젖은 채 일상 · 👨 의붓아빠 설정 ──
@@ -4349,6 +4355,11 @@ const JA_DICT = Object.assign({}, JA_DICT_BASE,
 /* ───────── 품번 인식: SSIS-123, ipx 456, fc2-ppv-1234567 ───────── */
 const CODE_STOP = new Set(['hd', 'fhd', 'uhd', 'mp', 'top', 'best', 'part', 'vol', 'ep', 'no', 'pov', 'jav', 'bbw', 'milf', 'cum']);
 // 정식 무수정 제작사 품번 형식 → 제작사 이름 (없으면 일반 모자이크 작품)
+const CN_CODE = [
+  [/^(?:md|mdx|mdl|mdsr|msd|mad|mdag|mdwp|mdhs)-/i, '麻豆 (마두)'], [/^(?:pmc|pme|pms|pmx|pmtc)-/i, '蜜桃 (미타오)'],
+  [/^(?:tmw|tmg|tmp|tml|tmy)-/i, '天美 (천미)'], [/^(?:xkg|xkvp|xkqp|xk)-/i, '星空 (싱쿵)'], [/^(?:jdbc|jdsy|jdxyx|jd)-/i, '精东 (징둥)'],
+  [/^91(?:cm|kcm)-/i, '91制片厂 (91제작소)'],
+];
 function classifyCode(code, text = '') {
   if (/^heyzo-\d{4}$/i.test(code)) return { studio: 'HEYZO', ja: 'HEYZO', unc: true };
   if (/^heydouga-/i.test(code)) return { studio: '헤이동가', ja: 'Hey動画', unc: true };
@@ -4366,6 +4377,8 @@ function classifyCode(code, text = '') {
     ? { studio: '파코파코마마', ja: 'パコパコママ', unc: true }
     : { studio: '일본도·파코마마·무라무라·숙녀클럽 중 하나 — 제작사 이름을 같이 쓰면 정확해요', ja: '一本道', unc: true };
   if (/^fc2-ppv-/i.test(code)) return { studio: 'FC2 개인 판매', unc: null };
+  // v15.1: 중화권(중국·대만) 제작사 품번 — 보통 모자이크 없음 · 일본 정식 모자이크 작품으로 거르지 않음
+  { const cn = CN_CODE.find(([re]) => re.test(code)); if (cn) return { studio: cn[1], ja: '', unc: null, cn: true }; }
   return { studio: '', unc: false };
 }
 
@@ -4384,6 +4397,7 @@ function findCodes(text) {
     [/\bkin8[-_ ]?(\d{4})\b/gi, m => `kin8-${m[1]}`],
     [/\bxxx[-_ ]?av[-_ ]?(\d{5})\b/gi, m => `xxx-av-${m[1]}`],
     [/\bgachi[-_ ]?(\d{3,4})\b/gi, m => `gachi${m[1]}`],
+    [/\b91(cm|kcm)[-_ ]?(\d{2,4})\b/gi, m => `91${m[1].toLowerCase()}-${m[2]}`],   // v15.1: 91制片厂
   ];
   for (const [re, fmt] of SPECIAL) { for (const m of t.matchAll(re)) add(fmt(m)); t = t.replace(re, ' '); }
   // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리
@@ -4863,7 +4877,7 @@ function render() {
     const cls = classifyCode(code, $('keyword').value);
     const note = document.createElement('div');
     note.className = 'code-note ' + (cls.unc ? 'unc' : cls.unc === false ? 'cen' : '');
-    note.textContent = cls.unc
+    note.textContent = cls.cn ? `🇨🇳 중화권 제작사 (${cls.studio}) · 보통 모자이크 없음 · 🇨🇳 중화권 칸에서도 찾아보세요` : cls.unc
       ? `✅ 정식 무수정 제작사 (${cls.studio}) · 배우가 무수정 공개에 동의한 작품`
       : cls.unc === false
         ? 'ⓘ 원래 모자이크 작품 · "무수정"으로 올라온 건 유출이나 AI 제거본일 가능성이 높아요'
@@ -5625,6 +5639,7 @@ const CATEGORIES = [
   { name: '👩 일본 배우', words: ACTRESSES_JP.map(a => compactKo(a[0])) },
   { name: '👩 서양 배우', words: ACTRESSES_WEST.map(a => compactKo(a[0])) },
   { name: '🇯🇵 일본 스튜디오', words: ['재팬HDV', '자브HD', '텐시가오', '코스푸리'] },
+  { name: '🇺🇸 서양 스튜디오', words: ['브라저스', '리얼리티킹스', '노티아메리카', '투시', '빅슨', '블랙드', '이블엔젤', '줄스조던'] },   // v15.1
   { name: '🌎 라틴·동유럽 스튜디오', words: ['프라이빗', '쿨리오네로스', '브라질레이리냐스', '마마시타즈', '러시안인스티튜트', '체코스트리츠', '러스터리', '체코캐스팅'] },
   { name: '🌏 동남아 스튜디오', words: ['툭툭패트롤', '트라이크패트롤', '아시안섹스다이어리'] },
   { name: '🇨🇳 중화권 제작사', words: ['마두', '천미', '91제작소', '징둥', '미타오', '싱쿵', '황가화인', '궈둥', '홍콩돌', '국산'] },

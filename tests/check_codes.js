@@ -11,7 +11,7 @@ for (const [code, title, want] of [
   ['FC2-PPV-1234567', 'FC2PPV-1234567', true], ['FC2-PPV-1234567', 'FC2-PPV-12345678', false], ['DIDZ-002', 'XDIDZ-002', false],
 ]) ok(re(code).test(title) === want, `품번 ${code} ~ '${title}' → ${!want ? '안 맞아야' : '맞아야'} 함`);
 // ② 원래 모자이크 작품만 노모 거르기 (무수정 제작사·FC2는 거르지 않음)
-for (const [code, unc] of [['SSIS-001', false], ['IPX-516', false], ['BTBR-002', false], ['010124-001', true], ['n1234', true], ['heyzo-1234', true], ['FC2-PPV-1234567', null]]) {
+for (const [code, unc] of [['SSIS-001', false], ['IPX-516', false], ['BTBR-002', false], ['010124-001', true], ['n1234', true], ['heyzo-1234', true], ['FC2-PPV-1234567', null], ['MD-0123', null], ['PMC-456', null], ['91CM-123', null], ['TMW-012', null]]) {
   const c = X.findCodes(code)[0];
   ok(c && X.classifyCode(c, code).unc === unc, `품번 분류 ${code} → unc ${unc}`);
 }
