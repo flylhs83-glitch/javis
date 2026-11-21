@@ -2068,7 +2068,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.9', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7028,7 +7028,7 @@ function renderRecent() {
    서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
 let ownVideo = null;
 let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
-const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));
+const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
 const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
@@ -7166,7 +7166,7 @@ function openPvModal(idx) {
       if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
     }
     if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
-    if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·Eporner만 돼요)' }));
+    if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
     else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
     scenes.replaceChildren(...kids);
   };
@@ -7383,7 +7383,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '4.9';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.0';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
   const el = $('ver');

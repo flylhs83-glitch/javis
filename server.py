@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.9'
+SERVER_VERSION = '5.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1248,7 +1248,10 @@ def codes_loop():
 SRC_RULES = [
     (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
     (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
 ]
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
 
@@ -1266,10 +1269,28 @@ def video_src(url):
         return {'st': 'err'}
     out = {'st': 'no'}
     for kind, rx in rules:
-        m = rx.search(html_)
-        if m:
-            out = {'st': 'ok', 'kind': kind, 'src': m.group(1).replace('\\/', '/')}
+        if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
+            cands = sorted({x.replace('&amp;', '&') for x in rx.findall(html_)}, key=lambda x: -int(re.search(r'-(\d+)p\.mp4', x).group(1)))
+            if cands:
+                out = {'st': 'ok', 'kind': 'mp4', 'src': cands[0]}
+                break
+            continue
+        m = rx.search(html_.replace('\\/', '/'))
+        if not m:
+            continue
+        if kind == 'phmp4':   # 화질 목록(JSON) → 720p 이하 중 가장 큰 것 → 서버 중계 주소
+            try:
+                c2, body, _ = fetch(urljoin(url, m.group(1)))
+                lst = [x for x in json.loads(body) if x.get('format') == 'mp4' and x.get('videoUrl')]
+                q = lambda x: int(re.sub(r'\D', '', str(x.get('quality', '0'))) or 0)
+                pick = max([x for x in lst if q(x) <= 720] or lst, key=q)
+                ref = f'{urlsplit(url).scheme}://{urlsplit(url).hostname}/'
+                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(pick['videoUrl'], safe='') + '&r=' + urllib.parse.quote(ref, safe='')}
+            except Exception:
+                out = {'st': 'no'}
             break
+        out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        break
     _src_cache[url] = (time.time(), out)
     while len(_src_cache) > 200:
         _src_cache.popitem(last=False)
@@ -1428,6 +1449,8 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/vproxy':   # 5.0: 영상 중계 (Referer가 필요한 CDN만)
+            return self.vproxy(urllib.parse.parse_qs(p.query))
         if p.path == '/tags':   # 4.9: 🏷 영상 태그
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
@@ -1468,6 +1491,37 @@ class Handler(SimpleHTTPRequestHandler):
         if urllib.parse.urlsplit(self.path).path in ('/', '/index.html'):
             self.send_header('Cache-Control', 'no-cache')   # 업데이트가 바로 보이게
         super().end_headers()
+
+    def vproxy(self, qs):
+        u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
+        sp = urlsplit(u)
+        if sp.scheme != 'https' or not VPROXY_HOSTS.search(sp.hostname or '') or not re.match(r'^https://[a-z0-9.-]+/$', ref):
+            self.send_error(403); return
+        hdr = {'User-Agent': UA, 'Referer': ref}
+        if self.headers.get('Range'):
+            hdr['Range'] = self.headers['Range']
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=20)
+        except urllib.error.HTTPError as e:
+            self.send_error(e.code); return
+        except Exception:
+            self.send_error(502); return
+        self.send_response(r.status)
+        for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
+            if r.headers.get(k):
+                self.send_header(k, r.headers[k])
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except Exception:
+            pass
+        finally:
+            r.close()
 
     def send_bytes(self, ctype, data, cache='no-store'):
         self.send_response(200)
