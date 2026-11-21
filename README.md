@@ -55,6 +55,7 @@
 ```
 sh tests/run_all.sh                 # 아래 전부 한 번에 (SMOKE=1 을 앞에 붙이면 브라우저 검사까지)
 python3 build.py --check            # index.html 이 src/ 와 똑같은지
+python3 tests/check_server.py       # 서버: 품번 정리·허용 주소·카드 뽑기·거르는 말 적용·품번 합치기·검색 주소 고치기 (접속 없이 가짜 화면으로)
 node tests/check_syntax.js          # 스크립트 문법 (틀리면 src/ 어느 파일 몇째 줄인지 알려줌)
 node tests/smoke.js                 # 서버를 잠깐 띄워 화면을 열고 오류 없이 그려지는지 (Playwright 필요)
 node tests/check_translate.js      # 번역 회귀 (기존 단어 번역이 바뀌었는지)

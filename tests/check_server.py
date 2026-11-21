@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""서버(server.py) 검사 — 실제 사이트에 접속하지 않고 가짜 화면·가짜 응답으로 확인.
+
+    python3 tests/check_server.py
+
+보는 것: 품번 정리 · 중화권 품번 · 허용 주소 · 결과 화면에서 영상 카드 뽑기 · 거르는 말 적용 ·
+품번 모음 합치기 · 한글 설명 건너뛰는 제목 · 🔧 검색 주소 고치기(가짜 성공 거르기) · 영상 주소 요청 제한.
+거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
+"""
+import importlib.util
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location('jarvis_server', os.environ.get('SERVER_PY') or os.path.join(ROOT, 'server.py'))
+S = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(S)   # __main__ 이 아니라서 서버는 안 켜짐
+S.ROOT = ROOT   # 허용 주소는 이 저장소의 index.html 기준
+
+bad = []
+
+
+def eq(name, got, want):
+    if got != want:
+        bad.append(f'{name}: {got!r} (기대 {want!r})')
+
+
+# ── 품번 정리 ──
+for raw, want in [('ssis123', 'SSIS-123'), ('SSIS-123', 'SSIS-123'), ('ipx_456', 'IPX-456'),
+                  ('fc2 ppv 1234567', 'FC2-PPV-1234567'), ('FC2-1234567', 'FC2-PPV-1234567'),
+                  ('91cm-123', '91CM-123'), ('91KCM045', '91KCM-045'), ('hello', ''), ('A-1', '')]:
+    eq(f'norm_code({raw})', S.norm_code(raw), want)
+eq('중화권 MD', bool(S.CN_CODE.match('MD-0190')), True)
+eq('중화권 91CM', bool(S.CN_CODE.match('91CM-123')), True)
+eq('일본 SSIS 는 중화권 아님', bool(S.CN_CODE.match('SSIS-123')), False)
+
+# ── 허용 주소 (index.html 에 적힌 사이트만 · 아무 주소나 대신 받아주지 않게) ──
+eq('허용: xvideos', S.host_ok('https://www.xvideos.com/video123/x'), True)
+eq('막음: 이름만 붙인 남의 도메인', S.host_ok('https://xvideos.evil-example.com/'), False)
+eq('막음: http', S.host_ok('http://www.xvideos.com/'), False)
+eq('막음: google', S.host_ok('https://www.google.com/'), False)
+eq('막음: 모르는 곳', S.host_ok('https://example.org/'), False)
+
+# ── 결과 화면에서 영상 카드 뽑기 ──
+HTML = '''<html><body>
+<a href="/videos/12345/first-clip"><img data-src="https://img.example.com/a.jpg" alt="First sample clip"><span>12:34</span></a>
+<a href="http://www.xvideos.com/video67890/second"><img src="https://img.example.com/b.jpg" alt="Second sample clip"></a>
+<a href="/tags/abc"><img src="/t.jpg">Tag page link</a>
+<a href="https://other-site.example/video999/x"><img src="/o.jpg">Other site video</a>
+<a href="/video55555/no_thumb">No thumbnail here</a>
+</body></html>'''
+items = S.extract(HTML, 'https://www.xvideos.com/?k=test')
+eq('카드 수 (태그·다른 사이트·썸네일 없는 것 빼고)', len(items), 2)
+if items:
+    eq('카드 주소', items[0]['href'], 'https://www.xvideos.com/videos/12345/first-clip')
+    eq('http → https', items[1]['href'].startswith('https://'), True)
+    eq('제목', items[0]['title'].startswith('First sample clip'), True)
+
+# ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
+shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
+                  {'title': 'bestiality thing', 'thumb': 'https://i/2.jpg', 'href': 'h2'}], 'https://www.xvideos.com')
+eq('거르는 말 적용', [x['href'] for x in shown], ['h1'])
+
+# ── 품번 모음: 같은 품번 하나로 합치기 · 거르는 말 걸린 글은 안 보냄 ──
+d = {'accounts': ['a', 'b'], 'at': 0, 'kinds': {}, 'items': [
+    {'id': '1', 'acc': 'a', 'codes': ['SSIS-001'], 'title': 't1', 'text': ''},
+    {'id': '2', 'acc': 'b', 'codes': ['SSIS-001'], 'title': 't1', 'text': '', 'ko': '설명'},
+    {'id': '3', 'acc': 'a', 'codes': ['IPX-002'], 'title': 'bestiality', 'text': ''},
+    {'id': '4', 'acc': 'a', 'codes': ['MIDV-003'], 'title': 't3', 'text': ''}]}
+v = S.codes_view(d)
+eq('합친 뒤 개수', len(v['items']), 2)
+eq('숨긴 개수', v['hid'], 1)
+eq('겹친 개수', v['dup'], 1)
+eq('계정 모두 적기', v['items'][0]['accs'], ['a', 'b'])
+eq('설명 채우기', v['items'][0].get('ko'), '설명')
+
+# ── 한글 자동 설명을 건너뛰는 제목 (규칙이 그대로 동작하는지만) ──
+eq('가족 설정 제목은 건너뜀', bool(S.KO_SKIP.search('近親 テスト')), True)
+eq('보통 제목은 설명 만듦', bool(S.KO_SKIP.search('人妻 温泉 旅行')), False)
+
+# ── 🔧 검색 주소 고치기: 진짜 검색 모양만 고르고, 아무 말에나 첫 화면을 주는 모양은 거름 ──
+def fake_judge(u, lang=None):
+    home = [{'href': f'https://www.eporner.com/video-home{i}/'} for i in range(20)]
+    if '/search/' in u and u.endswith('/'):
+        if 'qzxvkjwplm' in u:
+            return {'st': 'no', 'items': []}
+        return {'st': 'yes', 'items': [{'href': f'https://www.eporner.com/video-r{i}/'} for i in range(12)]}
+    if '?s=' in u:   # 가짜: 무슨 말이든 첫 화면
+        return {'st': 'yes', 'items': home}
+    return {'st': 'no', 'items': []}
+
+
+real = S.judge
+S.judge = fake_judge
+try:
+    r = S.repair_search('https://www.eporner.com', 'sex')
+finally:
+    S.judge = real
+eq('고친 검색 주소', [x['search'] for x in r['ok']], ['{base}/search/{q}/'])
+eq('허용 안 된 곳은 안 고침', S.repair_search('https://example.org', 'sex'), {'ok': []})
+
+# ── 영상 파일 주소: 모르는 곳은 접속 없이 거절 ──
+try:
+    out = S.video_src('https://example.org/video1')
+    eq('모르는 곳 영상 주소', bool(out.get('src')), False)
+except Exception as e:
+    bad.append(f'video_src 예외: {e}')
+
+print('서버 검사: 모두 맞음' if not bad else '서버 검사 실패:\n  ' + '\n  '.join(bad))
+sys.exit(1 if bad else 0)

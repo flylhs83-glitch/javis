@@ -7,6 +7,7 @@ run python3 build.py --check
 run node tests/check_syntax.js
 run python3 -c "import ast,sys; ast.parse(open('server.py',encoding='utf-8').read()); print('server.py 문법: 이상 없음')"
 run python3 tests/check_filter.py
+run python3 tests/check_server.py
 run node tests/check_codes.js
 run node tests/check_translate.js
 [ "$SMOKE" = 1 ] && run node tests/smoke.js   # SMOKE=1 sh tests/run_all.sh → 브라우저 검사까지
