@@ -100,11 +100,18 @@ $('cover').addEventListener('click', () => setCover(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) setCover($('cover').hidden); });
 
 /* ───────── 백업 / 불러오기 ───────── */
-$('exportBtn').addEventListener('click', async () => {
+// v16.0: 백업 내용 만들기 (버튼·자동 백업 같이 씀) · ls = 설정·기록 전체 (잠금 번호·지문은 빼고)
+const BACKUP_SKIP = /^ms\.(pin|fp)$/;
+async function makeBackup() {
   let codes = null;   // v14.6: 품번 모음(서버 codes.json)도 같이 — 직접 추가 품번·묶음·✏ 내 설명·계정
   if (RES_OK) try { const d = await fetch('/codes').then(r => r.json());
     codes = { accounts: d.accounts || [], kinds: d.kinds || {}, manual: (d.items || []).filter(x => x.manual).map(x => ({ code: x.codes[0], grp: x.acc })), memos: (d.items || []).filter(x => x.memo && x.codes[0]).map(x => ({ code: x.codes[0], memo: x.memo })) }; } catch {}
-  const data = { app: 'multi-search', v: 1, codes, userDict, extraMirrors, history: histOn ? histList : [], favs: favList, taste, watch: window.__watchExport ? window.__watchExport() : [] };
+  const ls = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('ms.') && !BACKUP_SKIP.test(k)) ls[k] = localStorage.getItem(k); } } catch {}
+  return { app: 'multi-search', v: 2, at: Date.now(), codes, userDict, extraMirrors, history: histOn ? histList : [], favs: favList, taste, watch: window.__watchExport ? window.__watchExport() : [], ls };
+}
+$('exportBtn').addEventListener('click', async () => {
+  const data = await makeBackup(), codes = data.codes;
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'multi-search-backup.json' });
   document.body.appendChild(a); a.click(); a.remove();
@@ -116,9 +123,12 @@ $('importFile').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  try {
-    const d = JSON.parse(await file.text());
-    if (d.app !== 'multi-search') throw new Error('형식이 다름');
+  try { $('backupMsg').textContent = await applyBackup(JSON.parse(await file.text())); }
+  catch (err) { $('backupMsg').textContent = '불러오기 실패: 올바른 백업 파일이 아니에요.'; }
+});
+async function applyBackup(d) {
+  {
+    if (!d || d.app !== 'multi-search') throw new Error('형식이 다름');
     const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
     let nd = 0, nm = 0;
     if (isObj(d.userDict)) for (const [k, v] of Object.entries(d.userDict)) {
@@ -157,12 +167,50 @@ $('importFile').addEventListener('change', async e => {
     if (Array.isArray(d.watch) && window.__watchImport) window.__watchImport(d.watch);
     if (Array.isArray(d.favs)) favList = [...new Set([...favList, ...d.favs.filter(h => typeof h === 'string')])].slice(0, 50);
     store.set('ms.userDict', userDict); store.set('ms.extraMirrors', extraMirrors); store.set('ms.histList', histList); store.set('ms.favs', favList);
+    // v16.0: 설정·기록 전체 — 지금 폰에 없는 것만 채움 (있는 건 덮어쓰지 않음)
+    let nl = 0;
+    if (isObj(d.ls)) for (const [k, v] of Object.entries(d.ls)) {
+      if (typeof k !== 'string' || !k.startsWith('ms.') || BACKUP_SKIP.test(k) || typeof v !== 'string') continue;
+      try { if (localStorage.getItem(k) === null) { localStorage.setItem(k, v); nl++; } } catch {}
+    }
     rebuildDict(); renderUserDict(); renderMirrorUI(); renderPanel(); render();
-    $('backupMsg').textContent = `불러오기 완료: 단어 ${nd}개, 주소 ${nm}개`;
-  } catch (err) {
-    $('backupMsg').textContent = '불러오기 실패: 올바른 백업 파일이 아니에요.';
+    return `불러오기 완료: 단어 ${nd}개, 주소 ${nm}개` + (nl ? ` · 설정·기록 ${nl}개 (새로고침하면 전부 적용)` : '');
   }
-});
+}
+
+/* ───────── v16.0: 📦 자동 백업 (하루 한 번 · 서버 5.3 · 폰 다운로드/jarvis-backup 폴더에 7일치) ───────── */
+async function autoBackup(force = false) {
+  if (!RES_OK || verLt(srvVer || '0', '5.3')) return renderAutoBackup('서버 5.3부터 돼요 (서버 업데이트를 눌러 주세요)');
+  if (!force && Date.now() - store.get('ms.backupAt', 0) < 20 * 3600e3) return renderAutoBackup();
+  try {
+    const r = await fetch('/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await makeBackup()) }).then(x => x.json());
+    if (r.ok) { store.set('ms.backupAt', Date.now()); store.set('ms.backupDir', r.dir || ''); }
+    renderAutoBackup(r.ok ? '' : '자동 백업 실패: ' + (r.err || ''));
+  } catch { renderAutoBackup('자동 백업 실패 (서버 연결)'); }
+}
+async function renderAutoBackup(msg = '') {
+  const box = $('autoBackupBox'); if (!box) return;
+  const at = store.get('ms.backupAt', 0), dir = store.get('ms.backupDir', '');
+  const head = Object.assign(document.createElement('div'), { textContent: msg || ('📦 자동 백업: ' + (at ? new Date(at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' 저장' : '아직 없음') + (dir ? ` · ${dir.replace(/^.*\/(Download\/)/, '$1')}` : '') + ' (하루 한 번 · 7일치)') });
+  const now = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '지금 백업' });
+  now.addEventListener('click', () => { now.disabled = true; autoBackup(true); });
+  const kids = [head, now];
+  if (RES_OK && !msg) try {
+    const l = await fetch('/backup').then(x => x.json());
+    if ((l.items || []).length) {
+      const sel = Object.assign(document.createElement('select'), {});
+      sel.append(new Option('되살리기…', ''), ...l.items.map(i => new Option(i.name.replace(/jarvis-backup-(\d{4})(\d\d)(\d\d)\.json/, '$1.$2.$3') + ` (${Math.ceil(i.size / 1024)}KB)`, i.name)));
+      sel.addEventListener('change', async () => {
+        const n = sel.value; if (!n || !confirm(n + ' 백업을 불러올까요? (지금 있는 건 지우지 않고 합쳐요)')) { sel.value = ''; return; }
+        try { $('backupMsg').textContent = await applyBackup(await fetch('/backup?get=' + encodeURIComponent(n)).then(x => x.json())); }
+        catch { $('backupMsg').textContent = '불러오기 실패'; }
+        sel.value = '';
+      });
+      kids.push(sel);
+    }
+  } catch {}
+  box.replaceChildren(...kids);
+}
 
 /* ───────── 시작 ───────── */
 buildPlayer();
@@ -179,3 +227,5 @@ renderPlayBox();
 openSet.forEach(id => $(id) && openSection(id, true));
 // 미러가 여러 개인 사이트는 12시간마다 자동 점검
 if (Date.now() - probeInfo.at > 12 * 3600 * 1000) probeAll(true);
+// v16.0: ⚡ 검색어 없이 열면 지난번 '지금 뜨는'을 바로 보여주고 뒤에서 새로 받음 (저장분이 하루 안이고 나라·노모 조건이 같을 때)
+if (RES_OK && !$('keyword').value.trim() && restoreTrendCache()) startTrend(false, true);

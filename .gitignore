@@ -5,3 +5,4 @@ tools/*.json
 tools/*.png
 codes.json
 codes.json.tmp
+backups/

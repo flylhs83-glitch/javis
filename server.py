@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.2'
+SERVER_VERSION = '5.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -624,6 +624,54 @@ def repair_search(base, word='sex'):
         got = [x for x in ex.map(one, SEARCH_SHAPES) if x]
     got.sort(key=lambda x: -x[1])
     return {'ok': [{'search': '{base}' + sh, 'n': n} for sh, n in got[:3]]}
+
+
+# ── 5.3: 📦 자동 백업 ──
+# 화면이 하루 한 번 보낸 백업을 폰 '다운로드/jarvis-backup' 폴더에 날짜별로 저장 (최근 7일치) — 폰 저장소가 없으면 서버 옆 backups/
+BACKUP_KEEP = 7
+BACKUP_NAME = re.compile(r'^jarvis-backup-\d{8}\.json$')
+BACKUP_MAX = 8_000_000
+
+
+def backup_dir():
+    d = os.path.join(SHARED, 'Download', 'jarvis-backup') if os.path.isdir(os.path.join(SHARED, 'Download')) else os.path.join(ROOT, 'backups')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def backup_list():
+    d = backup_dir()
+    out = []
+    for f in sorted(os.listdir(d), reverse=True):
+        if BACKUP_NAME.match(f):
+            st = os.stat(os.path.join(d, f))
+            out.append({'name': f, 'size': st.st_size, 't': int(st.st_mtime)})
+    return {'dir': d, 'items': out}
+
+
+def backup_save(raw):
+    d = json.loads(raw.decode('utf-8'))
+    if not isinstance(d, dict) or d.get('app') != 'multi-search':
+        raise ValueError('형식이 다름')
+    folder = backup_dir()
+    name = time.strftime('jarvis-backup-%Y%m%d.json')
+    tmp = os.path.join(folder, name + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, os.path.join(folder, name))
+    for old in [x['name'] for x in backup_list()['items']][BACKUP_KEEP:]:
+        try:
+            os.remove(os.path.join(folder, old))
+        except OSError:
+            pass
+    return {'ok': True, 'name': name, 'dir': folder}
+
+
+def backup_get(name):
+    if not BACKUP_NAME.match(name or ''):
+        return None
+    path = os.path.join(backup_dir(), name)
+    return open(path, 'rb').read() if os.path.exists(path) else None
 
 
 # ── 3.4: 연결 재사용 ──
@@ -1398,9 +1446,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlsplit(self.path)
-        if p.path != '/apply-update' or not self.host_ok_local() or not self.headers.get('Origin'):
+        if p.path not in ('/apply-update', '/backup') or not self.host_ok_local() or not self.headers.get('Origin'):
             self.send_error(403)
             return
+        if p.path == '/backup':   # 5.3: 📦 자동 백업 저장
+            n = int(self.headers.get('Content-Length') or 0)
+            if not 0 < n <= BACKUP_MAX or 'json' not in (self.headers.get('Content-Type') or ''):
+                self.send_error(400)
+                return
+            try:
+                res = backup_save(self.rfile.read(n))
+            except Exception as e:
+                res = {'ok': False, 'err': str(e)[:100]}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
         sync_files()
         _sync['at'] = 0
         self.send_bytes('application/json', json.dumps({'ok': apply_update()}).encode())
@@ -1488,6 +1546,12 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/backup':   # 5.3: 📦 백업 목록 · 하나 받기
+            qs = urllib.parse.parse_qs(p.query)
+            if qs.get('get'):
+                b = backup_get(qs['get'][0])
+                return self.send_bytes('application/json', b) if b is not None else self.send_error(404)
+            return self.send_bytes('application/json', json.dumps(backup_list(), ensure_ascii=False).encode())
         if p.path == '/repair':   # 5.2: 🔧 검색 주소 고치기
             qs = urllib.parse.parse_qs(p.query)
             return self.send_bytes('application/json', json.dumps(repair_search((qs.get('u') or [''])[0], (qs.get('w') or ['sex'])[0][:30])).encode())

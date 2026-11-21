@@ -118,6 +118,7 @@ function buildPlayer() {
       <button id="wSave" type="button" class="secondary">📼 나중에 볼 목록에 저장</button>
       <button id="wNext" type="button" class="secondary">⏭ 다음 영상</button>
     </div>
+    <div id="watchFolders" class="watch-folders"></div>
     <ul id="watchList" class="watch-list"></ul>`;
   const play = () => {
     const url = $('vUrl').value.trim();
@@ -148,9 +149,36 @@ function buildPlayer() {
   // 📼 나중에 볼 목록: 주소만 저장 (이 브라우저에만), 임베드 되는 영상은 여기서 바로 이어서 재생
   let watch = store.get('ms.watch', []);
   let nowIdx = -1;
+  // v16.0: 📁 폴더 (영상마다 w.f = 폴더 이름 · 없으면 미분류) · 지금 보는 폴더에서 ♥ 누르면 그 폴더로
+  let folders = store.get('ms.watchFolders', ['나중에 볼 것', '최애']), curFolder = store.get('ms.watchFolder', '');
+  if (curFolder && curFolder !== '\u0000' && !folders.includes(curFolder)) curFolder = '';
+  const inView = w => !curFolder || (curFolder === '\u0000' ? !w.f || !folders.includes(w.f) : w.f === curFolder);
+  const saveFolders = () => { store.set('ms.watchFolders', folders); store.set('ms.watchFolder', curFolder); };
+  const renderFolders = () => {
+    const bar = $('watchFolders'); if (!bar) return;
+    const chip = (txt, key, n) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'wf' + (curFolder === key ? ' on' : ''), textContent: `${txt} ${n}` });
+      b.addEventListener('click', () => { curFolder = key; saveFolders(); renderWatch(); }); return b; };
+    const unf = watch.filter(w => !w.f || !folders.includes(w.f)).length;
+    const kids = [chip('전체', '', watch.length), ...folders.map(f => chip('📁 ' + f, f, watch.filter(w => w.f === f).length))];
+    if (unf && folders.length) kids.push(chip('미분류', '\u0000', unf));
+    const add = Object.assign(document.createElement('button'), { type: 'button', className: 'wf secondary', textContent: '＋ 폴더' });
+    add.addEventListener('click', () => { const n = (prompt('새 폴더 이름') || '').trim().slice(0, 16); if (n && !folders.includes(n) && n !== '전체') { folders.push(n); curFolder = n; saveFolders(); renderWatch(); } });
+    kids.push(add);
+    if (curFolder && curFolder !== '\u0000') {
+      const ren = Object.assign(document.createElement('button'), { type: 'button', className: 'wf secondary', textContent: '✏ 이름' });
+      ren.addEventListener('click', () => { const n = (prompt('폴더 이름 바꾸기', curFolder) || '').trim().slice(0, 16); if (!n || n === curFolder || folders.includes(n)) return;
+        watch.forEach(w => { if (w.f === curFolder) w.f = n; }); folders = folders.map(f => f === curFolder ? n : f); curFolder = n; store.set('ms.watch', watch); saveFolders(); renderWatch(); });
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'wf secondary', textContent: '🗑 폴더 지우기' });
+      del.addEventListener('click', () => { if (!confirm(`'${curFolder}' 폴더를 지울까요? (안의 영상은 지우지 않고 미분류로 옮겨요)`)) return;
+        watch.forEach(w => { if (w.f === curFolder) delete w.f; }); folders = folders.filter(f => f !== curFolder); curFolder = ''; store.set('ms.watch', watch); saveFolders(); renderWatch(); });
+      kids.push(ren, del);
+    }
+    bar.replaceChildren(...kids);
+  };
   const label = (u, title) => { if (title) return title.slice(0, 70); try { const x = new URL(u); return x.hostname.replace(/^www\./, '') + decodeURIComponent(x.pathname).slice(0, 60); } catch { return u; } };
   const renderWatch = () => {
-    $('watchList').replaceChildren(...watch.map((w, i) => {
+    renderFolders();
+    $('watchList').replaceChildren(...watch.map((w, i) => [w, i]).filter(([w]) => inView(w)).map(([w, i]) => {
       const li = document.createElement('li');
       if (i === nowIdx) li.className = 'now';
       const t = Object.assign(document.createElement('span'), { className: 'wt', textContent: (toEmbed(w.url) ? '▶ ' : '🔗 ') + label(w.url, w.title) });
@@ -158,10 +186,14 @@ function buildPlayer() {
       pb.addEventListener('click', () => playAt(i));
       const db = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🗑' });
       db.addEventListener('click', () => { watch.splice(i, 1); if (nowIdx >= i) nowIdx--; store.set('ms.watch', watch); renderWatch(); });
-      li.append(t, pb, db);
+      const fs = Object.assign(document.createElement('select'), { className: 'wf-sel', title: '폴더 옮기기' });
+      fs.append(new Option('📁 미분류', ''), ...folders.map(f => new Option('📁 ' + f, f)));
+      fs.value = folders.includes(w.f) ? w.f : '';
+      fs.addEventListener('change', () => { if (fs.value) w.f = fs.value; else delete w.f; store.set('ms.watch', watch); renderWatch(); });
+      li.append(t, fs, pb, db);
       return li;
     }));
-    $('wNext').disabled = !watch.length;
+    $('wNext').disabled = !watch.some(inView);
   };
   const playAt = i => {
     if (!watch.length) return;
@@ -174,23 +206,28 @@ function buildPlayer() {
   $('wSave').addEventListener('click', () => {
     const url = $('vUrl').value.trim();
     if (!/^https?:\/\//i.test(url)) { $('vMsg').textContent = '저장할 동영상 주소를 위 칸에 붙여넣어 주세요.'; return; }
-    watch = [{ url, at: Date.now() }, ...watch.filter(w => w.url !== url)].slice(0, 100);
+    watch = [{ url, at: Date.now(), ...(folders.includes(curFolder) ? { f: curFolder } : {}) }, ...watch.filter(w => w.url !== url)].slice(0, 200);
     store.set('ms.watch', watch);
     nowIdx = 0;
     $('vMsg').textContent = '📼 저장했어요.';
     renderWatch();
   });
-  $('wNext').addEventListener('click', () => playAt(nowIdx + 1));
+  $('wNext').addEventListener('click', () => {   // 지금 보는 폴더 안에서 다음
+    const idx = watch.map((w, i) => inView(w) ? i : -1).filter(i => i >= 0); if (!idx.length) return;
+    playAt(idx.find(i => i > nowIdx) ?? idx[0]);
+  });
   renderWatch();
   window.__watchExport = () => watch;
   window.__watchHas = url => watch.some(w => w.url === url);
   window.__watchToggle = item => {   // 🖼 미리보기 ♥ 버튼에서 사용. 있으면 빼고, 없으면 맨 앞에 추가
     if (watch.some(w => w.url === item.url)) watch = watch.filter(w => w.url !== item.url);
-    else watch = [{ url: item.url, title: item.title || '', thumb: item.thumb || '', at: Date.now() }, ...watch].slice(0, 100);
+    else watch = [{ url: item.url, title: item.title || '', thumb: item.thumb || '', at: Date.now(), ...(folders.includes(curFolder) ? { f: curFolder } : {}) }, ...watch].slice(0, 200);
     store.set('ms.watch', watch); renderWatch(); if (typeof updateNavFav === 'function') updateNavFav();
     return watch.some(w => w.url === item.url);
   };
-  window.__watchImport = list => { watch = [...watch, ...list.filter(w => w && typeof w.url === 'string' && /^https?:\/\//i.test(w.url) && !watch.some(x => x.url === w.url))].slice(0, 100); store.set('ms.watch', watch); renderWatch(); };
+  window.__watchImport = list => { watch = [...watch, ...list.filter(w => w && typeof w.url === 'string' && /^https?:\/\//i.test(w.url) && !watch.some(x => x.url === w.url))].slice(0, 200);
+    for (const w of watch) if (typeof w.f === 'string' && w.f && !folders.includes(w.f)) folders.push(w.f.slice(0, 16));   // 백업에 있던 폴더도 되살림
+    saveFolders(); store.set('ms.watch', watch); renderWatch(); };
 
   $('vPlay').addEventListener('click', play);
   $('vUrl').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) play(); });

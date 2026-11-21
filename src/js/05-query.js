@@ -274,7 +274,9 @@ const FILTER_SUPPORT = {
   xnxx: ['views', 'dur', 'hd'], ep: ['views', 'rating', 'long'], yp: ['dur'], rt: ['hd'],
   xb: ['sort', 'dur'], pt: ['sort', 'dur'],
 };
+let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
+  if (filterOverride) return filterOverride;
   return { sort: $('fSort').value, dur: +$('fDur').value, hd: $('fHd').checked };
 }
 function filterActive(F = curFilter()) { return F.sort !== 'rel' || F.dur !== 0 || F.hd; }

@@ -106,5 +106,26 @@ try:
 except Exception as e:
     bad.append(f'video_src 예외: {e}')
 
+# ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
+import json, tempfile, time as _t
+with tempfile.TemporaryDirectory() as tmp:
+    os.makedirs(os.path.join(tmp, 'Download'))
+    S.SHARED = tmp
+    r = S.backup_save(json.dumps({'app': 'multi-search', 'v': 2, 'ls': {'ms.x': '1'}}).encode())
+    eq('백업 저장', r.get('ok'), True)
+    eq('백업 폴더', r['dir'], os.path.join(tmp, 'Download', 'jarvis-backup'))
+    for i in range(9):   # 옛날 날짜 파일 9개 → 7개만 남아야
+        open(os.path.join(r['dir'], f'jarvis-backup-2020010{i + 1}.json'), 'w').write('{}')
+    S.backup_save(json.dumps({'app': 'multi-search'}).encode())
+    names = [x['name'] for x in S.backup_list()['items']]
+    eq('7일치만 남김', len(names), 7)
+    eq('오늘 것은 남김', names[0], r['name'])
+    eq('이상한 이름 거절', S.backup_get('../server.py'), None)
+    eq('받기', json.loads(S.backup_get(r['name']))['app'], 'multi-search')
+    try:
+        S.backup_save(b'{"app": "other"}'); bad.append('다른 형식 백업을 받아 줌')
+    except ValueError:
+        pass
+
 print('서버 검사: 모두 맞음' if not bad else '서버 검사 실패:\n  ' + '\n  '.join(bad))
 sys.exit(1 if bad else 0)

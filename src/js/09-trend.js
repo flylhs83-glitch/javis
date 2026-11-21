@@ -5,6 +5,7 @@
 const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
+let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
 const trendActive = () => trendOn && RES_OK && !$('english').value.trim();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
@@ -42,6 +43,19 @@ function buildTrend() {
   const sites = trendSites(ids);
   const src = [], seenU = new Set();
   const push = (s, u, tag) => { if (u && !seenU.has(u) && !isBlockedNow(u)) { seenU.add(u); src.push([s.name, s.name, u, tag]); } };
+  if (trendActs && followActs.length) {   // ⭐ 배우 신작: 따라가는 배우 최대 8명 × 사이트 4곳 · 사이트 최신순
+    if (!ACT_RE) actressHits([]);
+    filterOverride = { sort: 'new', dur: 0, hd: false };
+    try {
+      for (const ko of followActs.slice(0, 8)) {
+        const a = [...ACTRESSES_JP, ...ACTRESSES_WEST].find(x => compactKo(x[0]) === compactKo(ko)); if (!a) continue;
+        const pool = trendSites(a[2] ? ['javLinks'] : ['intlLinks']).filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 4);
+        for (const s of pool) push(s, siteHref(s, a[1] + (nomo && a[2] ? ' uncensored' : ''), a[2] || null, nomo), '⭐ ' + ko);
+      }
+    } finally { filterOverride = null; }
+    trendCombos = [];
+    return src;
+  }
   // ① 인기 목록 (노모·流出이면 그 조건 말로 검색)
   for (const s of sites) {
     const host = hostOf(baseOf(s));
@@ -77,7 +91,8 @@ async function trendRun() {
   trendSrc = buildTrend();
   const now = Date.now();
   const todo = [...new Set(trendSrc.map(x => x[2]))].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run) || (resInfo[u].t && now - resInfo[u].t > TREND_MS));
-  todo.forEach(u => resInfo[u] = { st: 'wait', run });
+  // v16.0: 이미 보이는 카드(지난번 저장분)는 새로 받는 동안 그대로 둠 → 화면이 비지 않음
+  todo.forEach(u => { const o = resInfo[u]; if (o && o.st === 'yes' && (o.items || []).length) o.re = run; else resInfo[u] = { st: 'wait', run }; });
   pvSig = ''; renderPreview();
   let i = 0;
   const worker = async () => {
@@ -87,12 +102,29 @@ async function trendRun() {
         const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json());
         resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', t: Date.now() };
         if (r.st === 'unk' && r.why === 'blocked') blockedHosts[hostOf(u)] = Date.now();
-      } catch { resInfo[u] = { st: 'unk' }; }
+      } catch { if (resInfo[u] && resInfo[u].re === run) delete resInfo[u].re; else resInfo[u] = { st: 'unk' }; }   // 새로 받기 실패하면 지난번 카드 유지
       schedulePreview();
     }
   };
   await Promise.all(Array.from({ length: 12 }, worker));
-  if (run === resRun) { pvSig = ''; renderPreview(); }
+  if (run === resRun) { pvSig = ''; renderPreview(); saveTrendCache(); }
+}
+// v16.0: ⚡ 바로 뜨는 첫 화면 — 지금 뜨는 결과를 저장해 두고, 다음에 앱을 열면 그걸 먼저 보여준 뒤 뒤에서 새로 받음
+const TREND_CACHE_MS = 24 * 3600e3;
+const trendCond = () => [trendActs ? 'acts' : '', curRegionKey(), $('nomo').checked ? 1 : 0, $('leakOn').checked ? 1 : 0].join('|');
+function saveTrendCache() {
+  const data = {};
+  for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
+    const r = resInfo[u];
+    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, t: r.t || Date.now() };
+  }
+  if (Object.keys(data).length) try { store.set('ms.trendCache', { at: Date.now(), cond: trendCond(), data }); } catch {}
+}
+function restoreTrendCache() {
+  const c = store.get('ms.trendCache', null);
+  if (!c || !c.data || Date.now() - c.at > TREND_CACHE_MS || c.cond !== trendCond()) return false;
+  for (const [u, r] of Object.entries(c.data)) if (!resInfo[u]) resInfo[u] = r;
+  return true;
 }
 $('trendBtn').addEventListener('click', () => startTrend(trendOn && trendActive()));
 // v12.0: 🆕 새 품번 알림 — 앱을 열면 품번 모음을 한 번 조용히 확인해서 새로 들어온 게 있으면 버튼에 표시
@@ -107,18 +139,19 @@ setTimeout(async () => {
   } catch {}
 }, 2500);
 function scheduleTrend() { clearTimeout(trendTimer); trendTimer = setTimeout(trendRun, 300); }
-function startTrend(reshuffle = false) {
+function startTrend(reshuffle = false, quiet = false) {
   trendOn = true; if (reshuffle) trendSeed++;
   pvOpen = true; scheduleTrend();
-  setTimeout(() => $('pvBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  if (!quiet) setTimeout(() => $('pvBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
 }
 // 미리보기 위 '지금 뜨는' 줄: 시간대 · 조합(누르면 그 조합으로 검색) · 🎲 다시 섞기 · 진행 상황
 function trendBar() {
   const bar = Object.assign(document.createElement('div'), { id: 'pvTrend', className: 'pv-trend' });
   const urls = [...new Set(trendSrc.map(x => x[2]))], wait = urls.filter(u => (resInfo[u] || {}).st === 'wait').length;
-  const ok = urls.filter(u => (resInfo[u] || {}).st === 'yes').length;
+  const ok = urls.filter(u => (resInfo[u] || {}).st === 'yes').length, re = urls.filter(u => (resInfo[u] || {}).re === resRun).length;
   const cond = [$('nomo').checked && '🇯🇵 노모', $('leakOn').checked && '流出'].filter(Boolean).join(' + ');
-  bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `🔥 지금 뜨는 ${{ all: '', kr: '🇰🇷', jp: '🇯🇵', cn: '🇨🇳', sea: '🌏', lat: '🌎', ee: '🇪🇺' }[curRegionKey()] || ''}${cond ? ' · ' + cond : ''} · ${trendSlot()[0]} 조합` }));
+  if (trendActs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `⭐ 따라가는 배우 신작 · ${followActs.slice(0, 8).join(' · ')} · 사이트 최신순` }));
+  else bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `🔥 지금 뜨는 ${{ all: '', kr: '🇰🇷', jp: '🇯🇵', cn: '🇨🇳', sea: '🌏', lat: '🌎', ee: '🇪🇺' }[curRegionKey()] || ''}${cond ? ' · ' + cond : ''} · ${trendSlot()[0]} 조합` }));
   const row = Object.assign(document.createElement('div'), { className: 'cs' });
   for (const c of trendCombos) {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c, title: '이 조합으로 검색' });
@@ -127,9 +160,13 @@ function trendBar() {
   }
   const sh = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle', textContent: '🎲 다시 섞기' });
   sh.addEventListener('click', () => startTrend(true));
-  row.append(sh);
+  if (!trendActs) row.append(sh);
+  const ab = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle' + (trendActs ? ' on' : ''), textContent: trendActs ? '🔥 지금 뜨는으로' : '⭐ 배우 신작' + (followActs.length ? ` (${followActs.length})` : ''),
+    title: followActs.length ? '따라가는 배우들의 새 작품만 모아 보기' : '재생 창에서 ☆ 따라가기를 누른 배우가 여기 모여요' });
+  ab.addEventListener('click', () => { if (!followActs.length && !trendActs) { ab.textContent = '재생 창에서 ☆ 배우 따라가기를 먼저 눌러 주세요'; return; } trendActs = !trendActs; startTrend(false, true); });
+  row.append(ab);
   if (followActs.length) row.append(Object.assign(document.createElement('span'), { className: 'fol', textContent: '⭐ ' + followActs.slice(0, 3).join(' · ') }));
-  bar.append(row, Object.assign(document.createElement('div'), { className: 'st', textContent: wait ? `가져오는 중… ${urls.length - wait}/${urls.length}곳` : `${ok}곳에서 가져옴 · 인기 목록은 3시간마다 새로 · 본 영상은 뒤로` }));
+  bar.append(row, Object.assign(document.createElement('div'), { className: 'st', textContent: wait ? `가져오는 중… ${urls.length - wait}/${urls.length}곳` : re ? `⚡ 지난번 결과 먼저 보여줌 · 새로 받는 중… ${re}곳 남음` : `${ok}곳에서 가져옴 · 인기 목록은 3시간마다 새로 · 본 영상은 뒤로` }));
   return bar;
 }
 function scheduleCheck() {
