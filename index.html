@@ -536,6 +536,8 @@
   .code-row.compact .cd { font-size: 13px; padding: 1px 7px; }
   .code-row.compact .ko { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; margin-top: 3px; cursor: pointer; }
   .codes-more { width: 100%; margin: 8px 0; }
+  .code-row.has-cover { padding-left: 74px; min-height: 52px; }
+  .code-row .cover { position: absolute; left: 0; top: 8px; width: 66px; height: 44px; object-fit: cover; border-radius: 5px; background: #111; }
   .codes-tools .srcs { margin-top: 2px; }
   .codes-add { margin: 6px 0; } .codes-add textarea { width: 100%; box-sizing: border-box; margin: 6px 0; background: #111; color: inherit; border: 1px solid #333; border-radius: 8px; padding: 8px; }
   .codes-acc .kind { padding: 0 6px; font-size: 12px; margin-right: 4px; }
@@ -2059,7 +2061,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.7', APP_DATE = '2026-11-20';
+const APP_VERSION = '13.8', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7958,7 +7960,7 @@ function jaKeywords(title) {
   return out;
 }
 function codeDesc(it) {
-  if (it.manual && !it.title) return ['kw', it.t_try >= 2 ? '🔎 제목을 못 찾았어요 (아직 안 나왔거나 없는 품번)' : '⏳ 제목 찾는 중…'];
+  if (it.manual && !it.title) return ['kw', it.t_why === 'geo' ? '🌐 사이트가 막혀서 못 찾았어요 — VPN을 켜면 다시 찾아요' : it.t_try >= 4 ? '🔎 제목을 못 찾았어요 (아직 안 나왔거나 없는 품번)' : it.t_try ? `🔎 아직 못 찾음 · 30분 뒤 다시 (${it.t_try}/4)` : '⏳ 제목 찾는 중…'];
   const why = codeSkipWhy(it);
   if (why) return ['skip', `✏ 직접 입력 필요 — ${why}`];
   if (it.ko) return ['ko', it.ko];
@@ -8159,6 +8161,7 @@ function renderCodes() {
     const kn = (it.accs || [it.acc]).map(a => kinds[a]).find(Boolean);
     if (kn) row.append(Object.assign(document.createElement('span'), { className: 'kn', textContent: KN[kn] }));
     const [dk, dt] = codeDesc(it);
+    if (it.thumb && !codeSkipWhy(it)) { const im = Object.assign(document.createElement('img'), { className: 'cover', loading: 'lazy', referrerPolicy: 'no-referrer', alt: '' }); im.addEventListener('error', () => { if (!im.dataset.p) { im.dataset.p = 1; im.src = '/img?u=' + encodeURIComponent(it.thumb); } else im.remove(); }); im.src = it.thumb; row.append(im); row.classList.add('has-cover'); }   // v13.8: 작은 표지
     const tog = el => { el.addEventListener('click', () => { if (codesOpenRows.has(rk)) codesOpenRows.delete(rk); else codesOpenRows.add(rk); renderCodes(); }); return el; };
     row.append(tog(Object.assign(document.createElement('span'), { className: 'fold', textContent: open ? '▲' : '▼', title: open ? '접기' : '펼치기' })));
     if (it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo })));   // v13.1: 내가 쓴 설명이 맨 위
@@ -8200,6 +8203,7 @@ function renderCodes() {
     $('codesList').append(up);
   }
   $('codesSum').dataset.n = items.length;
+  { const wait = all.filter(x => x.manual && !x.title && (x.t_try || 0) < 4).length; if (wait) $('codesSum').textContent = $('codesSum').textContent.replace(/ · 제목 찾는 중 \d+개$/, '') + ` · 제목 찾는 중 ${wait}개`; }
   if (codesData.hid) $('codesSum').textContent = $('codesSum').textContent.replace(/ · 거르는 말로 숨김 \d+$/, '') + ` · 거르는 말로 숨김 ${codesData.hid}`;
 }
 $('codesBox').addEventListener('toggle', () => { if ($('codesBox').open) loadCodes(); });   // v12.1: 열 때마다 최신 (서버가 한 시간 지났으면 새로 읽음)

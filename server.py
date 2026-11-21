@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.6'
+SERVER_VERSION = '4.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1111,21 +1111,34 @@ def javdb_title(code):
     return ''
 
 
-def code_title(code):
+def code_lookup(code):
+    # 4.7: (제목, 표지, 막힌 이유) — BestJavPorn·AV01을 같이 물어보고 없으면 JavDB
+    from concurrent.futures import ThreadPoolExecutor
     key = re.sub(r'[-_ ]', '', code).lower()
     q = urllib.parse.quote(code)
-    for tpl in TITLE_SRC:
+    def one(tpl):
         try:
-            r = cached_judge(tpl.format(c=q))
+            return cached_judge(tpl.format(c=q))
         except Exception:
-            continue
+            return {'st': 'unk'}
+    with ThreadPoolExecutor(len(TITLE_SRC)) as ex:
+        res = list(ex.map(one, TITLE_SRC))
+    for r in res:
         for it in r.get('items') or []:
             if key in re.sub(r'[-_ ]', '', it['title'] + it['href']).lower():
                 t = re.sub(re.escape(code), ' ', it['title'], flags=re.I)
                 t = re.sub(r'\s+', ' ', TITLE_JUNK.sub(' ', t)).strip(' -—|:')
                 if len(t) >= 4:
-                    return t
-    return javdb_title(code) or ''
+                    return t, it.get('thumb', ''), ''
+    jt = javdb_title(code)
+    if jt:
+        return jt, '', ''
+    why = 'geo' if any(r.get('why') in ('geo', 'blocked') for r in res) and jt is None else ''
+    return '', '', why
+
+
+def code_title(code):
+    return code_lookup(code)[0]
 
 
 def codes_add_manual(codes, grp):
@@ -1160,20 +1173,30 @@ def codes_fill_manual():
 
 def _codes_fill_manual():
     # 제목 찾기 → 번역 (조금씩 저장해서 화면에서 바로 보이게)
-    for _ in range(40):
+    for _ in range(60):
         with _codes_lock:
             d = codes_load()
-            todo = [it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4][:4]
+            now = time.time()
+            # 4.7: 한 번도 안 찾아본 것부터 · 못 찾은 건 30분 뒤에 다시 (전에는 같은 4개만 계속 다시 찾아서 아래 것들이 안 됐음)
+            todo = sorted([it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4
+                           and now - it.get('t_at', 0) > (0 if not it.get('t_try') else 1800)], key=lambda x: x.get('t_try', 0))[:6]
         if not todo:
             break
-        got = {it['id']: code_title(it['codes'][0]) for it in todo}
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as ex:
+            got = dict(zip([it['id'] for it in todo], ex.map(lambda it: code_lookup(it['codes'][0]), todo)))
         with _codes_lock:
             d = codes_load()
             for it in d['items']:
                 if it['id'] in got:
-                    it['title'] = got[it['id']]
-                    if not it['title']:
+                    t, th, why = got[it['id']]
+                    it['title'] = t
+                    if th and not it.get('thumb'):
+                        it['thumb'] = th
+                    if not t:
                         it['t_try'] = it.get('t_try', 0) + 1
+                        it['t_at'] = time.time()
+                        it['t_why'] = why
             codes_fill_ko(d, 8)
             codes_save(d)
     with _codes_lock:
