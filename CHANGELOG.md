@@ -1,5 +1,10 @@
 # 변경 기록
 
+## 화면 15.0
+- 🔥 지금 뜨는: 9곳을 '오늘' 주소로 (실측으로 오늘 목록이 따로 있고 지금 목록과 다른 곳만)
+  - XVideos 첫 화면 · XNXX /hits/ · YouPorn 오늘 많이 본 · PornTrex 오늘 인기 · ZBPorn·XAsiat·KissJAV 오늘 많이 본 · 4tube 24시간 · Javtiful 오늘
+  - 실측: 51곳 중 42곳 · 1,312개
+
 ## 화면 14.9 · 서버 5.0
 - 🎬 우리 플레이어(장면 이동·±10/30초·이어보기·장면 그림·끝나면 다음)에 RedTube·YouPorn·Tube8·TNAFlix 추가 → 모두 7곳 (+ Eporner 이동만)
   - RedTube·YouPorn·Tube8: 화질 목록에서 720p 이하 중 가장 큰 것 · 이 CDN은 Referer가 있어야 줘서 서버가 중계(/vproxy · 그 세 CDN 주소만 · 탐색(Range) 그대로)
