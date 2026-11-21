@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '3.4'
+SERVER_VERSION = '5.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -66,6 +66,18 @@ def thumb_of(a, keys=THUMB_ATTRS):
     return ''
 
 
+# 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
+PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url')
+
+
+def pv_of(a):
+    for k in PV_KEYS:
+        v = (a.get(k) or '').strip()
+        if '.mp4' in v and '.av1.' not in v:
+            return v
+    return ''
+
+
 class P(HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
@@ -75,6 +87,7 @@ class P(HTMLParser):
         self.stack = []          # open <a> hrefs
         self.bg = ''             # 2.9: 바로 앞 칸의 background-image (썸네일이 링크 밖 배경으로 깔린 사이트용)
         self.lab = ''            # 3.0: 바로 앞 칸(article 등)의 aria-label · data-title (제목이 링크 밖에 있는 사이트용)
+        self.pvp = ''            # 3.9: 링크 앞 칸에 붙은 움직이는 미리보기
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -83,6 +96,13 @@ class P(HTMLParser):
             self.bg = urljoin(self.base, m.group(1))
         if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
             self.lab = a.get('data-title') or a.get('aria-label')
+        pv = pv_of(a)
+        if pv and tag != 'a':
+            if self.stack and self.stack[-1]:
+                it0 = self.get(self.stack[-1])
+                it0['pv'] = it0['pv'] or urljoin(self.base, pv)
+            else:
+                self.pvp = urljoin(self.base, pv)
         if tag == 'a':
             href = a.get('href') or ''
             full = urljoin(self.base, href) if href and not href.startswith(('javascript', '#', 'mailto')) else ''
@@ -93,6 +113,9 @@ class P(HTMLParser):
                 it = self.get(full)
                 if bg and not it['bg']:
                     it['bg'] = bg
+                if not it['pv'] and (pv or self.pvp):
+                    it['pv'] = urljoin(self.base, pv) if pv else self.pvp
+                self.pvp = ''
                 if not it['thumb']:                      # 3.0: 링크 자체에 붙은 썸네일 (data-poster 등)
                     v = thumb_of(a, THUMB_SURE)
                     if v:
@@ -133,7 +156,7 @@ class P(HTMLParser):
 
     def get(self, href):
         if href not in self.items:
-            self.items[href] = {'href': href, 'title': '', 'thumb': '', 'dur': '', 'text': '', 'bg': ''}
+            self.items[href] = {'href': href, 'title': '', 'thumb': '', 'dur': '', 'text': '', 'bg': '', 'pv': ''}
             self.order.append(href)
         return self.items[href]
 
@@ -159,8 +182,15 @@ def json_items(html_text, base):
         dm = re.search(r'"duration"\s*:\s*(\d+)', seg)
         if href and thumb and len(title) >= 4:
             s_ = int(dm.group(1)) if dm else 0
-            out.append({'href': urljoin(base, href), 'title': H.unescape(title)[:140], 'thumb': urljoin(base, thumb),
-                        'dur': (f'{s_ // 3600}:{s_ % 3600 // 60:02d}:{s_ % 60:02d}' if s_ >= 3600 else f'{s_ // 60}:{s_ % 60:02d}') if s_ else ''})
+            o = {'href': urljoin(base, href), 'title': H.unescape(title)[:140], 'thumb': urljoin(base, thumb),
+                 'dur': (f'{s_ // 3600}:{s_ % 3600 // 60:02d}:{s_ % 60:02d}' if s_ >= 3600 else f'{s_ // 60}:{s_ % 60:02d}') if s_ else ''}
+            try:
+                pv = next((dec(v) for v in (get('trailerFallbackUrl'), get('trailerURL'), get('previewFallbackUrl')) if v and '.mp4' in v and '.av1.' not in v), '')
+            except Exception:
+                pv = ''
+            if pv:
+                o['pv'] = urljoin(base, pv)
+            out.append(o)
     return out
 
 
@@ -200,7 +230,10 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         if d and d.isdigit():
             s = int(d); d = f'{s // 60}:{s % 60:02d}'
         https = lambda x: 'https://' + x[7:] if x.startswith('http://') else x   # 섞인 http 링크도 https로
-        out.append({'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d})
+        o = {'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d}
+        if it['pv']:
+            o['pv'] = https(it['pv'])
+        out.append(o)
         if len(out) >= limit:
             break
     return out
@@ -558,6 +591,41 @@ def find_mirror(url):
     return res
 
 
+# 5.2: 🔧 검색 주소 고치기 — 사이트는 살아 있는데 검색이 안 될 때, 같은 주소에서 흔히 쓰는 검색 주소 모양을 시험
+SEARCH_SHAPES = ['/search/{q}/', '/search/{q}', '/?s={q}', '/search?q={q}', '/search?query={q}', '/search?search={q}', '/search?k={q}',
+                 '/?k={q}', '/videos/{q}', '/search/video/?s={q}', '/search/videos/{q}', '/tags/{q}/', '/en/search/{q}', '/search?keyword={q}', '/?search={q}', '/video/search?search={q}', '/ja/search/{q}']
+
+
+def repair_search(base, word='sex'):
+    from concurrent.futures import ThreadPoolExecutor
+    sp = urlsplit(base)
+    if sp.scheme != 'https' or not sp.hostname or not host_ok(base):
+        return {'ok': []}
+    root = f'https://{sp.hostname}'
+    def one(shape):
+        u = root + shape.replace('{q}', urllib.parse.quote(word))
+        try:
+            r = judge(u)
+        except Exception:
+            return None
+        n = len(r.get('items') or [])
+        if r.get('st') != 'yes' or n < 6:
+            return None
+        # 아무 말이나 넣어도 첫 화면을 보여주는 모양은 가짜 → 없는 말로 한 번 더: 결과가 없거나 거의 다르면 진짜 검색
+        try:
+            r2 = judge(root + shape.replace('{q}', 'qzxvkjwplm'))
+        except Exception:
+            return None
+        a = {i['href'] for i in r.get('items') or []}; b = {i['href'] for i in r2.get('items') or []}
+        if r2.get('st') == 'yes' and len(b) >= 6 and len(a & b) / max(1, len(b)) > 0.3:
+            return None
+        return (shape, n)
+    with ThreadPoolExecutor(6) as ex:
+        got = [x for x in ex.map(one, SEARCH_SHAPES) if x]
+    got.sort(key=lambda x: -x[1])
+    return {'ok': [{'search': '{base}' + sh, 'n': n} for sh, n in got[:3]]}
+
+
 # ── 3.4: 연결 재사용 ──
 # 검색 한 번에 같은 사이트(XVideos·Eporner 등)를 여러 번 부름 → 매번 새로 연결(암호화 인사)하던 것을 사이트마다 열린 연결을 다시 씀
 # 실측: 같은 사이트 6번 4.03초 → 1.43초. 문제가 생기면 예전 방식(urllib)으로 받음
@@ -803,7 +871,9 @@ JS_SAFE = "-_.!~*'()"   # 화면(encodeURIComponent)과 같은 방식으로 인�
 
 # 나라 표시 말은 빼지 않음 (빼면 그 나라 칸의 뜻이 없어짐)
 KEEP_WORDS = {'brazilian', 'colombian', 'mexican', 'czech', 'russian', 'ukrainian', 'thai', 'vietnamese', 'pinay', 'japanese', 'chinese', 'korean',
-              'uncensored', '国产', '日本', 'ไทย', 'việt', 'nam', '無修正'}
+              '国产', '日本', 'ไทย', 'việt', 'nam', 'uncensored', '無修正', '流出'}   # 3.7: 노모·流出은 필터라 절대 안 뺌
+# 3.6: 강도 꾸밈말 — ✂ 때 이것부터 뺌 (주제 말은 지킴)
+DROP_FIRST = {'hardcore', 'rough', 'ハード', '激しい', '激烈', '重口', 'sex', 'fuck', 'fucking', 'porn', 'セックス', '做爱'}   # 강도 말 · 어디에나 붙는 말
 
 
 def shorter(url, w, keep=None):
@@ -816,6 +886,11 @@ def shorter(url, w, keep=None):
     for f in forms:
         enc = f(words)
         if enc and enc in url:
+            mods = [x for x in words if x.lower() in DROP_FIRST]
+            if mods and keep is None and len(words) > len(mods):   # 0단계: 꾸밈말만 다 빼기 (주제 말은 그대로)
+                core = [x for x in words if x.lower() not in DROP_FIRST]
+                first = url.replace(enc, f(core), 1)
+                return [first] + [url.replace(enc, f(words[:i] + words[i + 1:]), 1) for i, x in enumerate(words) if x.lower() not in KEEP_WORDS and x.lower() not in DROP_FIRST][:3]
             fixed = [x for x in words if x.lower() in KEEP_WORDS]
             free = [i for i, x in enumerate(words) if x.lower() not in KEEP_WORDS]
             if len(free) < 2:
@@ -846,13 +921,462 @@ def check(url, ctl, orig=False, w=''):
             with ThreadPoolExecutor(len(alts)) as ex:
                 got = [(a, r2) for a, r2 in zip(alts, ex.map(cached_judge, alts)) if r2['st'] == 'yes']
             if got:
-                a, r2 = max(got, key=lambda x: len(x[1].get('items', [])))
+                # 꾸밈말이 있었으면 '꾸밈말만 뺀 검색'(맨 앞 후보)이 5개 이상일 때 그걸 씀 — 주제 말을 지키려고
+                first_ok = keep is None and any(x.lower() in DROP_FIRST for x in w.split()) and got[0][0] == alts[0] and len(got[0][1].get('items', [])) >= 5
+                a, r2 = got[0] if first_ok else max(got, key=lambda x: len(x[1].get('items', [])))
                 return {**r2, 'alt': a}
     # '없음' 판정은 대조 검색(흔한 단어)이 '있음'으로 나올 때만 믿음
     # → 사이트 주소 형식이 바뀌었거나 봇 차단으로 404가 나는 경우를 '없음'으로 잘못 숨기지 않게
     if res['st'] == 'no' and ctl and ctl != url and host_ok(ctl):
         if cached_judge(ctl)['st'] != 'yes':
             return {'st': 'unk', 'why': 'control-failed'}
+    return res
+
+
+# ── 3.5: 🗂 품번 모음 — X(트위터) 제작사 계정 글에서 품번·제목·발매일을 모음 ──
+# 로그인 없이 계정 첫 화면에서 최근 글 번호(약 5개)를 읽고, 글마다 공개 임베드용 주소로 내용을 받음.
+# 한 시간마다 자동 (서버가 켜져 있는 동안) + 화면에서 '지금 새로고침'. 가져오는 곳은 x.com · cdn.syndication.twimg.com 고정
+CODES_FILE = os.path.join(ROOT, 'codes.json')
+CODES_EVERY = 3600
+_codes_lock = threading.Lock()
+ACC_RE = re.compile(r'^[A-Za-z0-9_]{1,15}$')
+CODE_TXT = re.compile(r'\b([A-Z]{2,6})-?(\d{3,5})\b')
+
+
+def codes_load():
+    try:
+        d = json.load(open(CODES_FILE, encoding='utf-8'))
+    except Exception:
+        d = {}
+    d.setdefault('accounts', ['toyohikofficial'])
+    d.setdefault('items', [])
+    d.setdefault('at', 0)
+    d.setdefault('kinds', {})   # 4.0: 계정 성격 — 'new' 신규 위주 · 'pop' 인기·리뷰
+    return d
+
+
+def codes_save(d):
+    tmp = CODES_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, CODES_FILE)
+
+
+def cid_to_code(cid):
+    # FANZA 상품 번호 → 품번: h_1293pqj004 → PQJ-004 · btbr00002 → BTBR-002
+    c = re.sub(r'^(?:h_\d+|\d+)', '', cid.lower())
+    m = re.match(r'([a-z]{2,8})(\d{2,6})', c)
+    return f'{m.group(1).upper()}-{int(m.group(2)):03d}' if m else ''
+
+
+def parse_post(acc, pid, d):
+    text = d.get('text') or ''
+    urls = [u.get('expanded_url') or '' for u in (d.get('entities') or {}).get('urls', [])]
+    codes, link = [], ''
+    for u in urls:
+        m = re.search(r'(?:cid=|[?&]id=)([a-z0-9_]+)', u)
+        if m and ('dmm.co.jp' in u or 'fanza' in u):
+            c = cid_to_code(m.group(1))
+            if c and c not in codes:
+                codes.append(c); link = link or u
+    for a, n in CODE_TXT.findall(text):
+        c = f'{a}-{int(n):03d}'
+        if c not in codes:
+            codes.append(c)
+    brackets = re.findall(r'【([^】]+)】', text)
+    label = ''
+    if brackets and re.search(r'最新作|発売|情報|配信', brackets[0]):
+        label = brackets.pop(0).split('・')[0]
+    title = brackets[0] if brackets else re.sub(r'https?://\S+', '', text).strip().split('\n')[0][:80]
+    dates = re.findall(r'(\d{1,2}/\d{1,2})\s*([^\s/]*(?:発売|配信)[^\s/]*)', text)
+    return {'id': pid, 'acc': acc, 'at': d.get('created_at', ''), 'label': label, 'title': title, 'codes': codes,
+            'link': link, 'dates': [' '.join(x) for x in dates][:3], 'text': text[:400]}
+
+
+def codes_refresh(force=False):
+    with _codes_lock:
+        d = codes_load()
+        if not force and time.time() - d['at'] < CODES_EVERY:
+            if any(not (it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3) for it in d['items'][:50]) and codes_fill_ko(d, 5):
+                codes_save(d)   # 예전에 모은 글도 설명 채우기 (조금씩)
+            return d, 0
+        seen = {it['id'] for it in d['items']}
+        added = 0
+        for acc in d['accounts']:
+            if not ACC_RE.match(acc):
+                continue
+            try:
+                code, h, _ = fetch('https://x.com/' + acc)
+            except Exception:
+                continue
+            ids = sorted(set(re.findall(r'/%s/status/(\d{10,25})' % re.escape(acc), h, re.I)), reverse=True)[:10]
+            for pid in ids:
+                if pid in seen:
+                    continue
+                try:
+                    c2, body, _ = fetch(f'https://cdn.syndication.twimg.com/tweet-result?id={pid}&token=a&lang=ja')
+                    post = json.loads(body) if c2 == 200 else None
+                except Exception:
+                    post = None
+                if not post or not post.get('text'):
+                    continue
+                d['items'].insert(0, parse_post(acc, pid, post)); seen.add(pid); added += 1
+        d['items'] = sorted(d['items'], key=lambda x: x.get('at', ''), reverse=True)[:3000]
+        d['at'] = time.time()
+        codes_fill_ko(d)
+        codes_save(d)
+        return d, added
+
+
+# 작품 한 줄 한글 설명 (제목 번역) — 구글 번역 → 안 되면 MyMemory · 한 번 번역하면 codes.json에 저장
+# 학교·교복·어린 여자를 떠올리게 하는 제목은 설명을 만들지 않음 (보이는 건 거르는 말 기준 그대로)
+KO_SKIP_MINOR = re.compile(r'J系|ＪＫ|\bJK\b|女子校生|女子高生|女子学生|学生|生徒|制服|メスガキ|ロリ|少女|幼|児童|園児|ランドセル|小[○●〇◯]?生|中[○●〇◯]?生|女子[○●〇◯]生|J[○●〇◯]|女子校|学園|教室|放課後|部活|修学旅行|保健室|担任|教え子|teacher and student|classroom|school ?girl|student|high ?school|\bloli|little girl|\bchild|\bminor\b', re.I)
+# 4.6: 비동의·가족(의붓 포함) 설정 제목도 한글 설명을 만들지 않음 → 화면에 '✏ 직접 입력 필요'
+KO_SKIP_NONCON = re.compile(r'レイプ|レ[●○〇◯]プ|強姦|輪姦|輪[●○〇◯]|凌辱|陵辱|鬼畜|監禁|拉致|痴漢|痴[●○〇◯]|睡眠|昏睡|泥酔|催眠|洗脳|脅迫|弱みを握|\brap(?:e|ed|ing)\b|forced(?! orgasm)|non ?consent|molest|abduct|kidnap|hypno|drugged|unconscious|asleep|blackmail', re.I)
+KO_SKIP_FAMILY = re.compile(r'近親|義母|義父|義姉|義妹|義兄|義弟|継母|継父|実母|実父|実姉|実妹|実兄|実弟|母親|お母さん|息子|娘|姉妹|姉弟|兄妹|叔母|伯母|叔父|伯父|甥|姪|連れ子|\bstep ?(?:mom|mother|dad|father|sister|sis|brother|bro|daughter|son|family)|\bincest\b|\bmother\b|\bdaughter\b|\bsister\b|\bfather\b|\bbrother\b|\baunt\b|\buncle\b|\bcousin\b|\bniece\b|\bnephew\b|in[- ]law', re.I)
+
+
+class _Skip:
+    @staticmethod
+    def search(t):
+        return KO_SKIP_MINOR.search(t) or KO_SKIP_NONCON.search(t) or KO_SKIP_FAMILY.search(t)
+
+
+KO_SKIP = _Skip()
+
+
+# 번역기가 어색하게 옮기는 업계 말 바로잡기 (일본어 → 미리 바꿈 · 한국어 → 뒤에서 바꿈)
+JA_FIX = {'ボテ腹': '大きなお腹の', '肉便器': '精液便所', '膣出し': '中出し', '種付け': '中出し', 'ハメ撮り': 'POV撮影', '寝取られ': 'NTR', 'イラマ': 'ディープスロート'}
+KO_FIX = {'고기 변기': '육변기', '고기변기': '육변기', '정액 변소': '육변기', '질 내 사정': '질내사정', '질내 사정': '질내사정', '내사정': '질내사정', '질질내사정': '질내사정'}
+
+
+def ko_fix(out):
+    for a, b in KO_FIX.items():
+        out = out.replace(a, b)
+    return out
+
+
+def ko_line(text):
+    for a, b in JA_FIX.items():
+        text = text.replace(a, b)
+    text = re.sub(r'\s+', ' ', text).strip()[:200]
+    if not text:
+        return ''
+    q = urllib.parse.quote(text)
+    try:
+        c, body, _ = fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ko&dt=t&q=' + q)
+        if c == 200 and body.lstrip().startswith('['):
+            out = ''.join(seg[0] for seg in json.loads(body)[0] if seg and seg[0]).strip()
+            if out:
+                return ko_fix(out)[:120]
+    except Exception:
+        pass
+    try:
+        src_l = 'ja' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text) else 'en'
+        c, body, _ = fetch(f'https://api.mymemory.translated.net/get?langpair={src_l}|ko&q=' + q)
+        if c == 200:
+            out = (json.loads(body).get('responseData') or {}).get('translatedText') or ''
+            if out and 'MYMEMORY WARNING' not in out and 'QUERY LENGTH' not in out:
+                return ko_fix(H.unescape(out).strip())[:120]
+    except Exception:
+        pass
+    return ''
+
+
+AUTO_KO = True    # 4.6: 자동 한글 설명 다시 켬 (사용자 선택) · 아래 KO_SKIP 제목은 설명 안 만들고 사용자가 ✏ 직접 씀
+
+
+def codes_fill_ko(d, limit=15):
+    if not AUTO_KO:
+        return 0
+    # 설명이 없는 글만 · 한 번에 limit개까지 (서버가 켜져 있으면 다음 번에 이어서)
+    n = 0
+    for it in d['items']:
+        if n >= limit:
+            break
+        if it.get('ko') or it.get('ko_skip') or it.get('ko_try', 0) >= 3 or not it.get('title'):
+            continue
+        if KO_SKIP.search(it.get('title', '')):
+            it['ko_skip'] = 1
+            continue
+        it['ko'] = ko_line(it.get('title', ''))
+        if not it['ko']:
+            it['ko_try'] = it.get('ko_try', 0) + 1
+        n += 1
+    return n
+
+
+# 4.2: ✍ 품번 직접 추가 — 제목은 JAV 사이트에서 찾아서(영어 BestJavPorn → 일본어 AV01) 한글로 번역
+TITLE_SRC = ('https://www.bestjavporn.com/?s={c}', 'https://www.av01.media/jp/search?q={c}')
+TITLE_JUNK = re.compile(r'\[[^\]]*\]|【[^】]*】|uncensored|leaked|english sub\w*|chinese sub\w*|\bsub(?:bed|title)?\b', re.I)
+
+
+def norm_code(c):
+    c = c.strip().upper().replace('_', '-')
+    m = re.match(r'^FC2[- ]?(?:PPV[- ]?)?(\d{5,8})$', c)
+    if m:
+        return 'FC2-PPV-' + m.group(1)
+    m = re.match(r'^(91K?CM|[A-Z]{2,8})-?(\d{2,6})$', c)   # 5.1: 91CM-123 (91制片厂)
+    return f'{m.group(1)}-{m.group(2)}' if m else ''
+
+
+# 5.1: 중화권 제작사 품번 — 제목을 찾을 곳이 마땅치 않아서, 못 찾아도 지우지 않음 (✏ 직접 쓰기)
+CN_CODE = re.compile(r'^(?:MD|MDX|MDL|MDSR|MSD|MAD|MDAG|MDWP|MDHS|PMC|PME|PMS|PMX|PMTC|TMW|TMG|TMP|TML|TMY|XKG|XKVP|XKQP|XK|JDBC|JDSY|JDXYX|JD|91CM|91KCM)-', re.I)
+
+
+_javdb_lock = threading.Lock()
+_javdb_last = [0.0]
+JAVDB_ITEM = re.compile(r'<div class="video-title">\s*<strong>([^<]+)</strong>\s*([^<]+)</div>')
+
+
+def javdb_title(code):
+    # 4.4: JavDB — 품번·일본어 제목이 따로 있어서 정확함 · 빨리 여러 번 부르면 잠깐 막아서 4초 간격
+    with _javdb_lock:
+        wait = 4 - (time.time() - _javdb_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        _javdb_last[0] = time.time()
+        try:
+            c, h, _ = fetch('https://javdb.com/search?q=' + urllib.parse.quote(code) + '&f=all')
+        except Exception:
+            return None
+    if c != 200:
+        return None
+    key = re.sub(r'[-_ ]', '', code).lower()
+    for m in JAVDB_ITEM.finditer(h):
+        if re.sub(r'[-_ ]', '', m.group(1)).lower() == key:
+            t = re.sub(r'\s+', ' ', H.unescape(m.group(2))).strip()
+            cv = re.findall(r'<img[^>]+src="(https?://[^"]+)"', h[max(0, m.start() - 900):m.start()])   # 4.8: 바로 앞 표지
+            return (re.sub(r'\s*(?:（ブルーレイディスク）|生写真\d+枚付き|\(Blu-ray\))', '', t).strip() or '', cv[-1] if cv else '')
+    return ('', '')
+
+
+def code_lookup(code):
+    # 4.7: (제목, 표지, 막힌 이유) — BestJavPorn·AV01을 같이 물어보고 없으면 JavDB
+    from concurrent.futures import ThreadPoolExecutor
+    key = re.sub(r'[-_ ]', '', code).lower()
+    q = urllib.parse.quote(code)
+    def one(tpl):
+        try:
+            return cached_judge(tpl.format(c=q))
+        except Exception:
+            return {'st': 'unk'}
+    with ThreadPoolExecutor(len(TITLE_SRC)) as ex:
+        res = list(ex.map(one, TITLE_SRC))
+    for r in res:
+        for it in r.get('items') or []:
+            if key in re.sub(r'[-_ ]', '', it['title'] + it['href']).lower():
+                t = re.sub(re.escape(code), ' ', it['title'], flags=re.I)
+                t = re.sub(r'\s+', ' ', TITLE_JUNK.sub(' ', t)).strip(' -—|:')
+                if len(t) >= 4:
+                    return t, it.get('thumb', ''), ''
+    jt = javdb_title(code)
+    if jt and jt[0]:
+        return jt[0], jt[1], ''
+    why = 'geo' if any(r.get('why') in ('geo', 'blocked') for r in res) and jt is None else ''
+    return '', '', why
+
+
+def code_title(code):
+    return code_lookup(code)[0]
+
+
+def codes_add_manual(codes, grp):
+    with _codes_lock:
+        d = codes_load()
+        have = {c for it in d['items'] for c in it.get('codes', [])}
+        n = 0
+        for raw in codes:
+            c = norm_code(raw)
+            if not c or c in have:
+                continue
+            d['items'].insert(0, {'id': 'm:' + c, 'acc': grp, 'manual': 1, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'label': '', 'title': '',
+                                  'codes': [c], 'link': '', 'dates': [], 'text': ''})
+            have.add(c); n += 1
+        codes_save(d)
+    threading.Thread(target=codes_fill_manual, daemon=True).start()
+    return n
+
+
+_fill_busy = [False]
+
+
+def codes_fill_manual():
+    if _fill_busy[0]:
+        return
+    _fill_busy[0] = True
+    try:
+        _codes_fill_manual()
+    finally:
+        _fill_busy[0] = False
+
+
+def _codes_fill_manual():
+    # 제목 찾기 → 번역 (조금씩 저장해서 화면에서 바로 보이게)
+    for _ in range(60):
+        with _codes_lock:
+            d = codes_load()
+            now = time.time()
+            # 4.7: 한 번도 안 찾아본 것부터 · 못 찾은 건 30분 뒤에 다시 (전에는 같은 4개만 계속 다시 찾아서 아래 것들이 안 됐음)
+            todo = sorted([it for it in d['items'] if (it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2
+                           and now - it.get('t_at', 0) > (0 if not it.get('t_try') else 600))
+                           or (it.get('title') and not it.get('thumb') and not it.get('th_try') and it.get('codes'))],
+                          key=lambda x: (bool(x.get('title')), x.get('t_try', 0)))[:6]
+        if not todo:
+            break
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as ex:
+            got = dict(zip([it['id'] for it in todo], ex.map(lambda it: code_lookup(it['codes'][0]), todo)))
+        with _codes_lock:
+            d = codes_load()
+            for it in d['items']:
+                if it['id'] in got:
+                    t, th, why = got[it['id']]
+                    if it.get('title'):        # 표지만 찾던 것
+                        it['th_try'] = 1
+                    else:
+                        it['title'] = t
+                    if th and not it.get('thumb'):
+                        it['thumb'] = th
+                    if not it.get('title'):
+                        it['t_try'] = it.get('t_try', 0) + 1
+                        it['t_at'] = time.time()
+                        it['t_why'] = why
+            # 4.8: 직접 추가했는데 두 번 찾아도 없는 품번은 지움 (사이트가 막혀서 못 찾은 건 남김 → VPN 켜면 다시)
+            d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 2 and it.get('t_why') != 'geo' and not CN_CODE.match((it.get('codes') or [''])[0]))]
+            codes_fill_ko(d, 8)
+            codes_save(d)
+    with _codes_lock:
+        d = codes_load()
+        if codes_fill_ko(d, 40):
+            codes_save(d)
+
+
+def codes_view(d):
+    # 거르는 말(HIDE_TITLE)에 걸리는 글은 화면에 안 보냄 — 미리보기와 같은 기준
+    items = [it for it in d['items'] if not HIDE_TITLE.search(it.get('title', '') + ' ' + it.get('text', ''))]
+    # 4.0: 같은 품번은 하나로 (여러 계정이 올렸으면 계정을 모두 적고, 설명·링크·발매일은 있는 것으로 채움)
+    merged, by = [], {}
+    for it in items:
+        key = it['codes'][0] if it.get('codes') else 'id:' + it['id']
+        if key in by:
+            m = by[key]
+            if it['acc'] not in m['accs']:
+                m['accs'].append(it['acc'])
+            for k in ('ko', 'link', 'label', 'memo'):
+                if not m.get(k) and it.get(k):
+                    m[k] = it[k]
+            m['dates'] = m.get('dates') or it.get('dates') or []
+            continue
+        m = {**it, 'accs': [it['acc']]}
+        by[key] = m; merged.append(m)
+    return {'accounts': d['accounts'], 'kinds': d.get('kinds', {}), 'at': d['at'], 'items': merged, 'hid': len(d['items']) - len(items), 'dup': len(items) - len(merged)}
+
+
+def codes_loop():
+    while True:
+        try:
+            codes_refresh()
+        except Exception:
+            pass
+        time.sleep(600)   # 10분마다 깨어나서 한 시간 지났으면 새로 읽음
+
+
+# 4.1: 🎬 영상 파일 주소 — 우리 플레이어로 재생해서 장면 이동·±10초·이어보기·끝나면 다음
+#   실측: XVideos·XNXX(mp4), XHamster(HLS)는 재생·이동 됨 / Pornhub HLS는 조각을 막아서 안 됨 → 그 외 사이트는 지금처럼 임베드
+SRC_RULES = [
+    (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
+    (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
+]
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+_src_cache = OrderedDict()
+
+
+def video_src(url):
+    host = (urlsplit(url).hostname or '').lower()
+    rules = next((r for hre, r in SRC_RULES if hre.search(host)), None)
+    if not rules or not host_ok(url):
+        return {'st': 'no'}
+    hit = _src_cache.get(url)
+    if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
+        return hit[1]
+    try:
+        code, html_, _ = fetch(url)
+    except Exception:
+        return {'st': 'err'}
+    out = {'st': 'no'}
+    for kind, rx in rules:
+        if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
+            cands = sorted({x.replace('&amp;', '&') for x in rx.findall(html_)}, key=lambda x: -int(re.search(r'-(\d+)p\.mp4', x).group(1)))
+            if cands:
+                out = {'st': 'ok', 'kind': 'mp4', 'src': cands[0]}
+                break
+            continue
+        m = rx.search(html_.replace('\\/', '/'))
+        if not m:
+            continue
+        if kind == 'phmp4':   # 화질 목록(JSON) → 720p 이하 중 가장 큰 것 → 서버 중계 주소
+            try:
+                c2, body, _ = fetch(urljoin(url, m.group(1)))
+                lst = [x for x in json.loads(body) if x.get('format') == 'mp4' and x.get('videoUrl')]
+                q = lambda x: int(re.sub(r'\D', '', str(x.get('quality', '0'))) or 0)
+                pick = max([x for x in lst if q(x) <= 720] or lst, key=q)
+                ref = f'{urlsplit(url).scheme}://{urlsplit(url).hostname}/'
+                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(pick['videoUrl'], safe='') + '&r=' + urllib.parse.quote(ref, safe='')}
+            except Exception:
+                out = {'st': 'no'}
+            break
+        out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        break
+    _src_cache[url] = (time.time(), out)
+    while len(_src_cache) > 200:
+        _src_cache.popitem(last=False)
+    return out
+
+
+# 4.9: 🏷 영상 페이지의 태그·카테고리 (제목에 없는 무수정·장면 정보를 잡으려고)
+TAG_HREF = re.compile(r'/(?:tags?|categor(?:y|ies)|genres?|keywords?|search/tag|c)/[^"\'#?]{1,60}', re.I)
+_tag_cache = OrderedDict()
+
+
+def video_tags(url):
+    if not host_ok(url):
+        return {'st': 'no', 'tags': []}
+    hit = _tag_cache.get(url)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    try:
+        code, h, _ = fetch(url)
+    except Exception:
+        return {'st': 'err', 'tags': []}
+    tags = []
+    # 사이트 메뉴(카테고리 목록·머리·바닥) 링크는 빼고, 영상 제목(<h1>) 뒤 ~ 바닥(<footer>) 앞만
+    i = h.find('<h1')
+    body = h[i if i >= 0 else 0:]
+    j = body.find('<footer')
+    body = body[:j] if j > 0 else body
+    body = re.sub(r'<(nav|header|aside)\b.*?</\1>', ' ', body, flags=re.S | re.I)
+    body = re.sub(r'<ul\b[^>]*class="[^"]*(?:menu|nav|dropdown|sidebar)[^"]*".*?</ul>', ' ', body, flags=re.S | re.I)
+    for m in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', body, re.S | re.I):
+        href, inner = m.group(1), re.sub(r'<[^>]+>', ' ', m.group(2))
+        t = re.sub(r'\s+', ' ', H.unescape(inner)).strip()
+        if TAG_HREF.search(href) and 1 < len(t) <= 40 and not re.match(r'^\d+$', t) and t.lower() not in ('tags', 'categories', 'more', 'all', '+'):
+            if t not in tags:
+                tags.append(t)
+        if len(tags) >= 30:
+            break
+    # 페이지 안 JSON 태그 (XHamster 등)
+    for m in re.finditer(r'"(?:tags|categories)"\s*:\s*\[([^\]]{0,4000})\]', h):
+        for n in re.findall(r'"(?:name|title|label)"\s*:\s*"([^"]{2,40})"', m.group(1)):
+            n = H.unescape(n)
+            if n not in tags:
+                tags.append(n)
+    res = {'st': 'ok' if code == 200 else 'unk', 'tags': tags[:30]}
+    _tag_cache[url] = (time.time(), res)
+    while len(_tag_cache) > 500:
+        _tag_cache.popitem(last=False)
     return res
 
 
@@ -893,6 +1417,70 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_bytes('image/png', _icons[n], 'max-age=86400')
         if p.path in STATIC:
             return self.send_bytes(*STATIC[p.path])
+        if p.path == '/codes':   # 🗂 품번 모음 · ?refresh=1 지금 새로 읽기 · ?add=계정 / ?del=계정
+            qs = urllib.parse.parse_qs(p.query)
+            add, rm = (qs.get('add') or [''])[0].lstrip('@'), (qs.get('del') or [''])[0].lstrip('@')
+            addc = (qs.get('addcodes') or [''])[0]   # 4.2: 품번 직접 추가 (쉼표·줄바꿈) · grp=묶음 이름
+            if addc:
+                grp = ((qs.get('grp') or [''])[0].strip() or '직접 추가')[:20]
+                n = codes_add_manual(re.split(r'[\s,]+', addc)[:300], grp)
+                d = codes_load()
+                return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': n}, ensure_ascii=False).encode())
+            memo_c = (qs.get('memo') or [''])[0]   # 4.3: ✏ 사용자가 직접 쓰는 설명 (빈 글이면 지움)
+            if memo_c:
+                txt = re.sub(r'\s+', ' ', (qs.get('text') or [''])[0]).strip()[:200]
+                with _codes_lock:
+                    d = codes_load(); c = norm_code(memo_c) or memo_c
+                    for it in d['items']:
+                        if c in it.get('codes', []):
+                            if txt:
+                                it['memo'] = txt
+                            else:
+                                it.pop('memo', None)
+                    codes_save(d)
+            if (qs.get('retry') or [''])[0] == '1':   # 4.8: 못 찾은 제목을 새 방법으로 한 번 더
+                with _codes_lock:
+                    d = codes_load()
+                    for it in d['items']:
+                        if it.get('manual') and not it.get('title'):
+                            it['t_try'] = 0; it['t_at'] = 0; it.pop('t_why', None)
+                    codes_save(d)
+                threading.Thread(target=codes_fill_manual, daemon=True).start()
+            if (qs.get('purge') or [''])[0] == '1':   # 4.8: 제목 못 찾은 직접 추가 품번 지금 지우기 (막혀서 못 찾은 것도)
+                with _codes_lock:
+                    d = codes_load()
+                    d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 1 and not CN_CODE.match((it.get('codes') or [''])[0]))]
+                    codes_save(d)
+            delc = (qs.get('delcode') or [''])[0]
+            if delc:
+                with _codes_lock:
+                    d = codes_load(); c = norm_code(delc) or delc
+                    d['items'] = [it for it in d['items'] if not (it.get('manual') and c in it.get('codes', []))]
+                    codes_save(d)
+            kind = (qs.get('kind') or [''])[0]   # 계정:new · 계정:pop · 계정: (지우기)
+            if kind and ':' in kind:
+                ka, kv = kind.split(':', 1)
+                with _codes_lock:
+                    d = codes_load()
+                    if ka in d['accounts']:
+                        if kv in ('new', 'pop'):
+                            d['kinds'][ka] = kv
+                        else:
+                            d['kinds'].pop(ka, None)
+                        codes_save(d)
+            if add or rm:
+                with _codes_lock:
+                    d = codes_load()
+                    if add and ACC_RE.match(add) and add not in d['accounts']:
+                        d['accounts'].append(add); d['at'] = 0
+                    if rm in d['accounts']:
+                        d['kinds'].pop(rm, None)
+                        d['accounts'].remove(rm); d['items'] = [it for it in d['items'] if it['acc'] != rm]
+                    codes_save(d)
+            d, added = codes_refresh(force=(qs.get('refresh') or [''])[0] == '1' or bool(add))
+            if any((it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2) or (it.get('title') and not it.get('thumb') and not it.get('th_try')) for it in d['items']) and not _fill_busy[0]:
+                threading.Thread(target=codes_fill_manual, daemon=True).start()   # 4.4: 못 찾은 제목 다시 (JavDB)
+            return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
         if p.path == '/info':
             sync_files()
             return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
@@ -900,6 +1488,17 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/repair':   # 5.2: 🔧 검색 주소 고치기
+            qs = urllib.parse.parse_qs(p.query)
+            return self.send_bytes('application/json', json.dumps(repair_search((qs.get('u') or [''])[0], (qs.get('w') or ['sex'])[0][:30])).encode())
+        if p.path == '/vproxy':   # 5.0: 영상 중계 (Referer가 필요한 CDN만)
+            return self.vproxy(urllib.parse.parse_qs(p.query))
+        if p.path == '/tags':   # 4.9: 🏷 영상 태그
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
+        if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            return self.send_bytes('application/json', json.dumps(video_src(u)).encode())
         if p.path == '/img':
             return self.proxy_img((urllib.parse.parse_qs(p.query).get('u') or [''])[0])
         if p.path != '/check':
@@ -935,6 +1534,37 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-cache')   # 업데이트가 바로 보이게
         super().end_headers()
 
+    def vproxy(self, qs):
+        u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
+        sp = urlsplit(u)
+        if sp.scheme != 'https' or not VPROXY_HOSTS.search(sp.hostname or '') or not re.match(r'^https://[a-z0-9.-]+/$', ref):
+            self.send_error(403); return
+        hdr = {'User-Agent': UA, 'Referer': ref}
+        if self.headers.get('Range'):
+            hdr['Range'] = self.headers['Range']
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=hdr), timeout=20)
+        except urllib.error.HTTPError as e:
+            self.send_error(e.code); return
+        except Exception:
+            self.send_error(502); return
+        self.send_response(r.status)
+        for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
+            if r.headers.get(k):
+                self.send_header(k, r.headers[k])
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except Exception:
+            pass
+        finally:
+            r.close()
+
     def send_bytes(self, ctype, data, cache='no-store'):
         self.send_response(200)
         self.send_header('Content-Type', ctype)
@@ -953,4 +1583,5 @@ if __name__ == '__main__':
             time.sleep(1)
     else:
         sys.exit(1)
+    threading.Thread(target=codes_loop, daemon=True).start()   # 3.5: 🗂 품번 모음 자동 새로고침
     srv.serve_forever()

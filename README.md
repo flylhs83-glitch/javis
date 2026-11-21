@@ -23,10 +23,14 @@
   - 일반인 사생활 유출(viral·skandal·หลุด·looted·국산 몰카류)이 중심이 아님 — 정식 작품·공연자(BJ 등)·계약 촬영은 됨
 - 버전은 작업을 끝내고 보낼 때만 0.1씩 올린다. 파일 이름은 고정.
 
+## 품번 모음 데이터
+서버가 `codes.json`(서버 파일 옆)에 저장함. 저장소에는 올리지 않음.
+
 ## 검사
 ```
 node tests/check_translate.js      # 번역 회귀 (기존 단어 번역이 바뀌었는지)
 python3 tests/check_filter.py       # 거르는 말이 합의 목록 그대로인지
+node tests/check_codes.js          # 품번 검색 규칙 (정확한 품번 · 무수정 제작사 예외 · 노모·流出·모자이크 제거 표시)
 ```
 의도한 번역 변경이면 `node tests/check_translate.js --update`로 기준값 갱신.
 
