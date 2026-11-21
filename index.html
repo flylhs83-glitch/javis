@@ -517,7 +517,7 @@
   .codes-acc { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }   /* v11.1: 🗂 품번 모음 */
   .codes-acc .acc { padding: 3px 10px; border-radius: 999px; background: #1a1a1a; border: 1px solid #444; font-size: 13px; }
   .codes-acc input { width: 9em; padding: 4px 8px; font-size: 13px; }
-  .code-row { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.45; }
+  .code-row { padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.45; position: relative; z-index: 0; }   /* v14.7: 표지가 검색줄 위로 올라오지 않게 */
   .code-row .cd { margin-right: 6px; padding: 2px 9px; border-radius: 8px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; font-weight: 700; font-size: 14px; }
   .clear-box { margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
   .lock-screen { position: fixed; inset: 0; z-index: 9999; background: #0b0d12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
@@ -537,8 +537,8 @@
   .code-row.compact .cd { font-size: 13px; padding: 1px 7px; }
   .code-row.compact .ko { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; margin-top: 3px; cursor: pointer; }
   .codes-more { width: 100%; margin: 8px 0; }
-  .code-row.has-cover { padding-left: 74px; min-height: 52px; }
-  .code-row .cover { position: absolute; left: 0; top: 8px; width: 66px; height: 44px; object-fit: cover; border-radius: 5px; background: #111; }
+  .code-row.has-cover { padding-left: 82px; min-height: 64px; }
+  .code-row .cover { position: absolute; left: 0; top: 8px; width: 74px !important; height: 52px !important; max-width: none; object-fit: cover; object-position: right center; border-radius: 6px; background: #111; z-index: 0; }   /* 앞표지(오른쪽)만 꽉 차게 */
   .codes-tools .cat-row { display: flex; gap: 6px; width: 100%; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
   .codes-tools .cat-row .lab { flex: none; font-size: 13px; padding: 5px 11px; }
   .code-row .cats { margin-left: 6px; font-size: 12px; }
@@ -549,7 +549,7 @@
   .code-row .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
   .code-row .acts button { padding: 2px 8px; font-size: 12px; }
   .code-detail { margin-top: 6px; padding: 8px; border-radius: 8px; background: #141922; font-size: 13px; line-height: 1.5; }
-  .code-detail .big-cover { display: block; width: 100%; max-width: 420px; border-radius: 8px; margin-bottom: 8px; background: #0d1016; }
+  .code-detail .big-cover { display: block; width: 100%; max-width: 420px; height: auto !important; border-radius: 8px; margin-bottom: 8px; background: #0d1016; }
   .code-detail pre { white-space: pre-wrap; font-family: inherit; color: var(--muted); margin: 6px 0; }
   .code-detail .links a { margin-right: 10px; }
   .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
@@ -2065,7 +2065,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.6', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.7', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8055,7 +8055,7 @@ let codesCat = '';
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
 let codesClicked = store.get('ms.codesClicked', {});
-let codesShow = 30, codesSrc = '', codesKey = '';   // v13.3: 30개씩 · 출처(계정·묶음)만 보기
+let codesShow = 30, codesSrc = '', codesKey = '', codesHidePending = store.get('ms.codesHidePending', false);   // v13.3: 30개씩 · 출처(계정·묶음)만 보기
 const codesOpenRows = new Set();                    // 펼친 줄
 const codePrefix = c => (c.match(/^[A-Z]+/) || [''])[0];
 const relKey = it => { const m = (it.dates || []).join(' ').match(/(\d{1,2})\/(\d{1,2})/); if (!m) return ''; const y = (it.at || '').slice(0, 4) || String(new Date().getFullYear()); return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`; };
@@ -8174,6 +8174,19 @@ setTimeout(async () => {
     $('trendBtn').querySelector('small').append(' · ', b);
   }
 }, 4000);
+// v14.7: 표지 그림을 다시 만들지 않고 재사용 (목록이 몇 초마다 새로 그려져서 그림이 받다가 끊기던 것)
+const _covers = new Map();
+function coverEl(url) {
+  const small = url.replace(/(jdbstatic\.com)\/covers\//, '$1/thumbs/');
+  let im = _covers.get(small);
+  if (!im) {
+    im = Object.assign(document.createElement('img'), { className: 'cover', referrerPolicy: 'no-referrer', alt: '', decoding: 'async' });
+    im.addEventListener('error', () => { if (!im.dataset.p) { im.dataset.p = 1; im.src = '/img?u=' + encodeURIComponent(small); } else im.style.visibility = 'hidden'; });
+    im.src = small; _covers.set(small, im);
+    if (_covers.size > 400) _covers.delete(_covers.keys().next().value);
+  }
+  return im;
+}
 function renderCodes() {
   if (!codesData) return;
   const kinds = codesData.kinds || {}, KN = { '': '구분 없음', new: '🆕 신규', pop: '⭐ 인기' };
@@ -8213,7 +8226,10 @@ function renderCodes() {
   const notFound = all.filter(x => x.manual && !x.title && (x.t_try || 0) >= 1).length;
   const purge = notFound ? (() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🗑 제목 못 찾은 ${notFound}개 지우기` });
     b.addEventListener('click', () => { if (confirm(`제목을 못 찾은 직접 추가 품번 ${notFound}개를 지울까요?`)) loadCodes('?purge=1'); }); return b; })() : null;
-  $('codesTools').replaceChildren(view, sel, hs, ...(purge ? [purge] : []), ...waits);
+  const pendN = all.filter(x => x.manual && !x.title).length;
+  const hp = pendN ? (() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (codesHidePending ? ' on' : ''), textContent: (codesHidePending ? '✓ ' : '') + `⏳ 찾는 중 ${pendN}개 숨기기` });
+    b.addEventListener('click', () => { codesHidePending = !codesHidePending; store.set('ms.codesHidePending', codesHidePending); renderCodes(); }); return b; })() : null;
+  $('codesTools').replaceChildren(view, sel, hs, ...(hp ? [hp] : []), ...(purge ? [purge] : []), ...waits);
   { const cc = new Map(CODE_CATS.map(([n]) => [n, 0])); for (const it of all) for (const n of codeCats(it)) cc.set(n, cc.get(n) + 1);
     if (codesCat && !cc.get(codesCat)) codesCat = '';
     const row = Object.assign(document.createElement('div'), { className: 'cat-row' });
@@ -8227,9 +8243,11 @@ function renderCodes() {
     && (!codesHideSeen || !it.codes.some(c => codesClicked[c]))
     && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc))
     && (!codesCat || codeCats(it).includes(codesCat)));
-  { const k = [q, codesLab, codesSrc, codesCat, codesSort, codesHideSeen].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
+  { const k = [q, codesLab, codesSrc, codesCat, codesSort, codesHideSeen, codesHidePending].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
+  if (codesHidePending) items = items.filter(it => !(it.manual && !it.title));
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
   else if (codesSort === 'label') items = [...items].sort((x, y) => (x.label || '~').localeCompare(y.label || '~') || (x.codes[0] || '').localeCompare(y.codes[0] || ''));
+  { const pend = it => it.manual && !it.title ? 1 : 0; items = items.map((it, i) => [it, i]).sort((a, b) => pend(a[0]) - pend(b[0]) || a[1] - b[1]).map(x => x[0]); }   // v14.7: 제목 찾는 중은 맨 아래
   $('codesList').replaceChildren(...(items.length ? items.slice(0, codesShow).map(it => {
     const rk = it.id, open = codesOpenRows.has(rk);
     const row = Object.assign(document.createElement('div'), { className: 'code-row' + (open ? '' : ' compact') });
@@ -8241,7 +8259,7 @@ function renderCodes() {
     const kn = (it.accs || [it.acc]).map(a => kinds[a]).find(Boolean);
     if (kn) row.append(Object.assign(document.createElement('span'), { className: 'kn', textContent: KN[kn] }));
     const [dk, dt] = codeDesc(it);
-    if (it.thumb && !codeSkipWhy(it)) { const im = Object.assign(document.createElement('img'), { className: 'cover', loading: 'lazy', referrerPolicy: 'no-referrer', alt: '' }); im.addEventListener('error', () => { if (!im.dataset.p) { im.dataset.p = 1; im.src = '/img?u=' + encodeURIComponent(it.thumb); } else im.remove(); }); im.src = it.thumb; row.append(im); row.classList.add('has-cover'); }   // v13.8: 작은 표지
+    if (it.thumb && !codeSkipWhy(it)) { row.append(coverEl(it.thumb)); row.classList.add('has-cover'); }   // v13.8: 작은 표지 (v14.7: 같은 그림을 다시 그리지 않음 · JavDB는 작은 그림)
     const tog = el => { el.addEventListener('click', () => { if (codesOpenRows.has(rk)) codesOpenRows.delete(rk); else codesOpenRows.add(rk); renderCodes(); }); return el; };
     row.append(tog(Object.assign(document.createElement('span'), { className: 'fold', textContent: open ? '▲' : '▼', title: open ? '접기' : '펼치기' })));
     if (it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko memo', textContent: '✏ ' + it.memo })));   // v13.1: 내가 쓴 설명이 맨 위
