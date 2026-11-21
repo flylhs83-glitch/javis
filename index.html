@@ -2084,7 +2084,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.9', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6266,6 +6266,9 @@ function resTargets() {
    깨진 사이트는 결과 확인·미리보기에서 건너뜀 (검색이 빨라짐) · 다음 확인에서 살아나면 다시 씀
    절반 넘게 '막힘'이면 VPN이 꺼진 것으로 보고 깨짐 표시를 하지 않음 */
 let health = store.get('ms.health', {}), healthAt = store.get('ms.healthAt', 0), healthRun = false;
+// v15.9: 🔧 자동으로 고친 검색 주소 (사이트 이름 → 검색 주소 모양) · 원래 모양은 _search0 에 둠
+let searchFix = store.get('ms.searchFix', {}), repairLog = store.get('ms.repairLog', []);
+for (const s of ALL_SITES) if (searchFix[s.name] && s.search) { s._search0 = s._search0 || s.search; s.search = searchFix[s.name]; }
 const HEALTH_MS = 24 * 3600e3;
 const isBroken = s => /^(broken|app)$/.test((health[s.name] || {}).st || '');   // 깨짐·앱 방식은 결과 확인에서 건너뜀
 function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly); }
@@ -6288,6 +6291,31 @@ async function runHealth(force = false) {
   health = res; healthAt = Date.now(); healthRun = false;
   store.set('ms.health', health); store.set('ms.healthAt', healthAt);
   renderHealth(); render();
+  repairBroken();
+}
+// v15.9: 🔧 깨진 곳 고치기 — ① 옛 주소가 새 주소로 넘겨주면 그 주소로 (자동) ② 같은 주소에서 다른 검색 주소 모양이 되면 그걸로 (자동)
+//   ③ 다른 도메인 후보는 가짜 사이트일 수 있어서 자동으로 안 바꾸고 '확인 필요'로 보여줌
+let repairRun = false, repairCands = {};
+async function repairBroken() {
+  if (!RES_OK || repairRun) return;
+  const targets = healthSites().filter(s => ['broken', 'blocked'].includes((health[s.name] || {}).st) && !/reddit|redgifs|fikfap|novelpia|joara|literotica/i.test(baseOf(s))).slice(0, 12);
+  if (!targets.length) return;
+  repairRun = true; renderHealth();
+  for (const s of targets) {
+    let fixed = '';
+    try {
+      const r = await fetch('/find?u=' + encodeURIComponent(baseOf(s))).then(x => x.json());
+      if (r.moved) { useMirror(s.name, r.moved); fixed = '새 주소 ' + new URL(r.moved).host; }
+      else if (r.alive && (health[s.name] || {}).st === 'broken' && s.search) {
+        const q = s.lang === 'ja' ? 'セックス' : s.lang === 'zh' ? '做爱' : 'sex';
+        const f = await fetch('/repair?u=' + encodeURIComponent(baseOf(s)) + '&w=' + encodeURIComponent(q)).then(x => x.json());
+        if (f.ok && f.ok[0]) { s._search0 = s._search0 || s.search; s.search = f.ok[0].search; searchFix[s.name] = s.search; store.set('ms.searchFix', searchFix); fixed = '검색 주소 ' + s.search.replace('{base}', ''); }
+      } else if ((r.ok || []).length) repairCands[s.name] = r.ok.slice(0, 3);
+    } catch {}
+    if (fixed) { health[s.name] = { st: 'ok', t: Date.now(), fixed }; repairLog = [{ name: s.name, fixed, t: Date.now() }, ...repairLog].slice(0, 30); store.set('ms.repairLog', repairLog); store.set('ms.health', health); }
+    renderHealth();
+  }
+  repairRun = false; renderHealth(); render();
 }
 function renderHealth(partial, total) {
   const box = $('healthBox'); if (!box) return;
@@ -6301,6 +6329,23 @@ function renderHealth(partial, total) {
   if (!healthRun && c('app').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📱 앱 방식 (화면을 스크립트로 그려서 결과를 못 읽음 · 사이트 버튼으로 들어가면 돼요 · 결과 확인에서 건너뜀): ' + c('app').join(' · ') }));
   if (!healthRun && c('blocked').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🚫 막힘 (VPN을 켜면 될 수 있음): ' + c('blocked').join(' · ') }));
   if (!healthRun && c('unsure').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '절반 넘게 막혀서 VPN이 꺼진 것 같아요 — 깨짐 판단은 미뤘어요. VPN을 켜고 지금 확인을 눌러 보세요.' }));
+  if (repairRun) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 깨진 곳 고치는 중… (새 주소·검색 주소 찾기)' }));
+  const fixedNow = v.filter(([, x]) => x.fixed);
+  if (!healthRun && fixedNow.length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 고침: ' + fixedNow.map(([k, x]) => `${k} (${x.fixed})`).join(' · ') }));
+  for (const [name, cands] of Object.entries(repairCands)) {
+    const row = Object.assign(document.createElement('div'), { className: 'hint' });
+    row.append(`🔍 ${name} 새 주소 후보 (가짜일 수 있어서 열어보고 고르세요): `);
+    for (const cd of cands) {
+      const a = Object.assign(document.createElement('a'), { href: cd.url, target: '_blank', rel: 'noopener noreferrer', textContent: new URL(cd.url).host });
+      const u = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '이 주소 쓰기' });
+      u.style.cssText = 'padding:1px 8px;font-size:12px;margin:0 6px 0 4px';
+      u.addEventListener('click', () => { useMirror(name, cd.url); delete repairCands[name]; health[name] = { st: 'ok', t: Date.now(), fixed: '새 주소 ' + new URL(cd.url).host }; store.set('ms.health', health); renderHealth(); });
+      row.append(a, u);
+    }
+    kids.push(row);
+  }
+  if (Object.keys(searchFix).length) { const rb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔧 고친 검색 주소 되돌리기 (${Object.keys(searchFix).length})` });
+    rb.addEventListener('click', () => { for (const s of ALL_SITES) if (s._search0) s.search = s._search0; searchFix = {}; store.set('ms.searchFix', {}); renderHealth(); render(); }); kids.push(rb); }
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '지금 확인', disabled: healthRun });
   b.addEventListener('click', () => runHealth(true));
   kids.push(b);
@@ -7475,7 +7520,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.1';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
   const el = $('ver');

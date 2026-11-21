@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.1'
+SERVER_VERSION = '5.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -589,6 +589,41 @@ def find_mirror(url):
             if r and r['host'] != host and not any(x['url'] == 'https://' + r['host'] for x in res[r['st']]):
                 res[r['st']].append({'url': 'https://' + r['host'], 'title': r['title']})
     return res
+
+
+# 5.2: 🔧 검색 주소 고치기 — 사이트는 살아 있는데 검색이 안 될 때, 같은 주소에서 흔히 쓰는 검색 주소 모양을 시험
+SEARCH_SHAPES = ['/search/{q}/', '/search/{q}', '/?s={q}', '/search?q={q}', '/search?query={q}', '/search?search={q}', '/search?k={q}',
+                 '/?k={q}', '/videos/{q}', '/search/video/?s={q}', '/search/videos/{q}', '/tags/{q}/', '/en/search/{q}', '/search?keyword={q}', '/?search={q}', '/video/search?search={q}', '/ja/search/{q}']
+
+
+def repair_search(base, word='sex'):
+    from concurrent.futures import ThreadPoolExecutor
+    sp = urlsplit(base)
+    if sp.scheme != 'https' or not sp.hostname or not host_ok(base):
+        return {'ok': []}
+    root = f'https://{sp.hostname}'
+    def one(shape):
+        u = root + shape.replace('{q}', urllib.parse.quote(word))
+        try:
+            r = judge(u)
+        except Exception:
+            return None
+        n = len(r.get('items') or [])
+        if r.get('st') != 'yes' or n < 6:
+            return None
+        # 아무 말이나 넣어도 첫 화면을 보여주는 모양은 가짜 → 없는 말로 한 번 더: 결과가 없거나 거의 다르면 진짜 검색
+        try:
+            r2 = judge(root + shape.replace('{q}', 'qzxvkjwplm'))
+        except Exception:
+            return None
+        a = {i['href'] for i in r.get('items') or []}; b = {i['href'] for i in r2.get('items') or []}
+        if r2.get('st') == 'yes' and len(b) >= 6 and len(a & b) / max(1, len(b)) > 0.3:
+            return None
+        return (shape, n)
+    with ThreadPoolExecutor(6) as ex:
+        got = [x for x in ex.map(one, SEARCH_SHAPES) if x]
+    got.sort(key=lambda x: -x[1])
+    return {'ok': [{'search': '{base}' + sh, 'n': n} for sh, n in got[:3]]}
 
 
 # ── 3.4: 연결 재사용 ──
@@ -1453,6 +1488,9 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
             return self.send_bytes('application/json', json.dumps(res).encode())
+        if p.path == '/repair':   # 5.2: 🔧 검색 주소 고치기
+            qs = urllib.parse.parse_qs(p.query)
+            return self.send_bytes('application/json', json.dumps(repair_search((qs.get('u') or [''])[0], (qs.get('w') or ['sex'])[0][:30])).encode())
         if p.path == '/vproxy':   # 5.0: 영상 중계 (Referer가 필요한 CDN만)
             return self.vproxy(urllib.parse.parse_qs(p.query))
         if p.path == '/tags':   # 4.9: 🏷 영상 태그
