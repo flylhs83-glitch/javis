@@ -2082,7 +2082,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.6', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.7', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4845,6 +4845,7 @@ function siteHref(site, query, ja, nomo) {
   // v9.8: 검색어가 주소 경로에 들어가는 사이트(/search/{q}/)는 따옴표가 있으면 404·첫 화면으로 튕김 → 그런 곳만 mom's → moms
   //        (?s={q} 같은 곳은 그대로: WordPress 계열은 오히려 mom's 로 찾아야 결과가 나옴 · 실측)
   q = hardWrap(q, site);   // v10.9: 🎚 강도
+  q = amaWrap(q, site);    // v15.7: 📱 아마추어 위주
   if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
   const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
     .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
@@ -6548,6 +6549,17 @@ const HARD_ADD = { en: ['', 'hardcore', 'rough hardcore extreme'],   // v11.6 �
 // v11.2: 🔀 전체 — 기본 검색을 하고, 결과가 있는 사이트만 하드·극한으로도 한 번 더 찾아서 미리보기에 합침
 const HARD_VARS = new Map();   // 기본 검색 주소 → [하드 주소, 극한 주소]
 function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
+// v15.7: 📱 아마추어 위주 — 검색어에 amateur / 素人 를 붙이고, 미리보기는 아마추어 표시·아마추어 칸 사이트 먼저 · 품번 붙은 JAV 작품은 뒤로
+let amaOn = store.get('ms.amaOn', false);
+const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
+const JAV_CODE_TITLE = /\b[A-Z]{2,6}-\d{3,5}\b/;
+const AMA_SITES = new Set((SITES.amateurLinks || []).map(s => s.name));
+function amaWrap(q, site) {
+  if (!amaOn || !q || (site && (site.linkOnly || site.lang === 'ko' || STORY_SITES.has(site.name) || AMA_SITES.has(site.name))) || findCodes(q).length) return q;
+  if (/[\u3040-\u30ff]/.test(q)) return /素人/.test(q) ? q : q + ' 素人';
+  if (/[\u4e00-\u9fff]/.test(q) || HANGUL_RE.test(q)) return q;
+  return /\bamateur\b/i.test(q) ? q : q + ' amateur';
+}
 function hardWrapLv(q, site, lv) {
   if (!lv || !q || (site && (site.linkOnly || site.lang === 'ko' || (typeof STORY_SITES !== 'undefined' && STORY_SITES.has(site.name)))) || findCodes(q).length) return q;
   const lg = /[\u3040-\u30ff]/.test(q) ? 'ja' : /[\u4e00-\u9fff]/.test(q) ? 'zh' : HANGUL_RE.test(q) ? '' : 'en';
@@ -6777,6 +6789,10 @@ function previewData() {
     cards.length = 0; cards.push(...ranked);
   }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
+  if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
+    const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
+    const r = cards.map((c, i) => [c, sc(c), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); cards.length = 0; cards.push(...r);
+  }
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
@@ -7631,7 +7647,9 @@ const MOODS = [
 let moodOn = store.get('ms.mood', '');
 let moodAdded = store.get('ms.moodAdded', []);   // 프리셋이 검색창에 넣은 단어 (끌 때 빼려고)
 function renderMoodBar() {
-  $('moodBar').replaceChildren(...MOODS.map(m => {
+  const ama = Object.assign(document.createElement('button'), { type: 'button', textContent: '📱 아마추어 위주', className: 'ama' + (amaOn ? ' on' : ''), title: '검색어에 amateur·素人를 붙이고 아마추어 영상을 앞으로 (품번 붙은 JAV 작품은 뒤로)' });
+  ama.addEventListener('click', () => { amaOn = !amaOn; store.set('ms.amaOn', amaOn); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });
+  $('moodBar').replaceChildren(ama, ...MOODS.map(m => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.label, className: moodOn === m.id ? 'on' : '' });
     b.addEventListener('click', () => applyMood(m));
     return b;
