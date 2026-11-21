@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '4.7'
+SERVER_VERSION = '4.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1107,8 +1107,9 @@ def javdb_title(code):
     for m in JAVDB_ITEM.finditer(h):
         if re.sub(r'[-_ ]', '', m.group(1)).lower() == key:
             t = re.sub(r'\s+', ' ', H.unescape(m.group(2))).strip()
-            return re.sub(r'\s*(?:（ブルーレイディスク）|生写真\d+枚付き|\(Blu-ray\))', '', t).strip() or ''
-    return ''
+            cv = re.findall(r'<img[^>]+src="(https?://[^"]+)"', h[max(0, m.start() - 900):m.start()])   # 4.8: 바로 앞 표지
+            return (re.sub(r'\s*(?:（ブルーレイディスク）|生写真\d+枚付き|\(Blu-ray\))', '', t).strip() or '', cv[-1] if cv else '')
+    return ('', '')
 
 
 def code_lookup(code):
@@ -1131,8 +1132,8 @@ def code_lookup(code):
                 if len(t) >= 4:
                     return t, it.get('thumb', ''), ''
     jt = javdb_title(code)
-    if jt:
-        return jt, '', ''
+    if jt and jt[0]:
+        return jt[0], jt[1], ''
     why = 'geo' if any(r.get('why') in ('geo', 'blocked') for r in res) and jt is None else ''
     return '', '', why
 
@@ -1178,8 +1179,10 @@ def _codes_fill_manual():
             d = codes_load()
             now = time.time()
             # 4.7: 한 번도 안 찾아본 것부터 · 못 찾은 건 30분 뒤에 다시 (전에는 같은 4개만 계속 다시 찾아서 아래 것들이 안 됐음)
-            todo = sorted([it for it in d['items'] if it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4
-                           and now - it.get('t_at', 0) > (0 if not it.get('t_try') else 1800)], key=lambda x: x.get('t_try', 0))[:6]
+            todo = sorted([it for it in d['items'] if (it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2
+                           and now - it.get('t_at', 0) > (0 if not it.get('t_try') else 600))
+                           or (it.get('title') and not it.get('thumb') and not it.get('th_try') and it.get('codes'))],
+                          key=lambda x: (bool(x.get('title')), x.get('t_try', 0)))[:6]
         if not todo:
             break
         from concurrent.futures import ThreadPoolExecutor
@@ -1190,13 +1193,18 @@ def _codes_fill_manual():
             for it in d['items']:
                 if it['id'] in got:
                     t, th, why = got[it['id']]
-                    it['title'] = t
+                    if it.get('title'):        # 표지만 찾던 것
+                        it['th_try'] = 1
+                    else:
+                        it['title'] = t
                     if th and not it.get('thumb'):
                         it['thumb'] = th
-                    if not t:
+                    if not it.get('title'):
                         it['t_try'] = it.get('t_try', 0) + 1
                         it['t_at'] = time.time()
                         it['t_why'] = why
+            # 4.8: 직접 추가했는데 두 번 찾아도 없는 품번은 지움 (사이트가 막혀서 못 찾은 건 남김 → VPN 켜면 다시)
+            d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 2 and it.get('t_why') != 'geo')]
             codes_fill_ko(d, 8)
             codes_save(d)
     with _codes_lock:
@@ -1326,6 +1334,19 @@ class Handler(SimpleHTTPRequestHandler):
                             else:
                                 it.pop('memo', None)
                     codes_save(d)
+            if (qs.get('retry') or [''])[0] == '1':   # 4.8: 못 찾은 제목을 새 방법으로 한 번 더
+                with _codes_lock:
+                    d = codes_load()
+                    for it in d['items']:
+                        if it.get('manual') and not it.get('title'):
+                            it['t_try'] = 0; it['t_at'] = 0; it.pop('t_why', None)
+                    codes_save(d)
+                threading.Thread(target=codes_fill_manual, daemon=True).start()
+            if (qs.get('purge') or [''])[0] == '1':   # 4.8: 제목 못 찾은 직접 추가 품번 지금 지우기 (막혀서 못 찾은 것도)
+                with _codes_lock:
+                    d = codes_load()
+                    d['items'] = [it for it in d['items'] if not (it.get('manual') and not it.get('title') and it.get('t_try', 0) >= 1)]
+                    codes_save(d)
             delc = (qs.get('delcode') or [''])[0]
             if delc:
                 with _codes_lock:
@@ -1353,7 +1374,7 @@ class Handler(SimpleHTTPRequestHandler):
                         d['accounts'].remove(rm); d['items'] = [it for it in d['items'] if it['acc'] != rm]
                     codes_save(d)
             d, added = codes_refresh(force=(qs.get('refresh') or [''])[0] == '1' or bool(add))
-            if any(it.get('manual') and not it.get('title') and it.get('t_try', 0) < 4 for it in d['items']) and not _fill_busy[0]:
+            if any((it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2) or (it.get('title') and not it.get('thumb') and not it.get('th_try')) for it in d['items']) and not _fill_busy[0]:
                 threading.Thread(target=codes_fill_manual, daemon=True).start()   # 4.4: 못 찾은 제목 다시 (JavDB)
             return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
         if p.path == '/info':

@@ -538,7 +538,9 @@
   .codes-more { width: 100%; margin: 8px 0; }
   .code-row.has-cover { padding-left: 74px; min-height: 52px; }
   .code-row .cover { position: absolute; left: 0; top: 8px; width: 66px; height: 44px; object-fit: cover; border-radius: 5px; background: #111; }
-  .codes-tools .srcs { margin-top: 2px; }
+  .codes-tools .cat-row { display: flex; gap: 6px; width: 100%; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .codes-tools .cat-row .lab { flex: none; font-size: 13px; padding: 5px 11px; }
+  .code-row .cats { margin-left: 6px; font-size: 12px; }
   .codes-add { margin: 6px 0; } .codes-add textarea { width: 100%; box-sizing: border-box; margin: 6px 0; background: #111; color: inherit; border: 1px solid #333; border-radius: 8px; padding: 8px; }
   .codes-acc .kind { padding: 0 6px; font-size: 12px; margin-right: 4px; }
   .code-row .cd.seen { opacity: .6; }
@@ -546,6 +548,7 @@
   .code-row .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
   .code-row .acts button { padding: 2px 8px; font-size: 12px; }
   .code-detail { margin-top: 6px; padding: 8px; border-radius: 8px; background: #141922; font-size: 13px; line-height: 1.5; }
+  .code-detail .big-cover { display: block; width: 100%; max-width: 420px; border-radius: 8px; margin-bottom: 8px; background: #0d1016; }
   .code-detail pre { white-space: pre-wrap; font-family: inherit; color: var(--muted); margin: 6px 0; }
   .code-detail .links a { margin-right: 10px; }
   .code-row .ko { display: block; margin-top: 4px; color: var(--text); font-weight: 600; }
@@ -2061,7 +2064,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '13.8', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.0', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7980,6 +7983,23 @@ function codeSkipWhy(it) {
 const SKIP_MEAN = { '制服': '교복', 'J系': '여고생 풍', '娘': '여자아이·딸', 'メスガキ': '건방진 어린 여자애(속어)', 'ロリ': '로리', '少女': '소녀', '女子校': '여학교', '学園': '학교', '教室': '교실', '放課後': '방과 후', '部活': '동아리 활동', '保健室': '보건실', '担任': '담임', '教え子': '제자', '学生': '학생', '生徒': '학생', '女子校生': '여고생', '女子高生': '여고생',
   '義母': '의붓엄마·시어머니', '義父': '의붓아빠·시아버지', '義姉': '의붓누나·시누이', '義妹': '의붓여동생', '連れ子': '재혼으로 데려온 자식', '近親': '근친', '息子': '아들', '母親': '엄마', '姉妹': '자매', '叔母': '이모·고모', '伯母': '이모·고모',
   '監禁': '감금', '拉致': '납치', '痴漢': '치한', '睡眠': '수면', '昏睡': '혼수', '泥酔': '만취', '催眠': '최면', '洗脳': '세뇌', '脅迫': '협박', 'レイプ': '강간', '強姦': '강간', '輪姦': '윤간', '凌辱': '능욕', '鬼畜': '귀축' };
+// v14.0: 🗂 카테고리 — 제목(일본어·영어)·한글 설명·내 설명에서 자동으로 (한 작품이 여러 칸에 들어갈 수 있음)
+//   ✏ 직접 입력 필요인 작품은 칸에 넣지 않음
+const CODE_CATS = [
+  ['💦 질싸', /中出し|膣出し|種付け|中出|creampie|内射|질내|질싸|중출/i],
+  ['👄 구강', /フェラ|イラマ|口内|ごっくん|精飲|ベロ|唾|deep ?throat|blow ?job|throat|펠라|구강|입싸|딥스로트/i],
+  ['🌊 절정·조수', /潮|イキ|イカされ|絶頂|痙攣|ポルチオ|squirt|orgasm|조수|분수|절정|경련|포르치오/i],
+  ['🍒 거유·파이즈리', /巨乳|爆乳|おっぱい|パイズリ|乳圧|[G-Q]カップ|big tits|breasts|titjob|boobs|거유|폭유|가슴|파이즈리/i],
+  ['🤰 임산부', /妊婦|ボテ腹|妊娠|pregnan|임산부|임신/i],
+  ['💔 NTR·불륜', /NTR|寝取|不倫|浮気|元カレ|cheat|cuckold|불륜|바람|네토/i],
+  ['👩 유부녀', /人妻|奥さん|妻|花嫁|wife|married|bride|유부녀|아내|신부/i],
+  ['👔 직장·OL', /OL|上司|部下|秘書|社長|会社|CA|オフィス|office|boss|secretary|직장|상사|비서/i],
+  ['💆 업소·에스테', /風俗|ソープ|エステ|デリヘル|メンエス|マッサージ|massage|esthe|업소|마사지/i],
+  ['⛓ 하드·조교', /調教|拘束|緊縛|肉便器|SM|M女|ドM|bondage|bdsm|하드|조교|육변기/i],
+  ['🥽 VR', /\bVR\b|【VR】/i],
+];
+const codeCats = it => codeSkipWhy(it) ? [] : CODE_CATS.filter(([, re]) => re.test([it.title, it.ko, it.memo, it.text].filter(Boolean).join(' '))).map(([n]) => n);
+let codesCat = '';
 // v12.1: 정렬 · 레이블만 보기 · 누른 품번 숨기기 · 계정 성격(🆕 신규 / ⭐ 인기) · ℹ 자세히 · 🔎 비슷한 작품
 let codesSort = store.get('ms.codesSort', 'add'), codesLab = '', codesHideSeen = store.get('ms.codesHideSeen', false);
 let codesClicked = store.get('ms.codesClicked', {});
@@ -7995,6 +8015,7 @@ function codeClick(c) {
 }
 function codeDetail(it) {
   const box = Object.assign(document.createElement('div'), { className: 'code-detail' });
+  if (it.thumb && !codeSkipWhy(it)) { const im = Object.assign(document.createElement('img'), { className: 'big-cover', loading: 'lazy', referrerPolicy: 'no-referrer', alt: '' }); im.addEventListener('error', () => { if (!im.dataset.p) { im.dataset.p = 1; im.src = '/img?u=' + encodeURIComponent(it.thumb); } else im.remove(); }); im.src = it.thumb; box.append(im); }   // v13.9: 큰 표지
   const line = (k, v) => v && box.append(Object.assign(document.createElement('div'), { textContent: k + ' ' + v }));
   line('🎬', it.title); line('🏷', it.label); line('📅', (it.dates || []).join(' · '));
   line('📮', (it.accs || [it.acc]).map(a => '@' + a).join(' · ') + (it.at ? ' · ' + it.at.slice(0, 10) : ''));
@@ -8126,28 +8147,35 @@ function renderCodes() {
   sel.addEventListener('change', () => { codesSort = sel.value; store.set('ms.codesSort', codesSort); renderCodes(); });
   const hs = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary' + (codesHideSeen ? ' on' : ''), textContent: (codesHideSeen ? '✓ ' : '') + '누른 품번 숨기기' });
   hs.addEventListener('click', () => { codesHideSeen = !codesHideSeen; store.set('ms.codesHideSeen', codesHideSeen); renderCodes(); });
+  // v13.9: 레이블·출처·✏ 입력 필요를 드롭다운 하나로 (칩 줄이 길어서)
   const needN = all.filter(it => codeSkipWhy(it) && !it.memo).length;
-  const chips = [['', '전체 ' + all.length], ...(needN ? [['✏', `✏ 입력 필요 ${needN}`]] : []), ...[...cnt].sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesLab === k ? ' on' : ''), textContent: t });
-    b.addEventListener('click', () => { codesLab = k; renderCodes(); });
-    return b;
-  });
+  const sc = new Map(); for (const it of all) for (const a of (it.accs || [it.acc])) sc.set(a, (sc.get(a) || 0) + 1);
+  const view = Object.assign(document.createElement('select'), { ariaLabel: '보기' });
+  const opts = [['', `🗂 전체 ${all.length}`], ...(needN ? [['✏', `✏ 입력 필요 ${needN}`]] : []),
+    ...[...cnt].sort((x, y) => y[1] - x[1]).map(([k, n]) => [k, `🏷 ${k} ${n}`])];
+  const cur = codesSrc ? 'src:' + codesSrc : codesLab;
+  if (!opts.some(o => o[0] === cur)) { codesLab = ''; codesSrc = ''; }
+  for (const [v, t] of opts) view.append(Object.assign(document.createElement('option'), { value: v, textContent: t, selected: v === (codesSrc ? 'src:' + codesSrc : codesLab) }));
+  view.addEventListener('change', () => { const v = view.value; if (v.startsWith('src:')) { codesSrc = v.slice(4); codesLab = ''; } else { codesLab = v; codesSrc = ''; } renderCodes(); });
   const waits = waitCodes.map(w => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab', textContent: (w.found ? '🆕 ' : '⏰ ') + w.code + ' ✕', title: '기다리는 품번 · 누르면 빼기' }); b.addEventListener('click', () => { toggleWait(w.code); renderCodes(); }); return b; });
-  $('codesTools').replaceChildren(sel, hs, ...waits, Object.assign(document.createElement('div'), { className: 'labs' }));
-  $('codesTools').lastChild.append(...chips);
-  { const sc = new Map(); for (const it of all) for (const a of (it.accs || [it.acc])) sc.set(a, (sc.get(a) || 0) + 1);
-    if (codesSrc && !sc.has(codesSrc)) codesSrc = '';
-    if (sc.size > 1) { const row = Object.assign(document.createElement('div'), { className: 'labs srcs' });
-      row.append(...[['', '📮 모든 출처'], ...[...sc].map(([a, n]) => [a, `${all.find(x => (x.accs || [x.acc]).includes(a))?.manual ? '✍ ' : '@'}${a} ${n}`])].map(([k, t]) => {
-        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesSrc === k ? ' on' : ''), textContent: t });
-        b.addEventListener('click', () => { codesSrc = k; renderCodes(); }); return b; }));
-      $('codesTools').append(row); } }
+  const notFound = all.filter(x => x.manual && !x.title && (x.t_try || 0) >= 1).length;
+  const purge = notFound ? (() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🗑 제목 못 찾은 ${notFound}개 지우기` });
+    b.addEventListener('click', () => { if (confirm(`제목을 못 찾은 직접 추가 품번 ${notFound}개를 지울까요?`)) loadCodes('?purge=1'); }); return b; })() : null;
+  $('codesTools').replaceChildren(view, sel, hs, ...(purge ? [purge] : []), ...waits);
+  { const cc = new Map(CODE_CATS.map(([n]) => [n, 0])); for (const it of all) for (const n of codeCats(it)) cc.set(n, cc.get(n) + 1);
+    if (codesCat && !cc.get(codesCat)) codesCat = '';
+    const row = Object.assign(document.createElement('div'), { className: 'cat-row' });
+    row.append(...[['', `전체 ${all.length}`], ...[...cc].filter(([, n]) => n).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesCat === k ? ' on' : ''), textContent: t });
+      b.addEventListener('click', () => { codesCat = k; renderCodes(); }); return b; }));
+    $('codesTools').append(row); }
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
     && (!codesLab || (codesLab === '✏' ? codeSkipWhy(it) && !it.memo : it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab)))
     && (!codesHideSeen || !it.codes.some(c => codesClicked[c]))
-    && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc)));
-  { const k = [q, codesLab, codesSrc, codesSort, codesHideSeen].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
+    && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc))
+    && (!codesCat || codeCats(it).includes(codesCat)));
+  { const k = [q, codesLab, codesSrc, codesCat, codesSort, codesHideSeen].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
   else if (codesSort === 'label') items = [...items].sort((x, y) => (x.label || '~').localeCompare(y.label || '~') || (x.codes[0] || '').localeCompare(y.codes[0] || ''));
   $('codesList').replaceChildren(...(items.length ? items.slice(0, codesShow).map(it => {
@@ -8173,6 +8201,7 @@ function renderCodes() {
       row.append(src);
     }
     if (!dt && !it.memo) row.append(tog(Object.assign(document.createElement('span'), { className: 'ko kw', textContent: it.title })));
+    { const cs = codeCats(it); if (cs.length) row.append(Object.assign(document.createElement('span'), { className: 'cats', textContent: cs.map(c => c.split(' ')[0]).join(' ') })); }
     if (!open) return row;   // 접힌 줄: 품번 + 한 줄 설명만
     row.append(Object.assign(document.createElement('span'), { className: 't', textContent: it.title }));
     row.append(Object.assign(document.createElement('span'), { className: 'm', textContent: [it.label, ...(it.dates || []), it.at ? it.at.slice(0, 10) : '', (it.accs || [it.acc]).map(a => it.manual ? '✍ ' + a : '@' + a).join(' ')].filter(Boolean).join(' · ') }));
@@ -8227,6 +8256,23 @@ setTimeout(async () => {
     if (ok) store.set('ms.seed136', true);
   } catch {}
 }, 5000);
+// v13.9: 두 번째 목록 (이미 있는 SSIS-798은 하나만) · 못 찾은 제목은 새 방법으로 한 번 더 찾고 그래도 없으면 서버가 지움
+const CODE_SEEDS2 = [['추천 2', 'PRED-716 PRED-557 START-023 SSIS-798 PRED-036 SSIS-776 PRED-781 SSIS-980'], ['추천 3', 'SSIS-784 SSIS-799 BONY-078 BONY-062']];
+setTimeout(async () => {
+  if (!RES_OK) return;
+  try {
+    if (!store.get('ms.seed140', false)) {
+      let ok = true;
+      for (const [grp, list] of CODE_SEEDS2) {
+        const r = await fetch('/codes?addcodes=' + encodeURIComponent(list.split(' ').join(',')) + '&grp=' + encodeURIComponent(grp)).then(x => x.json());
+        const have = new Set((r.items || []).flatMap(x => x.codes || []));
+        if (list.split(' ').some(c => !have.has(c))) ok = false;
+      }
+      if (ok) store.set('ms.seed140', true);
+    }
+    if (!store.get('ms.retry139', false)) { const r = await fetch('/codes?retry=1').then(x => x.json()); if (r && r.items) store.set('ms.retry139', true); }
+  } catch {}
+}, 7000);
 $('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가
   const raw = $('codesPaste').value.trim(); if (!raw) return;
   const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => x.toUpperCase()))];
