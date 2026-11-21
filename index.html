@@ -411,6 +411,12 @@
     border-radius: 50%; padding: 0; font-size: 17px; background: #222; border: 1px solid var(--line); opacity: .6;
     box-shadow: 0 2px 10px rgba(0,0,0,.6);
   }
+  .calc { position: fixed; inset: 0; z-index: 10000; background: #000; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; box-sizing: border-box; font-family: system-ui, sans-serif; }
+  .calc-out { color: #fff; font-size: 64px; text-align: right; padding: 0 8px 18px; overflow: hidden; white-space: nowrap; }
+  .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .calc-keys button { height: 72px; border-radius: 36px; border: 0; background: #333; color: #fff; font-size: 28px; }
+  .calc-keys button.eq { background: #ff9f0a; grid-row: span 2; height: auto; }
+  .calc-keys button:nth-child(-n+4) { background: #a5a5a5; color: #000; }
   .cover {
     position: fixed; inset: 0; z-index: 100; background: #fff; color: #bbb;
     display: flex; align-items: flex-end; justify-content: center; padding-bottom: 30px; font-size: 13px;
@@ -810,6 +816,7 @@
     <div class="row nowrap"><button id="fpSet" type="button" class="secondary">👆 지문으로 풀기 켜기</button><button id="fpOff" type="button" class="secondary">지문 끄기</button></div>
     <p class="hint" id="fpInfo"></p>
   </div>
+  <label class="check">🙈 숨기기 버튼 <select id="hideMode"><option value="cover">빈 화면 (누르면 돌아옴)</option><option value="calc">가짜 계산기 (= 길게 누르면 돌아옴)</option><option value="away">구글로 나가기 (뒤로가기로 돌아옴)</option></select></label>
   <label class="check"><input type="checkbox" id="adBlockOn"> 🛡 재생 창 광고 막기 (팝업·다른 페이지로 넘기기 차단 · 어떤 사이트가 재생 안 되면 끄세요)</label>
   <label class="check"><input type="checkbox" id="histOn"> 최근 검색 기록 저장 (검색한 단어 최대 20개 · 빈 검색창을 누르면 떠요)</label>
   <p class="hint">내 사전·추가한 주소·기록을 파일로 저장하거나 다른 기기에서 불러올 수 있어요.</p>
@@ -861,6 +868,10 @@
 </nav>
 <button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>
 <div id="cover" class="cover" hidden>탭하면 돌아갑니다</div>
+<div id="calc" class="calc" hidden>   <!-- v15.5: 🙈 가짜 계산기 (= 길게 누르면 돌아옴) -->
+  <div class="calc-out" id="calcOut">0</div>
+  <div class="calc-keys"></div>
+</div>
 
 <script>
 'use strict';
@@ -2071,7 +2082,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '15.4', APP_DATE = '2026-11-20';
+const APP_VERSION = '15.5', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8766,7 +8777,31 @@ async function fpUnlock() {
 }
 pinInfo(); fpInfo(); lockNow();
 /* ───────── 빠른 숨김: 🙈 버튼 또는 Esc ───────── */
-function setCover(on) { $('cover').hidden = !on; if (on) document.activeElement?.blur(); }
+let hideMode = store.get('ms.hideMode', 'cover');
+$('hideMode').value = hideMode;
+$('hideMode').addEventListener('change', () => { hideMode = $('hideMode').value; store.set('ms.hideMode', hideMode); });
+function setCover(on) {
+  if (on && hideMode === 'away') { try { stopMotion(); if (ownVideo) ownVideo.pause(); } catch {} location.href = 'https://www.google.com/'; return; }   // 뒤로가기로 돌아옴
+  if (on && hideMode === 'calc') { $('calc').hidden = false; document.body.style.overflow = 'hidden'; try { if (ownVideo) ownVideo.pause(); stopMotion(); } catch {} document.activeElement?.blur(); return; }
+  if (!on) { $('calc').hidden = true; document.body.style.overflow = ''; }
+  $('cover').hidden = !on; if (on) document.activeElement?.blur();
+}
+// 가짜 계산기: 진짜로 계산도 됨 · '=' 를 0.8초 이상 누르면 돌아옴
+{ let cur = '0';
+  const out = () => { $('calcOut').textContent = cur; };
+  const press = k => {
+    if (k === 'C') cur = '0';
+    else if (k === '=') { try { const v = Function('"use strict";return (' + cur.replace(/×/g, '*').replace(/÷/g, '/') + ')')(); cur = String(Math.round(v * 1e9) / 1e9); } catch { cur = '0'; } }
+    else if (k === '⌫') cur = cur.length > 1 ? cur.slice(0, -1) : '0';
+    else cur = (cur === '0' && /[0-9.]/.test(k) ? '' : cur) + k;
+    out();
+  };
+  for (const k of ['C', '⌫', '÷', '×', '7', '8', '9', '-', '4', '5', '6', '+', '1', '2', '3', '=', '0', '.']) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: k, className: k === '=' ? 'eq' : '' });
+    if (k === '=') { let t = 0; b.addEventListener('pointerdown', () => { t = setTimeout(() => { t = 0; cur = '0'; out(); setCover(false); }, 800); }); b.addEventListener('pointerup', () => { if (t) { clearTimeout(t); t = 0; press('='); } }); b.addEventListener('pointerleave', () => { if (t) { clearTimeout(t); t = 0; } }); }
+    else b.addEventListener('click', () => press(k));
+    document.querySelector('#calc .calc-keys').appendChild(b);
+  } }
 $('hideBtn').addEventListener('click', () => setCover(true));
 $('cover').addEventListener('click', () => setCover(false));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) setCover($('cover').hidden); });
