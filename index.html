@@ -2064,7 +2064,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.2', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.3', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6563,7 +6563,9 @@ const JA_ALT = {
 // 일본만 결과가 적을 때 자동으로 더 찾을 검색어: 일본식 표현 → 앞 두 단어 → 첫 단어
 const UNC_TITLE = /無修正|uncensored|無碼|无码|モザイクなし|モザ無し|無修整/i;
 // v14.2: 🤖 AI 모자이크 제거본 표시 — 노모에 포함(표시로 구분) · '모자이크 제거' 단어를 넣으면 이것만
-const DECENSOR_TITLE = /decensor|de-censor|モザイク除去|モザイク破壊|モザイク消し|モザ消し|AI ?(?:去码|去碼|修復|解除|無修正)|去码版|mosaic ?remov|reducing ?mosaic|uncensored[- ]?edit/i;
+const DECENSOR_TITLE = /decensor|de-censor|モザイク除去|モザイク破壊|モザイク消し|モザ消し|モザイク軽減|薄消し|AI ?(?:去码|去碼|修復|解除|無修正)|去码版|mosaic ?remov|reduc(?:ing|ed) ?mosaic|mosaic ?reduc|uncensored[- ]?edit/i;
+// v14.3: 표시를 제목대로 — AI가 적혀 있으면 🤖 · 약하게만 했으면 🌫 · 그 밖 제거판 🧹
+const decensorMark = t => !DECENSOR_TITLE.test(t) ? '' : /\bAI\b|AI去|ＡＩ/i.test(t) ? '🤖 AI 제거' : /モザイク軽減|薄消し|reduc(?:ing|ed) ?mosaic|mosaic ?reduc/i.test(t) ? '🌫 모자이크 약함' : '🧹 모자이크 제거';
 const UNC_LIKE = t => UNC_TITLE.test(t) || DECENSOR_TITLE.test(t);
 const DECENSOR_WORDS = ['모자이크 제거', 'AI 모자이크 제거'];
 const wantDecensor = () => DECENSOR_WORDS.some(w => $('keyword').value.includes(w));
@@ -6870,7 +6872,7 @@ function pvCard(c, label) {
   th.appendChild(heart);
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
-    Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (DECENSOR_TITLE.test((c.orig || '') + ' ' + c.title + ' ' + c.href) ? '🤖 AI 제거 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
+    Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;
 }
 
@@ -7313,7 +7315,7 @@ function renderPreview0() {
   const grid = document.createElement('div');
   grid.className = 'pv-grid';
   if (codeCensored && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔒 모자이크판 ${codeCensored}개 숨김 · 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
-  if (decensorHid) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🤖 AI 제거본만 보는 중 · 숨긴 ${decensorHid}개 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
+  if (decensorHid) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🧹 모자이크 제거판만 보는 중 · 숨긴 ${decensorHid}개 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
   for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
@@ -7326,7 +7328,7 @@ function renderPreview0() {
   if (dropBtn) dropBtn.addEventListener('click', () => { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; dropBtn.disabled = true; checkResults(); });       // 재생 창의 이전/다음 순서
   const summary = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-summary', textContent: [
     pvMin ? `맛보기 ${pvMin}분↓ 제외` : '', +curFilter().dur ? '⏱ 길이 필터' : '', pvHideSeen ? '본 영상 숨김' : '', !pvInline ? '앱 재생 끔' : '', pvBlur ? '흐리게' : '',
-    hidden ? `${hidden}개 숨김` : '', decensorHid ? `AI 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
+    hidden ? `${hidden}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
   summary.addEventListener('click', () => { pvSetOpen = true; store.set('ms.pvSetOpen', true); pvSig = ''; renderPreview(); });
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
