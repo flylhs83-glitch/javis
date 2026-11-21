@@ -2064,7 +2064,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '14.3', APP_DATE = '2026-11-20';
+const APP_VERSION = '14.4', APP_DATE = '2026-11-20';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6764,6 +6764,10 @@ function previewData() {
       if ((nomoOn || leakOn) && real.length && !pvShowCensored) {
         const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href); return (nomoOn && UNC_LIKE(t)) || (leakOn && LEAK_TITLE.test(t)); });
         codeCensored = real.length - ok.length;
+        // v14.4: 노모만 → 정식 무수정 → 유출 → 모자이크 제거판 / 노모+流出 → 유출 먼저 (전에는 둘이 똑같았음)
+        const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href);
+        const rank = c => { const t = tx(c), lk = LEAK_TITLE.test(t), dc = DECENSOR_TITLE.test(t); return nomoOn && leakOn ? (lk ? 0 : dc ? 2 : 1) : (dc ? 2 : lk ? 1 : 0); };
+        ok.sort((x, y) => rank(x) - rank(y));
         cards.length = 0; cards.push(...ok);
       }
     }
