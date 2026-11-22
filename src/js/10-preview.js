@@ -2,6 +2,13 @@
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
 function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 250); }
+// v16.0: 🔁 같은 작품 묶기 — 제목이 달라도 같은 품번 + 같은 판(무수정·유출·모자이크 제거·보통)이면 한 카드로
+function sameWorkKey(it) {
+  const t = (it.orig || '') + ' ' + it.title, code = findCodes(t)[0];
+  if (!code) return '';
+  const kind = LEAK_TITLE.test(t) ? 'leak' : DECENSOR_TITLE.test(t) ? 'dec' : UNC_TITLE.test(t) ? 'unc' : 'std';
+  return 'code:' + String(code).toUpperCase().replace(/[^A-Z0-9]/g, '') + ':' + kind;
+}
 function pvKey(title) { return title.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff가-힣]+/g, '').slice(0, 40); }
 // 🎬 맛보기 판별: 제목에 trailer/sample 등 · 유료 사이트로 넘기는 링크(/out/) · 5분 미만
 const SAMPLE_RE = /\b(?:trailer|preview|teaser|sample|promo|sneak peek)\b|予告|サンプル|맛보기|미리보기|티저/i;
@@ -250,15 +257,16 @@ function previewData() {
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length);
   const cards = [], byKey = new Map();
+  const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
   for (const group of [lists.filter(x => !x[0].alt), lists.filter(x => x[0].alt)]) {   // 원래 검색 결과 먼저, 넓혀 찾은 결과는 뒤에
   const max = Math.max(0, ...group.map(x => x[1].length));
   for (let i = 0; i < max; i++) for (const [s, items] of group) {      // 사이트를 번갈아 (한 사이트가 도배하지 않게)
     const it = items[i];
     if (!it) continue;
-    const k = pvKey(it.title);
+    const k = (!codeQ && sameWorkKey(it)) || pvKey(it.title);
     const lab = s.label || s.name;
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(lab)) c.sites.push(lab); continue; }
-    const c = { ...it, site: s.name, label: lab, sites: [lab] };
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
+    const c = { ...it, site: s.name, label: lab, sites: [lab], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
   }
@@ -373,8 +381,8 @@ function uncPreviewData() {
     const it = items[i];
     if (!it) continue;
     const k = pvKey(it.title);
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(ko)) c.sites.push(ko); continue; }
-    const c = { ...it, site: 'MissAV', studio: ko, sites: [ko] };
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
+    const c = { ...it, site: 'MissAV', studio: ko, sites: [ko], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
   }
@@ -397,7 +405,24 @@ function pvCard(c, label) {
   if (TRAILER_SITES.has(c.site)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: '🎞 예고편' }));
   if (ownPlayable(c.href) || /eporner\.[a-z]+\/(?:video-|hd-porn\/)/i.test(c.href)) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-scene', textContent: ownPlayable(c.href) ? '🎬 장면' : '🎬 장면(이동만)', title: '재생 창에서 장면 이동이 돼요' }));   // v12.9
   if (c.pv && pvMotion) { th.dataset.pv = c.pv; motionIO().observe(th); }
-  if (c.sites.length > 1) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-multi', textContent: `📎 ${c.sites.length}곳` }));
+  if (c.sites.length > 1) {   // v16.0: 누르면 같은 영상이 있는 다른 사이트 목록 (이 사이트가 안 되면 다른 곳으로)
+    const mb = Object.assign(document.createElement('span'), { className: 'pv-multi', textContent: `📎 ${c.sites.length}곳 ▾`, title: '같은 영상이 있는 다른 사이트' });
+    mb.setAttribute('role', 'button');
+    mb.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const old = a.querySelector('.pv-alts'); if (old) { old.remove(); return; }
+      const box = Object.assign(document.createElement('div'), { className: 'pv-alts' });
+      box.append(Object.assign(document.createElement('b'), { textContent: '다른 곳에서 보기' }));
+      for (const x of (c.alts || []).slice(0, 8)) {
+        const l = Object.assign(document.createElement('a'), { href: x.href, target: '_blank', rel: 'noopener noreferrer', textContent: x.lab });
+        l.addEventListener('click', e2 => { e2.stopPropagation(); markSeen(x.href); });
+        box.append(l);
+      }
+      if (!(c.alts || []).length) box.append(c.sites.slice(1).join(' · '));
+      a.append(box);
+    });
+    th.appendChild(mb);
+  }
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
   if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: '✓ 봄' })); }
   if (toEmbed(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
