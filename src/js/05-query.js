@@ -283,7 +283,14 @@ function locPreview(id) {
   const el = Object.assign(document.createElement('div'), { className: 'hint loc-preview' });
   const lgs = [...new Set((SITES[id] || []).filter(s => s.loc).map(s => s.loc))];
   if (!$('english').value.trim() || !lgs.length) return el;
-  el.textContent = '현지어 검색어: ' + lgs.map(lg => `${LOC_FLAG[lg] || lg} ${locQuery(lg) || '(영어 그대로)'}`).join(' · ');
+  // v16.6: 말마다 뜻(고른 한국어)을 같이 · 사전에 없어 영어로 가는 말은 (영어 그대로)
+  const pairs = lg => { const d = LOC_DICTS[lg] || {}, seen = new Set(), out = [];
+    for (const p of parts) { const en = p.opts[p.sel]; if (!en) continue; const loc = d[en] || en; if (seen.has(loc)) continue; seen.add(loc);
+      out.push(d[en] ? `${loc}(${p.src})` : `${loc}(${p.src} · 영어 그대로)`); }
+    return out.join(' · '); };
+  const direct = parts.length && $('english').value.trim().replace(/\s*uncensored$/, '') === partsToEnglish().replace(/\s*uncensored$/, '');
+  el.replaceChildren(Object.assign(document.createElement('div'), { textContent: '현지어 검색어:' }),
+    ...lgs.map(lg => Object.assign(document.createElement('div'), { textContent: `${LOC_FLAG[lg] || lg} ${direct ? pairs(lg) : '(영어칸을 직접 고쳐서 영어 그대로 검색)'}` })));
   return el;
 }
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
