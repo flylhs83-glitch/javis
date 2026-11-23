@@ -283,6 +283,9 @@
   .pv-multi { cursor: pointer; z-index: 2; }
   .pv-alts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px; margin-top: 4px; border-radius: 6px; background: var(--panel); font-size: 12px; }
   .pv-alts b { width: 100%; font-size: 11px; opacity: .8; }
+  .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
+  .bj-row .h { font-weight: 600; margin-right: 2px; }
+  .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
@@ -897,6 +900,10 @@ const SITES = {
   krLinks: [
     { name: 'KoreanPornMovie', native: true, mirrors: ['https://koreanpornmovie.com'], search: '{base}/?s={q}' },   // 한국 19금 영화 · 영어 검색 (실측 205)
     { name: 'SKBJ 🇰🇷', native: true, mirrors: ['https://skbj.tv'], search: '{base}/search?q={q}' },   // 한국 BJ 녹화 · 영어 20×4
+    { name: '빨간비디오 🇰🇷', lang: 'ko', native: true, home: '/bjvideos', mirrors: ['https://redvi89.com'], search: '{base}/bjvideos?search_option=title&search={q}' },   // v16.1 사용자 요청 (핫주소 목록 중 기준 통과) · 한국 BJ 방송 녹화 · 제목이 'BJ이름 날짜'라 BJ 이름으로 검색할 때 잘 나옴 · 카지노 광고 많음
+    { name: 'Pornhub 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },   // v16.2 · 2020년부터 인증 업로더만 올림 · 실측 'korean' 36개 중 한국 표시 11
+    { name: '스트립챗 🇰🇷', linkOnly: true, home: '/girls/korean', mirrors: ['https://stripchat.com'] },   // v16.2 · 공식 캠 사이트 한국 카테고리 (실시간 · 연결만)
+    { name: '팬더TV 🇰🇷', linkOnly: true, mirrors: ['https://www.pandalive.co.kr'] },   // v16.2 · 공식 BJ 라이브 (로그인·성인 인증 필요 · 연결만)
     { name: 'Eporner 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 실측 205/230
     { name: 'Eporner 한글 🇰🇷', lang: 'ko', native: true, mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 한글 그대로 · 실측 한국 141/142
     { name: 'XHamster 🇰🇷', lang: 'ko', koPre: '한국', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.8 실측: '한국 + 한글' 126 > 'korean + 영어' 98
@@ -965,7 +972,8 @@ const SITES = {
     { name: 'JavTrailers', lang: 'ja', lazy: true, code: '{base}/search/{code}', mirrors: ['https://javtrailers.com'], search: '{base}/search/{q}' },   // 공식 예고편
     { name: 'JavGG', lazy: true, code: '{base}/?s={code}', mirrors: ['https://javgg.net'], search: '{base}/?s={q}' },   // 영어 제목 · 영어 자막
     { name: 'SexTB', code: '{base}/search/{code}', mirrors: ['https://sextb.net'] },   // 품번 전용
-    { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
+    { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },
+    { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
     // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · JavQuick(검색 고장) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
@@ -1027,7 +1035,7 @@ const SITES = {
   latLinks: [
     { name: 'XVideos 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
-    { name: 'CNNAmador 🇧🇷', native: true, mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
+    { name: 'CNNAmador 🇧🇷', native: true, loc: 'pt', mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
     { name: 'XNXX 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
@@ -1043,8 +1051,8 @@ const SITES = {
     { name: 'XVideos 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     // v9.8: 그 나라 사이트 (Semrush 2026-11 그 나라 성인 사이트 상위 · 첫 화면에 미성년·몰카·유출 말 없음 · 검색 실측)
-    { name: 'Pornuj 🇨🇿', native: true, mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
-    { name: 'Yaeby 🇷🇺', native: true, mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
+    { name: 'Pornuj 🇨🇿', native: true, loc: 'cs', mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
+    { name: 'Yaeby 🇷🇺', native: true, loc: 'ru', mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
     { name: 'XNXX 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 93
     { name: 'XHamster 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 75
     { name: 'XNXX 🇺🇦', lang: 'pre', pre: 'ukrainian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 75
@@ -1093,6 +1101,11 @@ const ALL_SITES = Object.values(SITES).flat();
 /* ───────── 사이트 설명 (버튼 아래 한 줄) ───────── */
 const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
+  '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
+  '빨간비디오 🇰🇷': '한국 BJ 방송 녹화 · BJ 이름으로 검색',
+  'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
+  '스트립챗 🇰🇷': '🔗 연결만 · 공식 캠 한국 카테고리 (실시간)',
+  '팬더TV 🇰🇷': '🔗 연결만 · 공식 BJ 라이브 (성인 인증 필요)',
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',
@@ -2093,7 +2106,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '16.0', APP_DATE = '2026-11-21';
+const APP_VERSION = '16.5', APP_DATE = '2026-11-23';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3395,6 +3408,23 @@ const VI_DICT = {
 // 사전 단어를 그 나라 말로. 그 나라 글자가 하나도 없으면 null (→ 영어 + 나라 이름으로 검색)
 // v10.2: 영어 검색어를 그 나라 말로 (사전에 없는 말은 영어 그대로) — 이탈리아 현지 사이트용 (실측: 이탈리아어로 쳐야 결과가 많음)
 const LOC_DICTS = { it: {"massage": "massaggio", "creampie": "sborrata dentro", "real creampie": "sborrata dentro", "multiple creampie": "sborrata dentro", "lesbian": "lesbiche", "wife": "moglie", "mature": "matura", "anal": "anale", "blowjob": "pompino", "deepthroat": "gola profonda", "handjob": "sega", "amateur": "amatoriale", "homemade": "fatto in casa", "threesome": "cosa a tre", "huge tits": "tettone", "big tits": "tette grandi", "big ass": "culo grosso", "cumshot": "sborrata", "facial": "sborrata in faccia", "cum in mouth": "sborrata in bocca", "swallow": "ingoio", "squirting": "squirt", "orgy": "orgia", "couple": "coppia", "stepmom": "matrigna", "mother in law": "suocera", "aunt": "zia", "cheating": "tradimento", "cuckold": "cornuto", "swingers": "scambisti", "hairy": "pelosa", "redhead": "rossa", "blonde": "bionda", "brunette": "mora", "ebony": "nera", "public": "pubblico", "outdoor": "all aperto", "bbw": "grassa", "nurse": "infermiera", "teacher": "professoressa", "doctor": "dottore", "maid": "cameriera", "office": "ufficio", "shower": "doccia", "car sex": "in macchina", "beach": "spiaggia", "masturbation": "masturbazione", "pussy licking": "leccata di figa", "rimjob": "leccata di culo", "footjob": "piedi", "titjob": "spagnola", "stockings": "calze", "spanking": "sculacciata", "femdom": "dominatrice", "asian": "asiatica", "italian": "italiana", "boss": "capo", "neighbor": "vicina", "horny": "vogliosa", "slut": "troia", "double penetration": "doppia penetrazione", "first time": "prima volta", "doggystyle": "pecorina", "cowgirl": "cavalcata", "missionary": "missionaria", "sex": "sesso", "kissing": "baci", "orgasm": "orgasmo", "moaning": "gemiti", "rough": "scopata dura", "dirty talk": "parlare sporco", "bride": "sposa"} };
+// v16.3: 나라별 현지어 (영어 사전말 → 현지어) · 브라질 pt · 중남미 es · 체코 cs · 러시아 ru · 우크라이나 uk — 현지 사이트(loc)에 씀 · 몰카·미성년 말은 넣지 않음
+LOC_DICTS.pt = {"massage": "massagem", "creampie": "gozada dentro", "real creampie": "gozada dentro", "multiple creampie": "gozada dentro", "lesbian": "lésbicas", "wife": "esposa", "mature": "coroa", "anal": "anal", "blowjob": "boquete", "deepthroat": "garganta profunda", "handjob": "punheta", "amateur": "amador", "homemade": "caseiro", "threesome": "ménage", "huge tits": "peituda", "big tits": "peitos grandes", "big ass": "bunduda", "cumshot": "gozada", "facial": "gozada na cara", "cum in mouth": "gozada na boca", "swallow": "engolindo porra", "squirting": "squirt", "orgy": "suruba", "couple": "casal", "stepmom": "madrasta", "mother in law": "sogra", "aunt": "tia", "cheating": "traição", "cuckold": "corno", "swingers": "swing", "hairy": "peluda", "redhead": "ruiva", "blonde": "loira", "brunette": "morena", "ebony": "negra", "public": "em público", "outdoor": "ao ar livre", "bbw": "gordinha", "nurse": "enfermeira", "teacher": "professora", "doctor": "médico", "maid": "empregada", "office": "escritório", "shower": "chuveiro", "car sex": "no carro", "beach": "praia", "masturbation": "masturbação", "pussy licking": "chupando buceta", "rimjob": "cunete", "footjob": "pezinho", "titjob": "espanhola", "stockings": "meia calça", "spanking": "tapa na bunda", "femdom": "dominadora", "asian": "asiática", "boss": "chefe", "neighbor": "vizinha", "horny": "safada", "slut": "putinha", "double penetration": "dupla penetração", "first time": "primeira vez", "doggystyle": "de quatro", "cowgirl": "cavalgando", "missionary": "papai e mamãe", "sex": "sexo", "kissing": "beijo", "orgasm": "orgasmo", "moaning": "gemendo", "rough": "metendo forte", "dirty talk": "falando putaria", "bride": "noiva"};
+LOC_DICTS.es = {"massage": "masaje", "creampie": "corrida dentro", "real creampie": "corrida dentro", "multiple creampie": "corrida dentro", "lesbian": "lesbianas", "wife": "esposa", "mature": "madura", "anal": "anal", "blowjob": "mamada", "deepthroat": "garganta profunda", "handjob": "paja", "amateur": "amateur", "homemade": "casero", "threesome": "trío", "huge tits": "tetona", "big tits": "tetas grandes", "big ass": "culona", "cumshot": "corrida", "facial": "corrida en la cara", "cum in mouth": "corrida en la boca", "swallow": "tragando semen", "squirting": "squirt", "orgy": "orgía", "couple": "pareja", "stepmom": "madrastra", "mother in law": "suegra", "aunt": "tía", "cheating": "infiel", "cuckold": "cornudo", "swingers": "swingers", "hairy": "peluda", "redhead": "pelirroja", "blonde": "rubia", "brunette": "morena", "ebony": "negra", "public": "en público", "outdoor": "al aire libre", "bbw": "gordita", "nurse": "enfermera", "teacher": "profesora", "doctor": "doctor", "maid": "sirvienta", "office": "oficina", "shower": "ducha", "car sex": "en el carro", "beach": "playa", "masturbation": "masturbación", "pussy licking": "chupando concha", "rimjob": "beso negro", "footjob": "con los pies", "titjob": "rusa", "stockings": "medias", "spanking": "nalgadas", "femdom": "dominatrix", "asian": "asiática", "boss": "jefe", "neighbor": "vecina", "horny": "cachonda", "slut": "puta", "double penetration": "doble penetración", "first time": "primera vez", "doggystyle": "en cuatro", "cowgirl": "cabalgando", "missionary": "misionero", "sex": "sexo", "kissing": "besos", "orgasm": "orgasmo", "moaning": "gemidos", "rough": "duro", "dirty talk": "hablando sucio", "bride": "novia"};
+LOC_DICTS.cs = {"massage": "masáž", "creampie": "výstřik dovnitř", "real creampie": "výstřik dovnitř", "multiple creampie": "výstřik dovnitř", "lesbian": "lesbičky", "wife": "manželka", "mature": "zralá", "anal": "anál", "blowjob": "kouření", "deepthroat": "hluboké kouření", "handjob": "honění", "amateur": "amatérské", "homemade": "domácí", "threesome": "trojka", "huge tits": "obří kozy", "big tits": "velké kozy", "big ass": "velký zadek", "cumshot": "výstřik", "facial": "výstřik do obličeje", "cum in mouth": "výstřik do pusy", "swallow": "polykání", "squirting": "stříkání", "orgy": "orgie", "couple": "pár", "stepmom": "nevlastní matka", "mother in law": "tchyně", "aunt": "teta", "cheating": "nevěra", "cuckold": "paroháč", "swingers": "swingeři", "hairy": "chlupatá", "redhead": "zrzka", "blonde": "blondýnka", "brunette": "brunetka", "ebony": "černoška", "public": "na veřejnosti", "outdoor": "venku", "bbw": "tlustá", "nurse": "sestřička", "teacher": "učitelka", "doctor": "doktor", "maid": "služka", "office": "kancelář", "shower": "sprcha", "car sex": "v autě", "beach": "pláž", "masturbation": "masturbace", "pussy licking": "lízání kundičky", "rimjob": "lízání zadku", "footjob": "nohama", "titjob": "mezi kozy", "stockings": "punčochy", "spanking": "výprask", "femdom": "domina", "asian": "asiatka", "boss": "šéf", "neighbor": "sousedka", "horny": "nadržená", "slut": "děvka", "double penetration": "dvojitá penetrace", "first time": "poprvé", "doggystyle": "zezadu", "cowgirl": "na koníčka", "missionary": "misionář", "sex": "sex", "kissing": "líbání", "orgasm": "orgasmus", "moaning": "sténání", "rough": "tvrdý sex", "dirty talk": "sprosté řeči", "bride": "nevěsta"};
+LOC_DICTS.ru = {"massage": "массаж", "creampie": "кончил внутрь", "real creampie": "кончил внутрь", "multiple creampie": "кончил внутрь", "lesbian": "лесбиянки", "wife": "жена", "mature": "зрелая", "anal": "анал", "blowjob": "минет", "deepthroat": "глубокий минет", "handjob": "дрочка", "amateur": "любительское", "homemade": "домашнее", "threesome": "втроем", "huge tits": "огромные сиськи", "big tits": "большие сиськи", "big ass": "большая жопа", "cumshot": "кончил", "facial": "кончил на лицо", "cum in mouth": "кончил в рот", "swallow": "глотает сперму", "squirting": "сквирт", "orgy": "оргия", "couple": "пара", "stepmom": "мачеха", "mother in law": "теща", "aunt": "тетя", "cheating": "измена", "cuckold": "куколд", "swingers": "свингеры", "hairy": "волосатая", "redhead": "рыжая", "blonde": "блондинка", "brunette": "брюнетка", "ebony": "негритянка", "public": "на публике", "outdoor": "на природе", "bbw": "толстая", "nurse": "медсестра", "teacher": "учительница", "doctor": "доктор", "maid": "горничная", "office": "в офисе", "shower": "в душе", "car sex": "в машине", "beach": "на пляже", "masturbation": "мастурбация", "pussy licking": "куннилингус", "rimjob": "римминг", "footjob": "ножками", "titjob": "между сисек", "stockings": "чулки", "spanking": "порка", "femdom": "госпожа", "asian": "азиатка", "boss": "начальник", "neighbor": "соседка", "horny": "возбужденная", "slut": "шлюха", "double penetration": "двойное проникновение", "first time": "первый раз", "doggystyle": "раком", "cowgirl": "наездница", "missionary": "миссионерская", "sex": "секс", "kissing": "поцелуи", "orgasm": "оргазм", "moaning": "стоны", "rough": "жестко", "dirty talk": "грязные разговоры", "bride": "невеста"};
+LOC_DICTS.uk = {"massage": "масаж", "creampie": "кінчив всередину", "real creampie": "кінчив всередину", "multiple creampie": "кінчив всередину", "lesbian": "лесбійки", "wife": "дружина", "mature": "зріла", "anal": "анал", "blowjob": "мінет", "deepthroat": "глибокий мінет", "handjob": "дрочіння", "amateur": "аматорське", "homemade": "домашнє", "threesome": "утрьох", "huge tits": "величезні цицьки", "big tits": "великі цицьки", "big ass": "велика дупа", "cumshot": "кінчив", "facial": "кінчив на обличчя", "cum in mouth": "кінчив у рот", "swallow": "ковтає сперму", "squirting": "сквірт", "orgy": "оргія", "couple": "пара", "stepmom": "мачуха", "mother in law": "теща", "aunt": "тітка", "cheating": "зрада", "cuckold": "куколд", "swingers": "свінгери", "hairy": "волохата", "redhead": "руда", "blonde": "білявка", "brunette": "брюнетка", "ebony": "темношкіра", "public": "на публіці", "outdoor": "на природі", "bbw": "товста", "nurse": "медсестра", "teacher": "вчителька", "doctor": "лікар", "maid": "покоївка", "office": "в офісі", "shower": "в душі", "car sex": "в машині", "beach": "на пляжі", "masturbation": "мастурбація", "pussy licking": "кунілінгус", "rimjob": "римінг", "footjob": "ніжками", "titjob": "між цицьок", "stockings": "панчохи", "spanking": "шльопання", "femdom": "пані", "asian": "азіатка", "boss": "начальник", "neighbor": "сусідка", "horny": "збуджена", "slut": "повія", "double penetration": "подвійне проникнення", "first time": "перший раз", "doggystyle": "раком", "cowgirl": "наїзниця", "missionary": "місіонерська", "sex": "секс", "kissing": "поцілунки", "orgasm": "оргазм", "moaning": "стогони", "rough": "жорстко", "dirty talk": "брудні розмови", "bride": "наречена"};
+// v16.4: 나라별 현지어 +150 (단어 패널·추천 조합에서 많이 쓰는 말) · 실측: 체코·러시아 현지 사이트는 현지어가 더 많음 · 브라질은 덜 나오는 말 3개(amateur·cum drinking·married couple)는 영어로 둠
+Object.assign(LOC_DICTS.pt, {"bondage": "amarrada", "training": "adestramento", "cum addict": "viciada em porra", "cum walk": "andando com porra", "gangbang": "gangbang", "hardcore": "hardcore", "rough sex": "sexo bruto", "gym": "academia", "forced orgasm": "orgasmo forçado", "massive bukkake": "bukkake", "milf": "coroa gostosa", "begging": "implorando", "throat fuck": "fodendo a garganta", "creampie eating": "comendo gozada", "shaking orgasm": "tremendo de prazer", "cum smell": "cheiro de porra", "hair pulling": "puxando o cabelo", "cum dump": "depósito de porra", "compilation": "compilação", "dripping": "escorrendo", "cum covered": "coberta de porra", "bareback": "sem camisinha", "cum drinking": "bebendo porra", "pussy juice": "melada", "wet panties": "calcinha molhada", "creampie addict": "viciada em gozada dentro", "always horny": "sempre com tesão", "mating press": "frango assado", "hard anal": "anal bruto", "hardcore gangbang": "gangbang bruto", "sloppy": "babando", "oil massage": "massagem com óleo", "no panties in public": "sem calcinha em público", "cum dripping": "porra escorrendo", "pounding": "socando forte", "choking": "enforcando", "big cock": "pau grande", "snowball": "beijo com porra", "huge cumshot": "gozada enorme", "cum eating": "comendo porra", "multiple orgasms": "vários orgasmos", "sweaty": "suada", "milking": "ordenhando", "cleanup blowjob": "boquete depois de gozar", "facesitting": "sentando na cara", "ffm threesome": "ménage com duas mulheres", "crossdresser": "crossdresser", "fisting": "fisting", "masochist": "masoquista", "kinky": "pervertida", "lingerie": "lingerie", "thick": "gostosa", "selfie": "selfie", "huge creampie": "gozada dentro enorme", "cum taste": "gosto de porra", "cum swap": "troca de porra", "multiple cumshots": "várias gozadas", "cum swallowing": "engolindo porra", "used condom": "camisinha usada", "creampie aftermath": "porra escorrendo depois", "cum stained": "manchada de porra", "cum soaked": "encharcada de porra", "sloppy wet pussy": "buceta melada", "slippery wet": "escorregadia", "panty sniffing": "cheirando calcinha", "cock addict": "viciada em pau", "begging for cum": "implorando porra", "begging for creampie": "implorando gozada dentro", "spread pussy": "buceta aberta", "twitching pussy": "buceta piscando", "gaping pussy": "buceta arrombada", "no bra no panties": "sem sutiã e sem calcinha", "grinding": "rebolando", "ladyboy": "travesti", "newhalf": "travesti", "extreme hardcore": "hardcore extremo", "eyes rolling": "revirando os olhos", "face slapping": "tapa na cara", "spitting": "cuspindo", "gaping": "arrombada", "anal gape": "cu arrombado", "gagging": "engasgando", "golden shower": "chuva dourada", "hard femdom": "dominação feminina", "slave": "escrava", "sex slave": "escrava sexual", "chains": "correntes", "edging": "segurando o gozo", "pegging": "pegging", "magic wand": "vibrador", "remote vibrator": "vibrador controle remoto", "dildo": "consolo", "seduce": "seduzindo", "married couple": "casal casado", "college girl": "universitária", "trainer": "personal trainer", "happy ending": "final feliz", "no panties": "sem calcinha", "leggings": "legging", "high heels": "salto alto", "yoga pants": "calça de yoga", "bikini": "biquíni", "slender": "magrinha", "beautiful": "linda", "hotel": "hotel", "business trip": "viagem de negócios", "hot spring": "termas", "hospital": "hospital", "uncensored": "sem censura", "cum on tits": "gozada nos peitos", "ear licking": "lambendo a orelha", "body licking": "lambendo o corpo", "bisexual": "bissexual", "shemale": "travesti", "submissive": "submissa", "delivery guy": "entregador", "shaved pussy": "buceta raspada", "cute": "fofinha", "wedding": "casamento", "casting": "teste de elenco", "debut": "estreia", "creampie overflow": "transbordando porra", "cum on body": "gozada no corpo", "cum on ass": "gozada na bunda", "cum on feet": "gozada nos pés", "hands free cum": "gozando sem as mãos", "soaking wet": "toda molhada", "spreading": "abrindo as pernas", "ball licking": "chupando as bolas", "nipple sucking": "chupando os mamilos", "foot licking": "lambendo os pés"});
+Object.assign(LOC_DICTS.es, {"bondage": "atada", "training": "entrenamiento", "cum addict": "adicta al semen", "cum walk": "caminando con semen", "rough sex": "sexo duro", "gym": "gimnasio", "forced orgasm": "orgasmo forzado", "milf": "madura caliente", "begging": "suplicando", "throat fuck": "follando la garganta", "creampie eating": "comiendo corrida", "shaking orgasm": "temblando de placer", "cum smell": "olor a semen", "hair pulling": "jalando el pelo", "cum dump": "depósito de semen", "compilation": "recopilación", "dripping": "chorreando", "cum covered": "cubierta de semen", "bareback": "sin condón", "cum drinking": "bebiendo semen", "pussy juice": "jugos vaginales", "wet panties": "calzones mojados", "creampie addict": "adicta a la corrida dentro", "always horny": "siempre caliente", "mating press": "prensa", "hard anal": "anal duro", "hardcore gangbang": "gangbang duro", "sloppy": "babeando", "oil massage": "masaje con aceite", "no panties in public": "sin calzones en público", "cum dripping": "semen chorreando", "pounding": "dando duro", "choking": "ahorcando", "big cock": "verga grande", "snowball": "beso con semen", "huge cumshot": "corrida enorme", "cum eating": "comiendo semen", "multiple orgasms": "varios orgasmos", "sweaty": "sudada", "milking": "ordeñando", "cleanup blowjob": "mamada después de correrse", "facesitting": "sentada en la cara", "ffm threesome": "trío con dos mujeres", "masochist": "masoquista", "kinky": "pervertida", "lingerie": "lencería", "thick": "culona", "huge creampie": "corrida dentro enorme", "cum taste": "sabor a semen", "cum swap": "intercambio de semen", "multiple cumshots": "varias corridas", "cum swallowing": "tragando semen", "used condom": "condón usado", "creampie aftermath": "semen saliendo", "cum stained": "manchada de semen", "cum soaked": "empapada de semen", "sloppy wet pussy": "concha mojada", "slippery wet": "resbalosa", "panty sniffing": "oliendo calzones", "cock addict": "adicta a la verga", "begging for cum": "pidiendo semen", "begging for creampie": "pidiendo que se corra dentro", "spread pussy": "concha abierta", "twitching pussy": "concha palpitando", "gaping pussy": "concha abierta", "no bra no panties": "sin brasier ni calzones", "grinding": "meneándose", "ladyboy": "travesti", "newhalf": "travesti", "extreme hardcore": "hardcore extremo", "eyes rolling": "ojos en blanco", "face slapping": "cachetadas", "spitting": "escupiendo", "gaping": "abierta", "anal gape": "ano abierto", "gagging": "atragantándose", "golden shower": "lluvia dorada", "hard femdom": "dominación femenina", "slave": "esclava", "sex slave": "esclava sexual", "chains": "cadenas", "edging": "aguantando la corrida", "magic wand": "vibrador", "remote vibrator": "vibrador a control remoto", "dildo": "consolador", "seduce": "seduciendo", "married couple": "pareja casada", "college girl": "universitaria", "trainer": "entrenador personal", "happy ending": "final feliz", "no panties": "sin calzones", "leggings": "leggins", "high heels": "tacones", "yoga pants": "pantalones de yoga", "bikini": "bikini", "slender": "delgada", "beautiful": "hermosa", "hotel": "hotel", "business trip": "viaje de negocios", "hot spring": "aguas termales", "hospital": "hospital", "uncensored": "sin censura", "cum on tits": "corrida en las tetas", "ear licking": "lamiendo la oreja", "body licking": "lamiendo el cuerpo", "bisexual": "bisexual", "shemale": "travesti", "submissive": "sumisa", "delivery guy": "repartidor", "shaved pussy": "concha depilada", "cute": "linda", "wedding": "boda", "casting": "casting", "debut": "debut", "creampie overflow": "desbordando semen", "cum on body": "corrida en el cuerpo", "cum on ass": "corrida en las nalgas", "cum on feet": "corrida en los pies", "hands free cum": "se corre sin manos", "soaking wet": "empapada", "spreading": "abriendo las piernas", "ball licking": "chupando los huevos", "nipple sucking": "chupando pezones", "foot licking": "lamiendo pies"});
+Object.assign(LOC_DICTS.cs, {"bondage": "svázaná", "training": "výcvik", "cum addict": "závislá na spermatu", "rough sex": "tvrdý sex", "gym": "posilovna", "forced orgasm": "vynucený orgasmus", "milf": "zralá kočka", "begging": "prosí", "throat fuck": "šukání do krku", "creampie eating": "vylizování spermatu", "shaking orgasm": "třesoucí se orgasmus", "hair pulling": "tahání za vlasy", "compilation": "kompilace", "dripping": "kape", "cum covered": "pokrytá spermatem", "bareback": "bez kondomu", "cum drinking": "pije sperma", "pussy juice": "šťávy z kundy", "wet panties": "mokré kalhotky", "always horny": "pořád nadržená", "hard anal": "tvrdý anál", "sloppy": "uslintaná", "oil massage": "olejová masáž", "no panties in public": "bez kalhotek venku", "cum dripping": "vytékající sperma", "pounding": "tvrdé šukání", "choking": "škrcení", "big cock": "velký čurák", "huge cumshot": "obří výstřik", "cum eating": "jí sperma", "multiple orgasms": "několik orgasmů", "sweaty": "zpocená", "milking": "dojení", "facesitting": "sezení na obličeji", "ffm threesome": "trojka se dvěma holkami", "masochist": "masochistka", "kinky": "úchylná", "lingerie": "spodní prádlo", "thick": "baculka", "huge creampie": "obří výstřik dovnitř", "cum swap": "výměna spermatu", "multiple cumshots": "několik výstřiků", "cum swallowing": "polykání spermatu", "used condom": "použitý kondom", "cum soaked": "nasáklá spermatem", "slippery wet": "kluzká", "panty sniffing": "čuchání kalhotek", "begging for cum": "prosí o sperma", "spread pussy": "roztažená kunda", "gaping pussy": "rozevřená kunda", "no bra no panties": "bez podprsenky a kalhotek", "grinding": "tření", "extreme hardcore": "extrémní hardcore", "eyes rolling": "obrací oči", "face slapping": "facky", "spitting": "plivání", "gaping": "rozevřená", "anal gape": "rozevřená prdel", "gagging": "dávení", "golden shower": "zlatý déšť", "hard femdom": "tvrdá domina", "slave": "otrokyně", "sex slave": "sexuální otrokyně", "chains": "řetězy", "edging": "oddalování orgasmu", "magic wand": "vibrátor", "remote vibrator": "vibrátor na dálkové ovládání", "dildo": "robertek", "seduce": "svádění", "married couple": "manželský pár", "college girl": "studentka vysoké školy", "trainer": "trenér", "happy ending": "šťastný konec", "no panties": "bez kalhotek", "leggings": "legíny", "high heels": "podpatky", "yoga pants": "jóga kalhoty", "bikini": "bikiny", "slender": "štíhlá", "beautiful": "krásná", "hotel": "hotel", "business trip": "služební cesta", "hot spring": "termální lázně", "hospital": "nemocnice", "uncensored": "necenzurované", "cum on tits": "výstřik na kozy", "ear licking": "lízání ucha", "body licking": "lízání těla", "bisexual": "bisexuální", "shemale": "transka", "submissive": "submisivní", "delivery guy": "kurýr", "shaved pussy": "oholená kunda", "cute": "roztomilá", "wedding": "svatba", "casting": "casting", "debut": "debut", "cum on body": "výstřik na tělo", "cum on ass": "výstřik na zadek", "cum on feet": "výstřik na nohy", "soaking wet": "úplně mokrá", "spreading": "roztahování", "ball licking": "lízání koulí", "nipple sucking": "sání bradavek", "foot licking": "lízání nohou"});
+Object.assign(LOC_DICTS.ru, {"bondage": "связанная", "training": "дрессировка", "cum addict": "любит сперму", "cum walk": "гуляет со спермой", "gangbang": "групповуха", "rough sex": "жесткий секс", "gym": "в спортзале", "forced orgasm": "принудительный оргазм", "massive bukkake": "буккаке", "milf": "милфа", "begging": "умоляет", "throat fuck": "трахает в горло", "creampie eating": "слизывает сперму", "shaking orgasm": "дрожащий оргазм", "cum smell": "запах спермы", "hair pulling": "тянет за волосы", "cum dump": "спермоприемник", "compilation": "подборка", "dripping": "вытекает", "cum covered": "вся в сперме", "bareback": "без презерватива", "cum drinking": "пьет сперму", "pussy juice": "мокрая киска", "wet panties": "мокрые трусики", "always horny": "всегда возбуждена", "mating press": "сложила пополам", "hard anal": "жесткий анал", "hardcore gangbang": "жесткая групповуха", "sloppy": "слюнявый", "oil massage": "массаж с маслом", "no panties in public": "без трусиков на улице", "cum dripping": "вытекает сперма", "pounding": "долбит", "choking": "душит", "big cock": "большой член", "snowball": "поцелуй со спермой", "huge cumshot": "много спермы", "cum eating": "ест сперму", "multiple orgasms": "несколько оргазмов", "sweaty": "потная", "milking": "доение", "cleanup blowjob": "вылизывает член после", "facesitting": "сидит на лице", "ffm threesome": "жмж", "crossdresser": "переодетый", "fisting": "фистинг", "masochist": "мазохистка", "kinky": "извращенка", "lingerie": "белье", "thick": "пышная", "huge creampie": "много спермы внутри", "cum taste": "вкус спермы", "cum swap": "обмен спермой", "multiple cumshots": "несколько раз кончил", "cum swallowing": "глотает сперму", "used condom": "использованный презерватив", "creampie aftermath": "сперма вытекает", "cum soaked": "в сперме", "sloppy wet pussy": "мокрая киска", "slippery wet": "скользкая", "panty sniffing": "нюхает трусики", "cock addict": "обожает член", "begging for cum": "просит сперму", "begging for creampie": "просит кончить внутрь", "spread pussy": "раздвинула киску", "gaping pussy": "раскрытая киска", "no bra no panties": "без лифчика и трусиков", "grinding": "трется", "ladyboy": "трансы", "extreme hardcore": "жесткое порно", "eyes rolling": "закатывает глаза", "face slapping": "пощечины", "spitting": "плевки", "gaping": "раскрытая", "anal gape": "раскрытая попка", "throatpie": "кончил в горло", "gagging": "давится", "golden shower": "золотой дождь", "hard femdom": "жесткая госпожа", "slave": "рабыня", "sex slave": "секс рабыня", "chains": "цепи", "edging": "оттягивание оргазма", "pegging": "страпон", "magic wand": "вибратор", "remote vibrator": "вибратор на пульте", "dildo": "дилдо", "seduce": "соблазняет", "married couple": "семейная пара", "college girl": "студентка", "trainer": "тренер", "happy ending": "массаж с окончанием", "no panties": "без трусиков", "leggings": "в леггинсах", "high heels": "на каблуках", "yoga pants": "в лосинах", "bikini": "в бикини", "slender": "стройная", "beautiful": "красивая", "hotel": "в отеле", "business trip": "в командировке", "hot spring": "горячий источник", "hospital": "в больнице", "uncensored": "без цензуры", "cum on tits": "кончил на грудь", "ear licking": "лижет ухо", "body licking": "облизывает тело", "bisexual": "бисексуалка", "shemale": "транс", "submissive": "покорная", "delivery guy": "курьер", "shaved pussy": "бритая киска", "cute": "милая", "wedding": "свадьба", "casting": "кастинг", "debut": "первые съемки", "creampie overflow": "сперма вытекает из киски", "cum on body": "кончил на тело", "cum on ass": "кончил на попку", "cum on feet": "кончил на ножки", "hands free cum": "кончил без рук", "soaking wet": "вся мокрая", "spreading": "раздвигает ноги", "ball licking": "лижет яйца", "nipple sucking": "сосет соски", "foot licking": "лижет ножки"});
+Object.assign(LOC_DICTS.uk, {"bondage": "зв'язана", "training": "дресирування", "cum addict": "обожнює сперму", "gangbang": "групове", "rough sex": "жорсткий секс", "gym": "у спортзалі", "forced orgasm": "примусовий оргазм", "milf": "мілфа", "begging": "благає", "throat fuck": "трахає в горло", "shaking orgasm": "тремтячий оргазм", "hair pulling": "тягне за волосся", "compilation": "добірка", "dripping": "витікає", "cum covered": "вся в спермі", "bareback": "без презерватива", "cum drinking": "п'є сперму", "pussy juice": "мокра кицька", "wet panties": "мокрі трусики", "always horny": "завжди збуджена", "hard anal": "жорсткий анал", "oil massage": "масаж з олією", "no panties in public": "без трусиків на вулиці", "cum dripping": "витікає сперма", "choking": "душить", "big cock": "великий член", "huge cumshot": "багато сперми", "cum eating": "їсть сперму", "multiple orgasms": "кілька оргазмів", "sweaty": "спітніла", "facesitting": "сидить на обличчі", "masochist": "мазохістка", "kinky": "збоченка", "lingerie": "білизна", "thick": "пишна", "cum swallowing": "ковтає сперму", "used condom": "використаний презерватив", "slippery wet": "слизька", "begging for cum": "просить сперму", "spread pussy": "розсунула кицьку", "no bra no panties": "без ліфчика і трусиків", "extreme hardcore": "жорстке порно", "face slapping": "ляпаси", "gagging": "давиться", "golden shower": "золотий дощ", "slave": "рабиня", "sex slave": "секс рабиня", "chains": "ланцюги", "dildo": "ділдо", "seduce": "спокушає", "married couple": "подружня пара", "college girl": "студентка", "trainer": "тренер", "no panties": "без трусиків", "high heels": "на підборах", "bikini": "в бікіні", "slender": "струнка", "beautiful": "гарна", "hotel": "в готелі", "hospital": "в лікарні", "uncensored": "без цензури", "cum on tits": "кінчив на груди", "bisexual": "бісексуалка", "shemale": "транс", "submissive": "покірна", "delivery guy": "кур'єр", "shaved pussy": "поголена кицька", "cute": "мила", "wedding": "весілля", "casting": "кастинг", "cum on body": "кінчив на тіло", "cum on ass": "кінчив на попку", "soaking wet": "вся мокра", "nipple sucking": "смокче соски", "foot licking": "лиже ніжки"});
+delete LOC_DICTS.pt['amateur']; delete LOC_DICTS.pt['cum drinking']; delete LOC_DICTS.pt['married couple'];
+// v16.5: 🌎 유출본 = 크리에이터 유료 콘텐츠 유출(일본 流出과 같은 종류)로만 — 일반인 사생활 유출 말(vazou·หลุด 등)은 안 씀
+for (const [k, v] of Object.entries({ pt: 'onlyfans vazado', es: 'onlyfans filtrado', cs: 'onlyfans leak', ru: 'слив онлифанс', uk: 'злив онліфанс' }))
+  Object.assign(LOC_DICTS[k], { 'leak': v, 'leaked': v, 'uncensored leak': v });
+TH_DICT['유출본'] = 'onlyfans leak'; VI_DICT['유출본'] = 'onlyfans leak';
 function locQuery(lg) {
   if (!parts.length || $('english').value.trim().replace(/\s*uncensored$/, '') !== partsToEnglish().replace(/\s*uncensored$/, '')) return null;
   const d = LOC_DICTS[lg] || {};
@@ -4651,6 +4681,18 @@ const FILTER_SUPPORT = {
   xnxx: ['views', 'dur', 'hd'], ep: ['views', 'rating', 'long'], yp: ['dur'], rt: ['hd'],
   xb: ['sort', 'dur'], pt: ['sort', 'dur'],
 };
+// v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
+const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
+const koOnlySite = s => s.lang === 'ko';
+// v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
+const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
+function locPreview(id) {
+  const el = Object.assign(document.createElement('div'), { className: 'hint loc-preview' });
+  const lgs = [...new Set((SITES[id] || []).filter(s => s.loc).map(s => s.loc))];
+  if (!$('english').value.trim() || !lgs.length) return el;
+  el.textContent = '현지어 검색어: ' + lgs.map(lg => `${LOC_FLAG[lg] || lg} ${locQuery(lg) || '(영어 그대로)'}`).join(' · ');
+  return el;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -4841,7 +4883,8 @@ function siteHref(site, query, ja, nomo) {
   if (site.loc) q = locQuery(site.loc) || query;   // v10.2: 이탈리아 현지 사이트
   else if (site.lang === 'ko') { q = koQuery() || query; if (site.koPre && HANGUL_RE.test(q) && !q.includes(site.koPre)) q = site.koPre + ' ' + q; }
   else if (/^(th|vi|ph|pre)$/.test(site.lang) && findCodes(query).length) q = query;
-  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;   // 품번은 나라 이름 없이 그대로
+  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;
+  if (site.lang === 'pre') q = q.replace(/\b(?:uncensored leak|leaked|leak)\b/gi, 'onlyfans leak');   // v16.5: 나라 칸 유출본 = 크리에이터 유출 (korean leak 같은 일반인 유출로 안 가게)   // 품번은 나라 이름 없이 그대로
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
@@ -4958,7 +5001,7 @@ function render() {
     const ordered = tasteOn && $('tasteOrder').checked
       ? list.filter(site => !isHidden(site)).map((s, i) => [s, siteScore(s.name), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0])
       : list.filter(site => !isHidden(site));
-    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...ordered.map(site => { try {
+    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...(id === 'latLinks' || id === 'eeLinks' ? [locPreview(id)] : []), ...ordered.map(site => { try {
       const a = document.createElement('a');
       a.href = siteHref(site, query, ja, nomo);
       a.dataset.site = site.name;
@@ -5006,10 +5049,11 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
+    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
-  if (query) scheduleCheck(); else if (trendOn) scheduleTrend();
+  if (query || koOnly()) scheduleCheck(); else if (trendOn) scheduleTrend();
 }
 
 /* ───────── 주소 점검 (미러 자동 선택) ─────────
@@ -5520,7 +5564,7 @@ $('keyword').addEventListener('keydown', e => {
 function doSearch() {
   clearTimeout(liveTimer); convert();
   $('keyword').blur(); document.body.classList.remove('kw-focus');
-  if (!$('english').value.trim()) return;
+  if (!$('english').value.trim() && !koOnly()) return;
   recordHistory();
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
   setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
@@ -6189,7 +6233,7 @@ $('micBtn').addEventListener('click', () => {
       recordTaste((cmdTarget || ALL_SITES.find(s => s.name === 'Pornhub')).name);
       if (!w && !cmdTarget) { cmdTarget = ALL_SITES.find(s => s.name === 'Pornhub'); render(); }
       micMsg(w ? '🎯 새 탭에서 열었어요' : '🎯 아래 버튼을 눌러 열어주세요 (브라우저가 자동 열기를 막았어요)');
-    } else if ($('english').value.trim()) doSearch();   // 말로 넣어도 바로 검색
+    } else if ($('english').value.trim() || koOnly()) doSearch();   // 말로 넣어도 바로 검색
   };
   try { rec.start(); } catch { rec = null; $('micBtn').classList.remove('listening'); micMsg('음성 인식을 시작할 수 없어요.'); }
 });
@@ -6301,12 +6345,12 @@ const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czec
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
-const zhDupSkip = s => s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
   || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
-  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s)));   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
+  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => siteHref(s, query, ja, nomo));
 }
 /* ───────── v15.8: 🩺 사이트 상태 자동 확인 ─────────
@@ -6404,7 +6448,7 @@ setTimeout(() => { renderHealth(); runHealth(); }, 15000);
 const resCtl = {};
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => [siteHref(s, query, ja, nomo), s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
       : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false)]);   // ctl: 사이트별 대조 단어   // 중국어 사이트 대조 검색은 做爱
 }
@@ -6416,7 +6460,7 @@ const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } }
 const isBlockedNow = u => { const t = blockedHosts[hostOf(u)]; return !!t && Date.now() - t < BLOCK_MS; };
 async function checkResults() {
   const query = $('english').value.trim();
-  if (!query || !RES_OK) return;
+  if ((!query && !koOnly()) || !RES_OK) return;
   const run = ++resRun;
   pvLimit = 24;
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
@@ -6491,12 +6535,12 @@ async function checkResults() {
    ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기 · v15.0: 9곳을 '오늘' 주소로)
    ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
    노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
-const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "redvi89.com": "/bjvideos", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
-const trendActive = () => trendOn && RES_OK && !$('english').value.trim();
+const trendActive = () => trendOn && RES_OK && !$('english').value.trim() && !koOnly();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
 const trendSlot = () => { const h = new Date().getHours(); return h < 6 ? ['🌙 새벽', 2] : h < 18 ? ['☀️ 낮', 0] : ['🌆 저녁', 1]; };
 function seeded(n) { let x = (n >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; }
@@ -6659,7 +6703,7 @@ function trendBar() {
   return bar;
 }
 function scheduleCheck() {
-  if (!$('english').value.trim()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
+  if (!$('english').value.trim() && !koOnly()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
   clearTimeout(resTimer);
   if (resAuto && RES_OK) resTimer = setTimeout(checkResults, 1200);
 }
@@ -6692,7 +6736,47 @@ function renderResBar() {
   box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
   schedulePreview();
 }
-
+/* ───────── v16.2: 🎤 인기 BJ (한국 칸 위) ─────────
+   빨간비디오 인기 목록 제목('BJ이름 날짜')에서 이름을 모아 칩으로 · 누르면 그 이름으로 한글 사이트 검색 · 6시간마다 새로 */
+const BJ_SRC = 'https://redvi89.com/popular-bjvideos', BJ_MS = 6 * 3600e3;
+let bjTop = store.get('ms.bjTop', { at: 0, names: [] }), bjLoading = false, _bjRow = null;
+function bjNames(items) {
+  const n = new Map();
+  for (const it of items || []) {
+    const m = /^BJ\s*([^\s\[(]+(?:\([^)]*\))?)/i.exec((it.title || '').trim()); if (!m) continue;
+    const name = m[1].replace(/\(.*$/, '').trim(); if (name.length < 2 || name.length > 12) continue;
+    n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 24);
+}
+async function loadBjTop(force = false) {
+  if (!RES_OK || bjLoading || (!force && Date.now() - bjTop.at < BJ_MS && bjTop.names.length)) return;
+  bjLoading = true; drawBjRow();
+  try {
+    const r = await fetch('/check?u=' + encodeURIComponent(BJ_SRC)).then(x => x.json());
+    const names = bjNames(r.items);
+    if (names.length) { bjTop = { at: Date.now(), names }; store.set('ms.bjTop', bjTop); }
+  } catch {}
+  bjLoading = false; drawBjRow();
+}
+function drawBjRow() {
+  if (!_bjRow) return;
+  const kids = [Object.assign(document.createElement('span'), { className: 'h', textContent: '🎤 인기 BJ' })];
+  if (!RES_OK) kids.push(' 자비스 서버로 열었을 때만 보여요');
+  else if (bjLoading && !bjTop.names.length) kids.push(' 불러오는 중…');
+  else if (!bjTop.names.length) kids.push(' 목록을 못 가져왔어요');
+  for (const nm of bjTop.names) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'bj-chip', textContent: nm, title: nm + ' — 한글 사이트에서 이 이름으로 검색' });
+    b.addEventListener('click', () => { $('keyword').value = nm; afterPick(); });
+    kids.push(b);
+  }
+  _bjRow.replaceChildren(...kids);
+}
+function bjRow() {
+  if (!_bjRow) _bjRow = Object.assign(document.createElement('div'), { className: 'bj-row' });
+  drawBjRow(); loadBjTop();
+  return _bjRow;
+}
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
@@ -6880,8 +6964,8 @@ const baseName = n => n.split(' ')[0];
 function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const list = regionOn() ? regionSources().map(x => [x[1], x[2]])
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
+  const list = regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
 async function loadMorePages() {
@@ -6946,9 +7030,9 @@ function previewData() {
     notJp++; return false; };
   const lists = trendActive()
     ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep)]).filter(x => x[1].length)
-    : regionOn()
+    : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length);
   const cards = [], byKey = new Map();
@@ -7454,7 +7538,7 @@ function renderUncPreview() {
 // v9.8: 결과는 있는데(✅) 미리보기 카드가 0개인 사이트 → 카드 뽑는 규칙이 그 사이트에 안 맞는 것 (사이트 규칙을 손볼 곳)
 function zeroPreviewSites() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const pool = regionOn()
+  const pool = regionOn() && !koOnly()
     ? regionSources().map(([label, , u]) => [label, u])
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s.name, siteHref(s, query, ja, nomo)]);
@@ -7469,7 +7553,7 @@ function renderPreview() {
 }
 function renderPreview0() {
   const box = $('pvBox');
-  if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
+  if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
   const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();
@@ -7630,7 +7714,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.3';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.4';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {

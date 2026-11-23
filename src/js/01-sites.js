@@ -10,6 +10,10 @@ const SITES = {
   krLinks: [
     { name: 'KoreanPornMovie', native: true, mirrors: ['https://koreanpornmovie.com'], search: '{base}/?s={q}' },   // 한국 19금 영화 · 영어 검색 (실측 205)
     { name: 'SKBJ 🇰🇷', native: true, mirrors: ['https://skbj.tv'], search: '{base}/search?q={q}' },   // 한국 BJ 녹화 · 영어 20×4
+    { name: '빨간비디오 🇰🇷', lang: 'ko', native: true, home: '/bjvideos', mirrors: ['https://redvi89.com'], search: '{base}/bjvideos?search_option=title&search={q}' },   // v16.1 사용자 요청 (핫주소 목록 중 기준 통과) · 한국 BJ 방송 녹화 · 제목이 'BJ이름 날짜'라 BJ 이름으로 검색할 때 잘 나옴 · 카지노 광고 많음
+    { name: 'Pornhub 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },   // v16.2 · 2020년부터 인증 업로더만 올림 · 실측 'korean' 36개 중 한국 표시 11
+    { name: '스트립챗 🇰🇷', linkOnly: true, home: '/girls/korean', mirrors: ['https://stripchat.com'] },   // v16.2 · 공식 캠 사이트 한국 카테고리 (실시간 · 연결만)
+    { name: '팬더TV 🇰🇷', linkOnly: true, mirrors: ['https://www.pandalive.co.kr'] },   // v16.2 · 공식 BJ 라이브 (로그인·성인 인증 필요 · 연결만)
     { name: 'Eporner 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 실측 205/230
     { name: 'Eporner 한글 🇰🇷', lang: 'ko', native: true, mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 한글 그대로 · 실측 한국 141/142
     { name: 'XHamster 🇰🇷', lang: 'ko', koPre: '한국', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.8 실측: '한국 + 한글' 126 > 'korean + 영어' 98
@@ -78,7 +82,8 @@ const SITES = {
     { name: 'JavTrailers', lang: 'ja', lazy: true, code: '{base}/search/{code}', mirrors: ['https://javtrailers.com'], search: '{base}/search/{q}' },   // 공식 예고편
     { name: 'JavGG', lazy: true, code: '{base}/?s={code}', mirrors: ['https://javgg.net'], search: '{base}/?s={q}' },   // 영어 제목 · 영어 자막
     { name: 'SexTB', code: '{base}/search/{code}', mirrors: ['https://sextb.net'] },   // 품번 전용
-    { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
+    { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },
+    { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
     // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · JavQuick(검색 고장) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
@@ -140,7 +145,7 @@ const SITES = {
   latLinks: [
     { name: 'XVideos 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
-    { name: 'CNNAmador 🇧🇷', native: true, mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
+    { name: 'CNNAmador 🇧🇷', native: true, loc: 'pt', mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
     { name: 'XNXX 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
@@ -156,8 +161,8 @@ const SITES = {
     { name: 'XVideos 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     // v9.8: 그 나라 사이트 (Semrush 2026-11 그 나라 성인 사이트 상위 · 첫 화면에 미성년·몰카·유출 말 없음 · 검색 실측)
-    { name: 'Pornuj 🇨🇿', native: true, mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
-    { name: 'Yaeby 🇷🇺', native: true, mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
+    { name: 'Pornuj 🇨🇿', native: true, loc: 'cs', mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
+    { name: 'Yaeby 🇷🇺', native: true, loc: 'ru', mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
     { name: 'XNXX 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 93
     { name: 'XHamster 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 75
     { name: 'XNXX 🇺🇦', lang: 'pre', pre: 'ukrainian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 75
@@ -206,6 +211,11 @@ const ALL_SITES = Object.values(SITES).flat();
 /* ───────── 사이트 설명 (버튼 아래 한 줄) ───────── */
 const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
+  '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
+  '빨간비디오 🇰🇷': '한국 BJ 방송 녹화 · BJ 이름으로 검색',
+  'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
+  '스트립챗 🇰🇷': '🔗 연결만 · 공식 캠 한국 카테고리 (실시간)',
+  '팬더TV 🇰🇷': '🔗 연결만 · 공식 BJ 라이브 (성인 인증 필요)',
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',

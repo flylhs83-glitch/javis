@@ -274,6 +274,18 @@ const FILTER_SUPPORT = {
   xnxx: ['views', 'dur', 'hd'], ep: ['views', 'rating', 'long'], yp: ['dur'], rt: ['hd'],
   xb: ['sort', 'dur'], pt: ['sort', 'dur'],
 };
+// v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
+const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
+const koOnlySite = s => s.lang === 'ko';
+// v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
+const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
+function locPreview(id) {
+  const el = Object.assign(document.createElement('div'), { className: 'hint loc-preview' });
+  const lgs = [...new Set((SITES[id] || []).filter(s => s.loc).map(s => s.loc))];
+  if (!$('english').value.trim() || !lgs.length) return el;
+  el.textContent = '현지어 검색어: ' + lgs.map(lg => `${LOC_FLAG[lg] || lg} ${locQuery(lg) || '(영어 그대로)'}`).join(' · ');
+  return el;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -464,7 +476,8 @@ function siteHref(site, query, ja, nomo) {
   if (site.loc) q = locQuery(site.loc) || query;   // v10.2: 이탈리아 현지 사이트
   else if (site.lang === 'ko') { q = koQuery() || query; if (site.koPre && HANGUL_RE.test(q) && !q.includes(site.koPre)) q = site.koPre + ' ' + q; }
   else if (/^(th|vi|ph|pre)$/.test(site.lang) && findCodes(query).length) q = query;
-  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;   // 품번은 나라 이름 없이 그대로
+  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;
+  if (site.lang === 'pre') q = q.replace(/\b(?:uncensored leak|leaked|leak)\b/gi, 'onlyfans leak');   // v16.5: 나라 칸 유출본 = 크리에이터 유출 (korean leak 같은 일반인 유출로 안 가게)   // 품번은 나라 이름 없이 그대로
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
@@ -581,7 +594,7 @@ function render() {
     const ordered = tasteOn && $('tasteOrder').checked
       ? list.filter(site => !isHidden(site)).map((s, i) => [s, siteScore(s.name), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0])
       : list.filter(site => !isHidden(site));
-    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...ordered.map(site => { try {
+    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...(id === 'latLinks' || id === 'eeLinks' ? [locPreview(id)] : []), ...ordered.map(site => { try {
       const a = document.createElement('a');
       a.href = siteHref(site, query, ja, nomo);
       a.dataset.site = site.name;
@@ -629,9 +642,10 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
+    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
-  if (query) scheduleCheck(); else if (trendOn) scheduleTrend();
+  if (query || koOnly()) scheduleCheck(); else if (trendOn) scheduleTrend();
 }
 

@@ -506,7 +506,7 @@ $('keyword').addEventListener('keydown', e => {
 function doSearch() {
   clearTimeout(liveTimer); convert();
   $('keyword').blur(); document.body.classList.remove('kw-focus');
-  if (!$('english').value.trim()) return;
+  if (!$('english').value.trim() && !koOnly()) return;
   recordHistory();
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
   setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감

@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.3'
+SERVER_VERSION = '5.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -44,7 +44,7 @@ ITEM = re.compile(
 # 사이트마다 화면 구조가 달라서 '링크 안에 썸네일 이미지가 있는 영상 주소'를 공통 규칙으로 찾음
 DUR = re.compile(r'\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b')
 VIDEO_HREF = re.compile(
-    r'/video[s]?[/\.-]|view_video|/watch[/?]|/v/\w|/movies?/|/clips?/|/hdporn/|/porn-video/|/post/|/out/\?l='
+    r'/video[s]?[/\.-]|view_video|/watch[/?]|/v/\w|/movies?/|/clips?/|/hdporn/|/porn-video/|/post/|/out/\?l=|/bjvideos/\d+'
     r'|/[a-z]{2,6}-\d{2,6}\b|/\d{6}[-_]\d{2,3}|/[a-z]\d{4}(?:[-/?]|$)|/\d{5,}(?:/|$)|-\d{5,}(?:/|\.html|$)|/[a-z0-9]{6,}/?$|/s/\w|/story/|/novel/\d', re.I)
 SKIP_HREF = re.compile(
     r'/(?:categor|tags?/|pornstar|model|channel|users?/|members?/|profile|login|signup|register|premium'
