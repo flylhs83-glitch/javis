@@ -272,6 +272,10 @@
   .pv-multi { cursor: pointer; z-index: 2; }
   .pv-alts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px; margin-top: 4px; border-radius: 6px; background: var(--panel); font-size: 12px; }
   .pv-alts b { width: 100%; font-size: 11px; opacity: .8; }
+  .region-q { margin: 2px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .region-q b { color: var(--accent2); font-weight: 600; }
+  .region-q small { color: var(--muted); }
   .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
   .bj-row .h { font-weight: 600; margin-right: 2px; }
   .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }

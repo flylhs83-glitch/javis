@@ -283,6 +283,10 @@
   .pv-multi { cursor: pointer; z-index: 2; }
   .pv-alts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px; margin-top: 4px; border-radius: 6px; background: var(--panel); font-size: 12px; }
   .pv-alts b { width: 100%; font-size: 11px; opacity: .8; }
+  .region-q { margin: 2px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .region-q b { color: var(--accent2); font-weight: 600; }
+  .region-q small { color: var(--muted); }
   .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
   .bj-row .h { font-weight: 600; margin-right: 2px; }
   .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
@@ -698,6 +702,7 @@
   <button id="favBtn" type="button" class="secondary" title="즐겨찾기에 저장/삭제"><b>📌</b>즐겨찾기</button>
   <button id="comboSaveBtn" type="button" class="secondary" title="검색어 + 설정을 내 조합으로 저장"><b>💾</b>조합 저장</button>
 </div>
+<div id="regionQ" class="region-q" hidden></div>
 <div id="enBox" class="en-box" hidden>
   <div id="chips"></div>
   <div class="field">
@@ -2106,7 +2111,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '16.6', APP_DATE = '2026-11-23';
+const APP_VERSION = '16.7', APP_DATE = '2026-11-23';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4700,6 +4705,34 @@ function locPreview(id) {
     ...lgs.map(lg => Object.assign(document.createElement('div'), { textContent: `${LOC_FLAG[lg] || lg} ${direct ? pairs(lg) : '(영어칸을 직접 고쳐서 영어 그대로 검색)'}` })));
   return el;
 }
+// v16.7: 🌍 나라를 고르면 영어 줄 바로 아래에 '이 나라 사이트로 갈 때 실제 검색어' (말마다 뜻 같이)
+function meanQ(q) {
+  const reps = [];
+  for (const p of parts) {
+    if (!HANGUL_RE.test(p.src)) continue;
+    const en = p.opts[p.sel], cands = [TH_DICT[p.src], VI_DICT[p.src], ...Object.values(LOC_DICTS).map(d => en && d[en]), en].filter(Boolean);
+    for (const c of cands) if (q.includes(c)) { reps.push([c, p.src]); break; }
+  }
+  reps.sort((a, b) => b[0].length - a[0].length);
+  const seen = new Set(); let out = q;
+  for (const [c, ko] of reps) { if (seen.has(c)) continue; seen.add(c); out = out.split(c).join(`${c}\u0001${ko}\u0002`); }
+  return out.replace(/\u0001/g, '(').replace(/\u0002/g, ')');
+}
+function regionQueryLine() {
+  const el = $('regionQ'); if (!el) return;
+  const query = $('english').value.trim();
+  if (!pvSea || !query || !MREG[pvSeaR]) { el.hidden = true; return; }
+  const ja = jaQuery(), nomo = $('nomo').checked, by = new Map();
+  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
+    const q = HREF_Q.get(siteHref(s, query, ja, nomo)) || query;
+    if (!by.has(q)) by.set(q, []);
+    by.get(q).push(s.name.replace(/\s*(?:[\u{1F1E6}-\u{1F1FF}]{2}|中文|한글)\s*/gu, ' ').trim());
+  }
+  el.replaceChildren(Object.assign(document.createElement('div'), { className: 'h', textContent: `${MREG[pvSeaR].icon} ${pvSeaC === 'all' ? MREG[pvSeaR].label : (MREG[pvSeaR].countries[pvSeaC] || [])[1] || ''} 사이트로 갈 때 실제 검색어` }),
+    ...[...by.entries()].slice(0, 6).map(([q, names]) => { const r = document.createElement('div');
+      r.append(Object.assign(document.createElement('b'), { textContent: meanQ(q) }), Object.assign(document.createElement('small'), { textContent: ' ← ' + [...new Set(names)].join(' · ') })); return r; }));
+  el.hidden = false;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -4912,7 +4945,7 @@ function siteHref(site, query, ja, nomo) {
   if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
   const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
     .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
-    .replace('{dash}', encodeURIComponent(q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
+    .replace('{dash}', encodeURIComponent(q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
   const k = kindOf(site.name);
   const fin = k && filterActive() ? FILTERS[k](url, curFilter()) : url;
   if (HREF_Q.size > 3000) HREF_Q.clear();
@@ -4926,6 +4959,7 @@ function render() {
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
   $('stickyEn').textContent = query ? '→ ' + query : '';
+  regionQueryLine();
   const nomo = $('nomo').checked;
   const ja = query ? jaQuery() : null;
 
@@ -7837,6 +7871,7 @@ function setRegion(k) {
   pvSig = ''; renderPreview();
 }
 function renderRegionBar() {
+  setTimeout(regionQueryLine, 0);   // v16.7: 나라 바꾸면 실제 검색어 줄도
   const region = pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
   // 버튼 6개라 짧게: 고른 것만 이름까지
   $('regionBar').replaceChildren(...[['all', '🌐', '전체'], ['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중화권'], ['sea', '🌏', '동남아'], ['lat', '🌎', '라틴'], ['ee', '🇪🇺', '동유럽']].map(([k, ic, nm]) => {
