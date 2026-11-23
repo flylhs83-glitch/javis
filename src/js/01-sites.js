@@ -145,7 +145,7 @@ const SITES = {
   latLinks: [
     { name: 'XVideos 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
-    { name: 'CNNAmador 🇧🇷', native: true, mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
+    { name: 'CNNAmador 🇧🇷', native: true, loc: 'pt', mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
     { name: 'XNXX 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
@@ -161,8 +161,8 @@ const SITES = {
     { name: 'XVideos 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     // v9.8: 그 나라 사이트 (Semrush 2026-11 그 나라 성인 사이트 상위 · 첫 화면에 미성년·몰카·유출 말 없음 · 검색 실측)
-    { name: 'Pornuj 🇨🇿', native: true, mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
-    { name: 'Yaeby 🇷🇺', native: true, mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
+    { name: 'Pornuj 🇨🇿', native: true, loc: 'cs', mirrors: ['https://www.pornuj.cz'], search: '{base}/?s={q}' },
+    { name: 'Yaeby 🇷🇺', native: true, loc: 'ru', mirrors: ['https://www.yaeby.pro'], search: '{base}/search/?q={q}' },
     { name: 'XNXX 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 93
     { name: 'XHamster 🇷🇺', lang: 'pre', pre: 'russian', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 75
     { name: 'XNXX 🇺🇦', lang: 'pre', pre: 'ukrainian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 75

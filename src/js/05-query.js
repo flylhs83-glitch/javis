@@ -277,6 +277,15 @@ const FILTER_SUPPORT = {
 // v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
 const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
 const koOnlySite = s => s.lang === 'ko';
+// v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
+const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
+function locPreview(id) {
+  const el = Object.assign(document.createElement('div'), { className: 'hint loc-preview' });
+  const lgs = [...new Set((SITES[id] || []).filter(s => s.loc).map(s => s.loc))];
+  if (!$('english').value.trim() || !lgs.length) return el;
+  el.textContent = '현지어 검색어: ' + lgs.map(lg => `${LOC_FLAG[lg] || lg} ${locQuery(lg) || '(영어 그대로)'}`).join(' · ');
+  return el;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -584,7 +593,7 @@ function render() {
     const ordered = tasteOn && $('tasteOrder').checked
       ? list.filter(site => !isHidden(site)).map((s, i) => [s, siteScore(s.name), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0])
       : list.filter(site => !isHidden(site));
-    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...ordered.map(site => { try {
+    box.replaceChildren(sd, ...(id === 'javLinks' ? [$('jaPreview'), $('uncBar')] : []), ...(id === 'cnLinks' ? [$('zhPreview')] : []), ...(id === 'seaLinks' ? [$('seaPreview')] : []), ...(id === 'latLinks' || id === 'eeLinks' ? [locPreview(id)] : []), ...ordered.map(site => { try {
       const a = document.createElement('a');
       a.href = siteHref(site, query, ja, nomo);
       a.dataset.site = site.name;
