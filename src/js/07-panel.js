@@ -485,7 +485,10 @@ document.body.classList.toggle('kw-empty', !$('keyword').value.trim());
 // 검색창이 위에 붙으면 그림자 + 설명 글씨 숨김 (화면을 덜 차지하게)
 {
   const bar = $('topBar');
-  const onScroll = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= 0 && window.scrollY > 40);
+  // v16.8: 화면 그리기를 억지로 앞당기지 않게 다음 프레임에 한 번만 (전에는 처음 열 때 76ms · 스크롤마다 계산)
+  let raf = 0;
+  const check = () => { raf = 0; bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= 0 && window.scrollY > 40); };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 }
