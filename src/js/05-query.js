@@ -476,7 +476,8 @@ function siteHref(site, query, ja, nomo) {
   if (site.loc) q = locQuery(site.loc) || query;   // v10.2: 이탈리아 현지 사이트
   else if (site.lang === 'ko') { q = koQuery() || query; if (site.koPre && HANGUL_RE.test(q) && !q.includes(site.koPre)) q = site.koPre + ' ' + q; }
   else if (/^(th|vi|ph|pre)$/.test(site.lang) && findCodes(query).length) q = query;
-  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;   // 품번은 나라 이름 없이 그대로
+  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;
+  if (site.lang === 'pre') q = q.replace(/\b(?:uncensored leak|leaked|leak)\b/gi, 'onlyfans leak');   // v16.5: 나라 칸 유출본 = 크리에이터 유출 (korean leak 같은 일반인 유출로 안 가게)   // 품번은 나라 이름 없이 그대로
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
