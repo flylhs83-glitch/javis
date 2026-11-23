@@ -55,13 +55,20 @@ THUMB_ATTRS = ('data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'dat
 THUMB_SURE = ('data-thumb_url', 'data-thumb', 'data-mediumthumb', 'data-poster', 'poster', 'data-srcset', 'srcset')
 
 
+_THUMB_URL = re.compile(r'(?:https?:)?//|/')
+_THUMB_LOOK = re.compile(r'\.(?:jpe?g|webp|png|gif)|thumb|/t/|img', re.I)
+_THUMB_SET = frozenset(THUMB_ATTRS)
+
+
 def thumb_of(a, keys=THUMB_ATTRS):
+    if _THUMB_SET.isdisjoint(a):   # 5.5: 썸네일 이름표가 하나도 없는 칸은 바로 넘김 (폰에서 페이지 읽기가 빨라짐)
+        return ''
     for k in keys:
         v = (a.get(k) or '').strip()
         if not v or v.startswith('data:'):
             continue
         v = v.split(',')[0].strip().split(' ')[0]          # srcset: '주소 1x, 주소 2x' → 첫 주소
-        if k in THUMB_SURE and re.match(r'(?:https?:)?//|/', v) or re.search(r'\.(?:jpe?g|webp|png|gif)|thumb|/t/|img', v, re.I):
+        if k in THUMB_SURE and _THUMB_URL.match(v) or _THUMB_LOOK.search(v):
             return v
     return ''
 
@@ -70,12 +77,21 @@ def thumb_of(a, keys=THUMB_ATTRS):
 PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url')
 
 
+_PV_SET = frozenset(PV_KEYS)
+
+
 def pv_of(a):
+    if _PV_SET.isdisjoint(a):   # 5.5: 대부분의 칸엔 미리보기 이름표가 없음 → 바로 넘김
+        return ''
     for k in PV_KEYS:
         v = (a.get(k) or '').strip()
         if '.mp4' in v and '.av1.' not in v:
             return v
     return ''
+
+
+_BG_RE = re.compile(r'background-image\s*:\s*url\([\'"]?([^\'")]+)', re.I)
+_BG_IMG = re.compile(r'\.(?:jpe?g|webp|png)', re.I)
 
 
 class P(HTMLParser):
@@ -91,8 +107,9 @@ class P(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        m = re.search(r'background-image\s*:\s*url\([\'"]?([^\'")]+)', a.get('style') or '', re.I)
-        if m and re.search(r'\.(?:jpe?g|webp|png)', m.group(1), re.I):
+        st = a.get('style')
+        m = st and 'url(' in st.lower() and _BG_RE.search(st)
+        if m and _BG_IMG.search(m.group(1)):
             self.bg = urljoin(self.base, m.group(1))
         if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
             self.lab = a.get('data-title') or a.get('aria-label')
