@@ -573,7 +573,7 @@ $('micBtn').addEventListener('click', () => {
       recordTaste((cmdTarget || ALL_SITES.find(s => s.name === 'Pornhub')).name);
       if (!w && !cmdTarget) { cmdTarget = ALL_SITES.find(s => s.name === 'Pornhub'); render(); }
       micMsg(w ? '🎯 새 탭에서 열었어요' : '🎯 아래 버튼을 눌러 열어주세요 (브라우저가 자동 열기를 막았어요)');
-    } else if ($('english').value.trim()) doSearch();   // 말로 넣어도 바로 검색
+    } else if ($('english').value.trim() || koOnly()) doSearch();   // 말로 넣어도 바로 검색
   };
   try { rec.start(); } catch { rec = null; $('micBtn').classList.remove('listening'); micMsg('음성 인식을 시작할 수 없어요.'); }
 });

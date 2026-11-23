@@ -68,12 +68,12 @@ const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czec
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
-const zhDupSkip = s => s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
   || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
-  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s)));   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
+  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => siteHref(s, query, ja, nomo));
 }
 /* ───────── v15.8: 🩺 사이트 상태 자동 확인 ─────────
@@ -171,7 +171,7 @@ setTimeout(() => { renderHealth(); runHealth(); }, 15000);
 const resCtl = {};
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => [siteHref(s, query, ja, nomo), s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
       : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false)]);   // ctl: 사이트별 대조 단어   // 중국어 사이트 대조 검색은 做爱
 }
@@ -183,7 +183,7 @@ const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } }
 const isBlockedNow = u => { const t = blockedHosts[hostOf(u)]; return !!t && Date.now() - t < BLOCK_MS; };
 async function checkResults() {
   const query = $('english').value.trim();
-  if (!query || !RES_OK) return;
+  if ((!query && !koOnly()) || !RES_OK) return;
   const run = ++resRun;
   pvLimit = 24;
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }

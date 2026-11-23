@@ -283,6 +283,9 @@
   .pv-multi { cursor: pointer; z-index: 2; }
   .pv-alts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px; margin-top: 4px; border-radius: 6px; background: var(--panel); font-size: 12px; }
   .pv-alts b { width: 100%; font-size: 11px; opacity: .8; }
+  .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
+  .bj-row .h { font-weight: 600; margin-right: 2px; }
+  .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
@@ -4655,6 +4658,9 @@ const FILTER_SUPPORT = {
   xnxx: ['views', 'dur', 'hd'], ep: ['views', 'rating', 'long'], yp: ['dur'], rt: ['hd'],
   xb: ['sort', 'dur'], pt: ['sort', 'dur'],
 };
+// v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
+const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
+const koOnlySite = s => s.lang === 'ko';
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -5010,10 +5016,11 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
+    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
-  if (query) scheduleCheck(); else if (trendOn) scheduleTrend();
+  if (query || koOnly()) scheduleCheck(); else if (trendOn) scheduleTrend();
 }
 
 /* ───────── 주소 점검 (미러 자동 선택) ─────────
@@ -5524,7 +5531,7 @@ $('keyword').addEventListener('keydown', e => {
 function doSearch() {
   clearTimeout(liveTimer); convert();
   $('keyword').blur(); document.body.classList.remove('kw-focus');
-  if (!$('english').value.trim()) return;
+  if (!$('english').value.trim() && !koOnly()) return;
   recordHistory();
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
   setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
@@ -6193,7 +6200,7 @@ $('micBtn').addEventListener('click', () => {
       recordTaste((cmdTarget || ALL_SITES.find(s => s.name === 'Pornhub')).name);
       if (!w && !cmdTarget) { cmdTarget = ALL_SITES.find(s => s.name === 'Pornhub'); render(); }
       micMsg(w ? '🎯 새 탭에서 열었어요' : '🎯 아래 버튼을 눌러 열어주세요 (브라우저가 자동 열기를 막았어요)');
-    } else if ($('english').value.trim()) doSearch();   // 말로 넣어도 바로 검색
+    } else if ($('english').value.trim() || koOnly()) doSearch();   // 말로 넣어도 바로 검색
   };
   try { rec.start(); } catch { rec = null; $('micBtn').classList.remove('listening'); micMsg('음성 인식을 시작할 수 없어요.'); }
 });
@@ -6305,12 +6312,12 @@ const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czec
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
-const zhDupSkip = s => s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
   || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
-  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s)));   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
+  || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => siteHref(s, query, ja, nomo));
 }
 /* ───────── v15.8: 🩺 사이트 상태 자동 확인 ─────────
@@ -6408,7 +6415,7 @@ setTimeout(() => { renderHealth(); runHealth(); }, 15000);
 const resCtl = {};
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s))
+  return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
     .map(s => [siteHref(s, query, ja, nomo), s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
       : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false)]);   // ctl: 사이트별 대조 단어   // 중국어 사이트 대조 검색은 做爱
 }
@@ -6420,7 +6427,7 @@ const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } }
 const isBlockedNow = u => { const t = blockedHosts[hostOf(u)]; return !!t && Date.now() - t < BLOCK_MS; };
 async function checkResults() {
   const query = $('english').value.trim();
-  if (!query || !RES_OK) return;
+  if ((!query && !koOnly()) || !RES_OK) return;
   const run = ++resRun;
   pvLimit = 24;
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
@@ -6500,7 +6507,7 @@ const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', 
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
-const trendActive = () => trendOn && RES_OK && !$('english').value.trim();
+const trendActive = () => trendOn && RES_OK && !$('english').value.trim() && !koOnly();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
 const trendSlot = () => { const h = new Date().getHours(); return h < 6 ? ['🌙 새벽', 2] : h < 18 ? ['☀️ 낮', 0] : ['🌆 저녁', 1]; };
 function seeded(n) { let x = (n >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; }
@@ -6663,7 +6670,7 @@ function trendBar() {
   return bar;
 }
 function scheduleCheck() {
-  if (!$('english').value.trim()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
+  if (!$('english').value.trim() && !koOnly()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
   clearTimeout(resTimer);
   if (resAuto && RES_OK) resTimer = setTimeout(checkResults, 1200);
 }
@@ -6696,7 +6703,47 @@ function renderResBar() {
   box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
   schedulePreview();
 }
-
+/* ───────── v16.2: 🎤 인기 BJ (한국 칸 위) ─────────
+   빨간비디오 인기 목록 제목('BJ이름 날짜')에서 이름을 모아 칩으로 · 누르면 그 이름으로 한글 사이트 검색 · 6시간마다 새로 */
+const BJ_SRC = 'https://redvi89.com/popular-bjvideos', BJ_MS = 6 * 3600e3;
+let bjTop = store.get('ms.bjTop', { at: 0, names: [] }), bjLoading = false, _bjRow = null;
+function bjNames(items) {
+  const n = new Map();
+  for (const it of items || []) {
+    const m = /^BJ\s*([^\s\[(]+(?:\([^)]*\))?)/i.exec((it.title || '').trim()); if (!m) continue;
+    const name = m[1].replace(/\(.*$/, '').trim(); if (name.length < 2 || name.length > 12) continue;
+    n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 24);
+}
+async function loadBjTop(force = false) {
+  if (!RES_OK || bjLoading || (!force && Date.now() - bjTop.at < BJ_MS && bjTop.names.length)) return;
+  bjLoading = true; drawBjRow();
+  try {
+    const r = await fetch('/check?u=' + encodeURIComponent(BJ_SRC)).then(x => x.json());
+    const names = bjNames(r.items);
+    if (names.length) { bjTop = { at: Date.now(), names }; store.set('ms.bjTop', bjTop); }
+  } catch {}
+  bjLoading = false; drawBjRow();
+}
+function drawBjRow() {
+  if (!_bjRow) return;
+  const kids = [Object.assign(document.createElement('span'), { className: 'h', textContent: '🎤 인기 BJ' })];
+  if (!RES_OK) kids.push(' 자비스 서버로 열었을 때만 보여요');
+  else if (bjLoading && !bjTop.names.length) kids.push(' 불러오는 중…');
+  else if (!bjTop.names.length) kids.push(' 목록을 못 가져왔어요');
+  for (const nm of bjTop.names) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'bj-chip', textContent: nm, title: nm + ' — 한글 사이트에서 이 이름으로 검색' });
+    b.addEventListener('click', () => { $('keyword').value = nm; afterPick(); });
+    kids.push(b);
+  }
+  _bjRow.replaceChildren(...kids);
+}
+function bjRow() {
+  if (!_bjRow) _bjRow = Object.assign(document.createElement('div'), { className: 'bj-row' });
+  drawBjRow(); loadBjTop();
+  return _bjRow;
+}
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
@@ -6884,8 +6931,8 @@ const baseName = n => n.split(' ')[0];
 function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const list = regionOn() ? regionSources().map(x => [x[1], x[2]])
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
+  const list = regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
 async function loadMorePages() {
@@ -6950,9 +6997,9 @@ function previewData() {
     notJp++; return false; };
   const lists = trendActive()
     ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep)]).filter(x => x[1].length)
-    : regionOn()
+    : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length);
   const cards = [], byKey = new Map();
@@ -7458,7 +7505,7 @@ function renderUncPreview() {
 // v9.8: 결과는 있는데(✅) 미리보기 카드가 0개인 사이트 → 카드 뽑는 규칙이 그 사이트에 안 맞는 것 (사이트 규칙을 손볼 곳)
 function zeroPreviewSites() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const pool = regionOn()
+  const pool = regionOn() && !koOnly()
     ? regionSources().map(([label, , u]) => [label, u])
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s.name, siteHref(s, query, ja, nomo)]);
@@ -7473,7 +7520,7 @@ function renderPreview() {
 }
 function renderPreview0() {
   const box = $('pvBox');
-  if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
+  if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
   const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();

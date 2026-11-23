@@ -181,7 +181,7 @@ function renderUncPreview() {
 // v9.8: 결과는 있는데(✅) 미리보기 카드가 0개인 사이트 → 카드 뽑는 규칙이 그 사이트에 안 맞는 것 (사이트 규칙을 손볼 곳)
 function zeroPreviewSites() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const pool = regionOn()
+  const pool = regionOn() && !koOnly()
     ? regionSources().map(([label, , u]) => [label, u])
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
       .map(s => [s.name, siteHref(s, query, ja, nomo)]);
@@ -196,7 +196,7 @@ function renderPreview() {
 }
 function renderPreview0() {
   const box = $('pvBox');
-  if (!RES_OK || (!$('english').value.trim() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
+  if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
   const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();

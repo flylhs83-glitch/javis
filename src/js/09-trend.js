@@ -7,7 +7,7 @@ const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', 
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
-const trendActive = () => trendOn && RES_OK && !$('english').value.trim();
+const trendActive = () => trendOn && RES_OK && !$('english').value.trim() && !koOnly();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
 const trendSlot = () => { const h = new Date().getHours(); return h < 6 ? ['🌙 새벽', 2] : h < 18 ? ['☀️ 낮', 0] : ['🌆 저녁', 1]; };
 function seeded(n) { let x = (n >>> 0) || 1; return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296; }
@@ -170,7 +170,7 @@ function trendBar() {
   return bar;
 }
 function scheduleCheck() {
-  if (!$('english').value.trim()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
+  if (!$('english').value.trim() && !koOnly()) { if (trendOn) scheduleTrend(); return; }   // v11.9: 검색어 없으면 🔥 지금 뜨는
   clearTimeout(resTimer);
   if (resAuto && RES_OK) resTimer = setTimeout(checkResults, 1200);
 }
@@ -203,4 +203,44 @@ function renderResBar() {
   box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
   schedulePreview();
 }
-
+/* ───────── v16.2: 🎤 인기 BJ (한국 칸 위) ─────────
+   빨간비디오 인기 목록 제목('BJ이름 날짜')에서 이름을 모아 칩으로 · 누르면 그 이름으로 한글 사이트 검색 · 6시간마다 새로 */
+const BJ_SRC = 'https://redvi89.com/popular-bjvideos', BJ_MS = 6 * 3600e3;
+let bjTop = store.get('ms.bjTop', { at: 0, names: [] }), bjLoading = false, _bjRow = null;
+function bjNames(items) {
+  const n = new Map();
+  for (const it of items || []) {
+    const m = /^BJ\s*([^\s\[(]+(?:\([^)]*\))?)/i.exec((it.title || '').trim()); if (!m) continue;
+    const name = m[1].replace(/\(.*$/, '').trim(); if (name.length < 2 || name.length > 12) continue;
+    n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 24);
+}
+async function loadBjTop(force = false) {
+  if (!RES_OK || bjLoading || (!force && Date.now() - bjTop.at < BJ_MS && bjTop.names.length)) return;
+  bjLoading = true; drawBjRow();
+  try {
+    const r = await fetch('/check?u=' + encodeURIComponent(BJ_SRC)).then(x => x.json());
+    const names = bjNames(r.items);
+    if (names.length) { bjTop = { at: Date.now(), names }; store.set('ms.bjTop', bjTop); }
+  } catch {}
+  bjLoading = false; drawBjRow();
+}
+function drawBjRow() {
+  if (!_bjRow) return;
+  const kids = [Object.assign(document.createElement('span'), { className: 'h', textContent: '🎤 인기 BJ' })];
+  if (!RES_OK) kids.push(' 자비스 서버로 열었을 때만 보여요');
+  else if (bjLoading && !bjTop.names.length) kids.push(' 불러오는 중…');
+  else if (!bjTop.names.length) kids.push(' 목록을 못 가져왔어요');
+  for (const nm of bjTop.names) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'bj-chip', textContent: nm, title: nm + ' — 한글 사이트에서 이 이름으로 검색' });
+    b.addEventListener('click', () => { $('keyword').value = nm; afterPick(); });
+    kids.push(b);
+  }
+  _bjRow.replaceChildren(...kids);
+}
+function bjRow() {
+  if (!_bjRow) _bjRow = Object.assign(document.createElement('div'), { className: 'bj-row' });
+  drawBjRow(); loadBjTop();
+  return _bjRow;
+}
