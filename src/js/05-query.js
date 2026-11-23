@@ -293,6 +293,34 @@ function locPreview(id) {
     ...lgs.map(lg => Object.assign(document.createElement('div'), { textContent: `${LOC_FLAG[lg] || lg} ${direct ? pairs(lg) : '(영어칸을 직접 고쳐서 영어 그대로 검색)'}` })));
   return el;
 }
+// v16.7: 🌍 나라를 고르면 영어 줄 바로 아래에 '이 나라 사이트로 갈 때 실제 검색어' (말마다 뜻 같이)
+function meanQ(q) {
+  const reps = [];
+  for (const p of parts) {
+    if (!HANGUL_RE.test(p.src)) continue;
+    const en = p.opts[p.sel], cands = [TH_DICT[p.src], VI_DICT[p.src], ...Object.values(LOC_DICTS).map(d => en && d[en]), en].filter(Boolean);
+    for (const c of cands) if (q.includes(c)) { reps.push([c, p.src]); break; }
+  }
+  reps.sort((a, b) => b[0].length - a[0].length);
+  const seen = new Set(); let out = q;
+  for (const [c, ko] of reps) { if (seen.has(c)) continue; seen.add(c); out = out.split(c).join(`${c}\u0001${ko}\u0002`); }
+  return out.replace(/\u0001/g, '(').replace(/\u0002/g, ')');
+}
+function regionQueryLine() {
+  const el = $('regionQ'); if (!el) return;
+  const query = $('english').value.trim();
+  if (!pvSea || !query || !MREG[pvSeaR]) { el.hidden = true; return; }
+  const ja = jaQuery(), nomo = $('nomo').checked, by = new Map();
+  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
+    const q = HREF_Q.get(siteHref(s, query, ja, nomo)) || query;
+    if (!by.has(q)) by.set(q, []);
+    by.get(q).push(s.name.replace(/\s*(?:[\u{1F1E6}-\u{1F1FF}]{2}|中文|한글)\s*/gu, ' ').trim());
+  }
+  el.replaceChildren(Object.assign(document.createElement('div'), { className: 'h', textContent: `${MREG[pvSeaR].icon} ${pvSeaC === 'all' ? MREG[pvSeaR].label : (MREG[pvSeaR].countries[pvSeaC] || [])[1] || ''} 사이트로 갈 때 실제 검색어` }),
+    ...[...by.entries()].slice(0, 6).map(([q, names]) => { const r = document.createElement('div');
+      r.append(Object.assign(document.createElement('b'), { textContent: meanQ(q) }), Object.assign(document.createElement('small'), { textContent: ' ← ' + [...new Set(names)].join(' · ') })); return r; }));
+  el.hidden = false;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -505,7 +533,7 @@ function siteHref(site, query, ja, nomo) {
   if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
   const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
     .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
-    .replace('{dash}', encodeURIComponent(q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
+    .replace('{dash}', encodeURIComponent(q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
   const k = kindOf(site.name);
   const fin = k && filterActive() ? FILTERS[k](url, curFilter()) : url;
   if (HREF_Q.size > 3000) HREF_Q.clear();
@@ -519,6 +547,7 @@ function render() {
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
   $('stickyEn').textContent = query ? '→ ' + query : '';
+  regionQueryLine();
   const nomo = $('nomo').checked;
   const ja = query ? jaQuery() : null;
 

@@ -24,7 +24,7 @@ if now != base:
 ns = {}
 exec(compile('import re\n' + now.replace('HIDE_TITLE =', 'H ='), 'filter', 'exec'), ns)
 H = ns['H']
-must_hide = ['loli cosplay', 'baby', 'rabbit', 'couple', 'turtle', 'bear']
+must_hide = ['loli cosplay', 'ロリ', '萝莉', 'hidden cam couple', '盗撮', 'bestiality']
 must_show = ['teen 18 casting', 'schoolgirl cosplay', 'voyeur roleplay', 'gloryhole 글로리홀', '18歳']
 bad = [t for t in must_hide if not H.search(t)] + [t for t in must_show if H.search(t)]
 print('거르는 말: 합의 목록 그대로' if not bad else f'예상과 다름: {bad}')

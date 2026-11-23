@@ -283,6 +283,10 @@
   .pv-multi { cursor: pointer; z-index: 2; }
   .pv-alts { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 6px; margin-top: 4px; border-radius: 6px; background: var(--panel); font-size: 12px; }
   .pv-alts b { width: 100%; font-size: 11px; opacity: .8; }
+  .region-q { margin: 2px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .region-q b { color: var(--accent2); font-weight: 600; }
+  .region-q small { color: var(--muted); }
   .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
   .bj-row .h { font-weight: 600; margin-right: 2px; }
   .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
@@ -698,6 +702,7 @@
   <button id="favBtn" type="button" class="secondary" title="즐겨찾기에 저장/삭제"><b>📌</b>즐겨찾기</button>
   <button id="comboSaveBtn" type="button" class="secondary" title="검색어 + 설정을 내 조합으로 저장"><b>💾</b>조합 저장</button>
 </div>
+<div id="regionQ" class="region-q" hidden></div>
 <div id="enBox" class="en-box" hidden>
   <div id="chips"></div>
   <div class="field">
@@ -2106,7 +2111,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '16.6', APP_DATE = '2026-11-23';
+const APP_VERSION = '16.8', APP_DATE = '2026-11-23';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3425,6 +3430,10 @@ delete LOC_DICTS.pt['amateur']; delete LOC_DICTS.pt['cum drinking']; delete LOC_
 for (const [k, v] of Object.entries({ pt: 'onlyfans vazado', es: 'onlyfans filtrado', cs: 'onlyfans leak', ru: 'слив онлифанс', uk: 'злив онліфанс' }))
   Object.assign(LOC_DICTS[k], { 'leak': v, 'leaked': v, 'uncensored leak': v });
 TH_DICT['유출본'] = 'onlyfans leak'; VI_DICT['유출본'] = 'onlyfans leak';
+// v16.8: 사전 빈칸 채우기 — 단어 패널에 있는데 나라 사전에 없던 말 (몰래·가족·학교·최면 쪽 제외)
+// 태국어 203개 (실측: 태국 표시 결과 228 → 284) · 베트남어 6개 (실측에서 나아진 말만) · 일본어 31 · 중국어 91
+Object.assign(TH_DICT, {"정액질질": "น้ำไหลเยิ้ม", "생중": "แตกใน", "질사": "แตกใน", "리얼질싸": "แตกในจริง", "질내연속": "แตกในหลายรอบ", "대량질내": "แตกในเยอะ", "질내흘러넘침": "แตกในล้น", "정액키스": "จูบส่งน้ำ", "입안정액": "แตกปาก", "정액맛": "รสน้ำเงี่ยน", "정액교환": "ส่งน้ำปาก", "가슴싸": "แตกใส่นม", "발싸": "แตกใส่เท้า", "발사정": "แตกใส่เท้า", "연속사정": "แตกหลายรอบ", "노핸드": "แตกไม่ใช้มือ", "크림파이먹기": "กินน้ำ", "입에서입으로": "จูบส่งน้ำ", "정액마시기": "กินน้ำเงี่ยน", "정액삼키기": "กลืนน้ำ", "정액긁어먹기": "กินน้ำ", "콘돔정액": "ถุงยางใช้แล้ว", "경련": "เสร็จจนสั่น", "애액": "น้ำหี", "흠뻑": "เปียกแฉะ", "정액줄줄": "น้ำไหลเยิ้ม", "정액흘림": "น้ำไหลเยิ้ม", "줄줄": "ไหลเยิ้ม", "흘러내리는": "ไหลเยิ้ม", "중출후그대로": "น้ำไหลออก", "정액재삽입": "ดันน้ำกลับ", "정액가두기": "แตกในกักน้ำ", "오줌정액": "เยี่ยวกับน้ำ", "정액얼룩": "คราบน้ำเงี่ยน", "정액절임": "เปียกน้ำเงี่ยน", "보짓물": "น้ำหี", "보짓물범벅": "น้ำหี", "애액범벅": "น้ำหี", "질척질척": "หีแฉะ", "젖은채로": "เปียกแฉะ", "하루종일젖음": "เปียกทั้งวัน", "젖은팬티": "กางเกงในเปียก", "체액범벅": "เลอะเทอะ", "미끌미끌": "ลื่นเยิ้ม", "땀범벅": "เหงื่อท่วม", "정액냄새": "กลิ่นน้ำเงี่ยน", "팬티냄새": "ดมกางเกงใน", "정액냄새중독": "กลิ่นน้ำเงี่ยน", "정액중독": "ติดน้ำเงี่ยน", "자지중독": "ติดควย", "중출중독": "ติดแตกใน", "정액의존": "ติดน้ำเงี่ยน", "상시발정": "เงี่ยนตลอด", "육변기화": "ร่านรับน้ำ", "착정": "รีดน้ำ", "애원": "อ้อนขอ", "정액구걸": "ขอน้ำ", "구걸": "อ้อนขอ", "애걸": "อ้อนขอ", "싸달라고": "ขอให้แตกใน", "스스로벌림": "อ้าขา", "보지벌리기": "แหกหี", "구멍벌리기": "อ้าขา", "벌렁벌렁": "หีตอด", "질경련": "หีตอด", "벌어진보지": "หีบาน", "정액산책": "เดินทั้งน้ำ", "크림파이외출": "เดินทั้งน้ำ", "노브라노팬티일상": "ไม่ใส่ชั้นใน", "깊은목": "อมลึก", "청소펠라": "อมทำความสะอาด", "청소펠라재삽입": "อมทำความสะอาด", "불알빨기": "เลียไข่", "불까시": "เลียไข่", "항까시": "เลียตูด", "똥꼬빨기": "เลียตูด", "젖꼭지빨기": "ดูดนม", "발까시": "เลียเท้า", "발빨기": "เลียเท้า", "귀까시": "เลียหู", "귀핥기": "เลียหู", "전신까시": "เลียทั้งตัว", "온몸핥기": "เลียทั้งตัว", "온몸까시": "เลียทั้งตัว", "귀애무": "เลียหู", "손코키": "ชักว่าว", "대딸": "ชักว่าว", "스마타": "ถูไถ", "비비기": "ถูไถ", "그라인딩": "ถูไถ", "허리흔들기": "ถูไถ", "피스톤": "เย็ดรัว", "더블페네트": "เสียบคู่", "미셔너리": "ท่ามิชชันนารี", "교배프레스": "กดเย็ด", "돌림빵": "รุมเย็ด", "오지": "เย็ดหมู่", "집단사정": "บุคคาเกะ", "스윙어": "สวิงกิ้ง", "쿠콜드": "ผัวดูเมียเย็ด", "바이": "ไบ", "양성애": "ไบ", "뉴하프": "กะเทย", "여장": "แต่งหญิง", "여장남자": "แต่งหญิง", "시시": "ซิสซี่", "초하드": "ฮาร์ดคอร์สุด", "파워피스톤": "เย็ดรัว", "고속피스톤": "เย็ดรัว", "흠씬": "เย็ดแรง", "하드애널": "เย็ดตูดแรง", "하드갱뱅": "รุมเย็ดโหด", "경련절정": "เสร็จจนสั่น", "흰자": "ตาเหลือก", "이라마치오": "เย็ดปาก", "이라마": "เย็ดปาก", "목구멍박기": "เย็ดปาก", "침범벅": "อมน้ำลายเยิ้ม", "머리채잡고": "ดึงผม", "뺨때리기": "ตบหน้า", "침뱉기": "ถ่มน้ำลาย", "초킹": "บีบคอ", "목조르기": "บีบคอ", "질식": "บีบคอ", "거핑": "บาน", "애널갭": "ตูดบาน", "목구멍사정": "แตกคอ", "대량부카케": "บุคคาเกะ", "조교": "ฝึกเชื่อง", "마조": "มาโซ", "도엠": "มาโซ", "서브": "ยอมทุกอย่าง", "하드펨돔": "สาวคุมโหด", "역조교": "สาวคุม", "성노예": "ทาสเซ็กส์", "노예계약": "สัญญาทาส", "프리유즈": "เย็ดได้ตลอด", "즉하메": "เย็ดได้ตลอด", "육변기": "รับน้ำ", "정액변기": "รับน้ำ", "구속플레이": "มัดเย็ด", "쇠사슬": "โซ่", "에징": "ยื้อน้ำ", "엣징": "ยื้อน้ำ", "사정관리": "ยื้อน้ำ", "강제절정": "เสร็จไม่หยุด", "연속절정고문": "เสร็จไม่หยุด", "사정지옥": "รีดน้ำ", "사정참기": "ยื้อน้ำ", "변태": "วิตถาร", "변태플레이": "วิตถาร", "페깅": "เพ็กกิ้ง", "아헤가오": "หน้าฟิน", "질내범람": "แตกในล้น", "전마": "ไข่สั่น", "리모컨바이브": "ไข่สั่นรีโมท", "원격바이브": "ไข่สั่นรีโมท", "밀킹": "รีดน้ำ", "핸즈프리사정": "แตกไม่ใช้มือ", "바람피기": "แอบเย็ด", "배신": "แอบเย็ด", "남편몰래": "แอบเย็ด", "네토라레": "ผัวดูเมียเย็ด", "네토": "ผัวดูเมียเย็ด", "아내": "เมีย", "여대생": "นักศึกษา", "회사원": "ออฟฟิศ", "배달부": "พนักงานส่งของ", "택배": "พนักงานส่งของ", "이웃": "เพื่อนบ้าน", "털많은": "หีขน", "슬렌더": "หุ่นเพรียว", "육덕": "สาวอวบ", "갈색머리": "ผมน้ำตาล", "빨강머리": "ผมแดง", "갸루": "ไจรุ", "출장": "ไปทำงานต่างจังหวัด", "회사": "ออฟฟิศ", "바다": "ชายหาด", "지하철노출": "โชว์บนรถไฟฟ้า", "노팬티외출": "ไม่ใส่กางเกงใน", "결혼식": "งานแต่ง", "결혼식장": "งานแต่ง", "웨딩": "งานแต่ง", "신부": "เจ้าสาว", "흑마": "สาวผิวดำ", "하메도리": "มุมมองคนเย็ด", "1인칭": "มุมมองคนเย็ด", "캐스팅": "แคสติ้ง", "면접": "แคสติ้ง", "오디션": "แคสติ้ง", "신인": "เดบิวต์", "데뷔": "เดบิวต์", "데뷔작": "เดบิวต์", "무수정": "ไม่เซ็นเซอร์", "더티토크": "พูดลามก", "야한말": "พูดลามก", "음담패설": "พูดลามก", "자위지시": "สั่งชักว่าว", "교성": "ครางเสียว", "쩝쩝": "อมน้ำลายเยิ้ม", "츄릅": "อมน้ำลายเยิ้ม", "쭙쭙": "อมน้ำลายเยิ้ม"});
+Object.assign(VI_DICT, {"깊은목": "bú sâu", "손코키": "sục cu", "대딸": "sục cu", "바람피기": "ngoại tình", "배신": "ngoại tình", "남편몰래": "ngoại tình"});
 function locQuery(lg) {
   if (!parts.length || $('english').value.trim().replace(/\s*uncensored$/, '') !== partsToEnglish().replace(/\s*uncensored$/, '')) return null;
   const d = LOC_DICTS[lg] || {};
@@ -3434,7 +3443,7 @@ function localQuery(dict) {
   if (!parts.length || $('english').value.trim().replace(/\s*uncensored$/, '') !== partsToEnglish().replace(/\s*uncensored$/, '')) return null;
   if (!parts.some(p => dict[p.src])) return null;   // 그 나라 말로 바꾼 단어가 하나도 없으면 → 영어 + 나라 이름
   // 같은 말이 두 번 들어가는 것만 뺌 (단어 단위로 빼면 'tuk tuk patrol'이 'tuk patrol'이 됨)
-  const phrases = parts.map(p => dict[p.src] || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '')).filter(Boolean);
+  const phrases = parts.map(p => dict[p.src] || p.opts[p.sel] || '').filter(Boolean);   // v16.8: 사전에 없는 말은 빠지지 않고 영어로
   return [...new Set(phrases)].join(' ');
 }
 // 🇨🇳 중국어 검색어 (중화권 섹션). 미성년·비동의·몰카 쪽 말은 넣지 않음
@@ -4404,6 +4413,9 @@ function zhQuery() {
 // 일본 배우는 JAV 사이트에서 일본어 이름으로
 const JA_DICT = Object.assign({}, JA_DICT_BASE,
   ...ACTRESSES_JP.map(([ko, , ja]) => ({ [ko]: ja, [compactKo(ko)]: ja })));
+// v16.8: 일본어·중국어 빈칸 (위 locQuery 앞 설명 참고)
+Object.assign(JA_DICT, {"양성애자": "バイセクシャル", "섹스토이": "大人のおもちゃ", "세입자": "入居者", "댄서": "ダンサー", "필라테스강사": "ピラティス講師", "아오자이": "アオザイ", "엉덩이골": "尻の割れ目", "대음순": "大陰唇", "소음순": "小陰唇", "귀요미": "かわいい", "보조개": "えくぼ", "염색": "茶髪", "쌍둥이": "双子", "일본AV": "AV", "일본야동": "AV", "한국야동": "韓国", "대만야동": "台湾", "태국야동": "タイ", "양키": "ヤンキー", "콜롬비아": "コロンビア", "멕시코": "メキシコ", "아르헨티나": "アルゼンチン", "브이로그": "Vlog", "라이브": "ライブ配信", "라이브캠": "ライブチャット", "비제이": "配信者", "개인방송": "個人配信", "하이라이트": "ダイジェスト", "쩝쩝": "ジュポジュポ", "츄릅": "ジュルジュル", "쭙쭙": "チュパチュパ"});
+Object.assign(ZH_DICT, {"생중": "无套内射", "질사": "内射", "2연발": "连射两发", "가슴싸": "射在胸上", "분수": "潮吹", "경련": "痉挛", "애액": "淫水", "흠뻑": "湿透", "항까시": "舔肛", "똥꼬빨기": "舔肛", "발가락빨기": "舔脚趾", "귀핥기": "舔耳", "온몸까시": "全身舔", "대딸": "打飞机", "흠씬": "猛操", "목구멍사정": "射进喉咙", "이중펠라": "双飞口交", "구토": "呕吐", "오줌": "尿", "역조교": "反调教", "레즈조교": "女同调教", "매달기": "吊缚", "회초리": "鞭打", "연속절정고문": "连续高潮", "기구고문": "道具调教", "사정지옥": "榨精", "젖꼭지고문": "乳头调教", "클리고문": "阴蒂调教", "여자친구": "女朋友", "남자친구": "男朋友", "아내": "老婆", "남편": "老公", "여사장": "女老板", "여상사": "女上司", "직장동료": "同事", "회사원": "上班族", "거래처": "客户", "고객": "客户", "배관공": "水管工", "하숙생": "租客", "룸메": "室友", "이웃": "邻居", "친구": "朋友", "사모님": "阔太太", "코스튬": "角色扮演服", "간호사복": "护士服", "메이드복": "女仆装", "승무원복": "空姐制服", "경찰복": "警服", "군복": "军装", "웨딩드레스": "婚纱", "차이나드레스": "旗袍", "마스크": "口罩", "가면": "面具", "롱다리": "长腿", "꿀벅지": "肉腿", "털많은": "多毛", "젖은보지": "湿穴", "작은자지": "小鸡巴", "불알": "蛋蛋", "육덕": "肉感", "목욕": "洗澡", "원룸": "出租屋", "자취방": "出租屋", "휴가": "度假", "노천탕": "露天温泉", "료칸": "日式旅馆", "남탕": "男浴池", "여탕": "女浴池", "리조트": "度假村", "펜션": "民宿", "캠핑카": "房车", "글램핑": "露营", "회의실": "会议室", "전철섹스": "地铁", "등산": "爬山", "바다": "海边", "계곡": "溪边", "술자리": "酒局", "엠티": "团建", "단합": "团建", "첫날밤": "新婚之夜", "기념일": "纪念日", "생일": "生日", "크리스마스": "圣诞节", "할로윈": "万圣节", "하메도리": "自拍", "교성": "娇喘", "목소리": "叫床", "스트립쇼": "脱衣舞", "섹시댄스": "热舞"});
 
 /* ───────── 품번 인식: SSIS-123, ipx 456, fc2-ppv-1234567 ───────── */
 const CODE_STOP = new Set(['hd', 'fhd', 'uhd', 'mp', 'top', 'best', 'part', 'vol', 'ep', 'no', 'pov', 'jav', 'bbw', 'milf', 'cum']);
@@ -4700,6 +4712,34 @@ function locPreview(id) {
     ...lgs.map(lg => Object.assign(document.createElement('div'), { textContent: `${LOC_FLAG[lg] || lg} ${direct ? pairs(lg) : '(영어칸을 직접 고쳐서 영어 그대로 검색)'}` })));
   return el;
 }
+// v16.7: 🌍 나라를 고르면 영어 줄 바로 아래에 '이 나라 사이트로 갈 때 실제 검색어' (말마다 뜻 같이)
+function meanQ(q) {
+  const reps = [];
+  for (const p of parts) {
+    if (!HANGUL_RE.test(p.src)) continue;
+    const en = p.opts[p.sel], cands = [TH_DICT[p.src], VI_DICT[p.src], ...Object.values(LOC_DICTS).map(d => en && d[en]), en].filter(Boolean);
+    for (const c of cands) if (q.includes(c)) { reps.push([c, p.src]); break; }
+  }
+  reps.sort((a, b) => b[0].length - a[0].length);
+  const seen = new Set(); let out = q;
+  for (const [c, ko] of reps) { if (seen.has(c)) continue; seen.add(c); out = out.split(c).join(`${c}\u0001${ko}\u0002`); }
+  return out.replace(/\u0001/g, '(').replace(/\u0002/g, ')');
+}
+function regionQueryLine() {
+  const el = $('regionQ'); if (!el) return;
+  const query = $('english').value.trim();
+  if (!pvSea || !query || !MREG[pvSeaR]) { el.hidden = true; return; }
+  const ja = jaQuery(), nomo = $('nomo').checked, by = new Map();
+  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
+    const q = HREF_Q.get(siteHref(s, query, ja, nomo)) || query;
+    if (!by.has(q)) by.set(q, []);
+    by.get(q).push(s.name.replace(/\s*(?:[\u{1F1E6}-\u{1F1FF}]{2}|中文|한글)\s*/gu, ' ').trim());
+  }
+  el.replaceChildren(Object.assign(document.createElement('div'), { className: 'h', textContent: `${MREG[pvSeaR].icon} ${pvSeaC === 'all' ? MREG[pvSeaR].label : (MREG[pvSeaR].countries[pvSeaC] || [])[1] || ''} 사이트로 갈 때 실제 검색어` }),
+    ...[...by.entries()].slice(0, 6).map(([q, names]) => { const r = document.createElement('div');
+      r.append(Object.assign(document.createElement('b'), { textContent: meanQ(q) }), Object.assign(document.createElement('small'), { textContent: ' ← ' + [...new Set(names)].join(' · ') })); return r; }));
+  el.hidden = false;
+}
 let filterOverride = null;   // v16.0: 잠깐 다른 정렬로 주소 만들 때 (⭐ 배우 신작 = 최신순)
 function curFilter() {
   if (filterOverride) return filterOverride;
@@ -4912,7 +4952,7 @@ function siteHref(site, query, ja, nomo) {
   if (!site.search.includes('?') || site.search.indexOf('{q}') < site.search.indexOf('?')) q = q.replace(/['’`]/g, '');
   const url = site.search.replace('{base}', base).replace('{q}', encodeURIComponent(q)).replace('{tag}', encodeURIComponent(firstTag(q)))
     .replace('{tagsp}', encodeURIComponent(firstTag(q).replace(/-/g, ' ')))
-    .replace('{dash}', encodeURIComponent(q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
+    .replace('{dash}', encodeURIComponent(q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')));   // 예: pregnant-creampie
   const k = kindOf(site.name);
   const fin = k && filterActive() ? FILTERS[k](url, curFilter()) : url;
   if (HREF_Q.size > 3000) HREF_Q.clear();
@@ -4926,6 +4966,7 @@ function render() {
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
   $('stickyEn').textContent = query ? '→ ' + query : '';
+  regionQueryLine();
   const nomo = $('nomo').checked;
   const ja = query ? jaQuery() : null;
 
@@ -6152,7 +6193,10 @@ document.body.classList.toggle('kw-empty', !$('keyword').value.trim());
 // 검색창이 위에 붙으면 그림자 + 설명 글씨 숨김 (화면을 덜 차지하게)
 {
   const bar = $('topBar');
-  const onScroll = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= 0 && window.scrollY > 40);
+  // v16.8: 화면 그리기를 억지로 앞당기지 않게 다음 프레임에 한 번만 (전에는 처음 열 때 76ms · 스크롤마다 계산)
+  let raf = 0;
+  const check = () => { raf = 0; bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= 0 && window.scrollY > 40); };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 }
@@ -7837,6 +7881,7 @@ function setRegion(k) {
   pvSig = ''; renderPreview();
 }
 function renderRegionBar() {
+  setTimeout(regionQueryLine, 0);   // v16.7: 나라 바꾸면 실제 검색어 줄도
   const region = pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
   // 버튼 6개라 짧게: 고른 것만 이름까지
   $('regionBar').replaceChildren(...[['all', '🌐', '전체'], ['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중화권'], ['sea', '🌏', '동남아'], ['lat', '🌎', '라틴'], ['ee', '🇪🇺', '동유럽']].map(([k, ic, nm]) => {
