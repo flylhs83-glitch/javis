@@ -901,6 +901,9 @@ const SITES = {
     { name: 'KoreanPornMovie', native: true, mirrors: ['https://koreanpornmovie.com'], search: '{base}/?s={q}' },   // 한국 19금 영화 · 영어 검색 (실측 205)
     { name: 'SKBJ 🇰🇷', native: true, mirrors: ['https://skbj.tv'], search: '{base}/search?q={q}' },   // 한국 BJ 녹화 · 영어 20×4
     { name: '빨간비디오 🇰🇷', lang: 'ko', native: true, home: '/bjvideos', mirrors: ['https://redvi89.com'], search: '{base}/bjvideos?search_option=title&search={q}' },   // v16.1 사용자 요청 (핫주소 목록 중 기준 통과) · 한국 BJ 방송 녹화 · 제목이 'BJ이름 날짜'라 BJ 이름으로 검색할 때 잘 나옴 · 카지노 광고 많음
+    { name: 'Pornhub 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },   // v16.2 · 2020년부터 인증 업로더만 올림 · 실측 'korean' 36개 중 한국 표시 11
+    { name: '스트립챗 🇰🇷', linkOnly: true, home: '/girls/korean', mirrors: ['https://stripchat.com'] },   // v16.2 · 공식 캠 사이트 한국 카테고리 (실시간 · 연결만)
+    { name: '팬더TV 🇰🇷', linkOnly: true, mirrors: ['https://www.pandalive.co.kr'] },   // v16.2 · 공식 BJ 라이브 (로그인·성인 인증 필요 · 연결만)
     { name: 'Eporner 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 실측 205/230
     { name: 'Eporner 한글 🇰🇷', lang: 'ko', native: true, mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 한글 그대로 · 실측 한국 141/142
     { name: 'XHamster 🇰🇷', lang: 'ko', koPre: '한국', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.8 실측: '한국 + 한글' 126 > 'korean + 영어' 98
@@ -1100,6 +1103,9 @@ const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
   '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
   '빨간비디오 🇰🇷': '한국 BJ 방송 녹화 · BJ 이름으로 검색',
+  'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
+  '스트립챗 🇰🇷': '🔗 연결만 · 공식 캠 한국 카테고리 (실시간)',
+  '팬더TV 🇰🇷': '🔗 연결만 · 공식 BJ 라이브 (성인 인증 필요)',
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',
