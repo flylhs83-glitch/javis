@@ -357,7 +357,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.3';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.4';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
