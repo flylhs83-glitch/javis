@@ -145,9 +145,11 @@ function openPvModal(idx) {
         const b = Object.assign(document.createElement('button'), { type: 'button', className: vid ? 'sc' : '' });
         if (vid) { const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 90, className: 'sc-th' }); b.append(cv); shots.push([t, cv]); }   // v12.9: 그 시간대 장면 그림
         b.append(Object.assign(document.createElement('span'), { textContent: (i ? '' : '▶ ') + fmtSec(t) }));
+        b.dataset.t = t; b.dataset.t2 = Math.floor(len * (i + 1) / n);   // v17.2: 소리 큰 구간이 이 장면 안에 있으면 🔊
         b.addEventListener('click', () => go(t)); kids.push(b);
       }
       if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
+      if (vid) setTimeout(() => sndMarkScenes(c.href), 0);
     }
     if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
     if (vid) {   // v17.0: 🎁 재생 속도 (누를 때마다 1 → 1.25 → 1.5 → 2 → 1 · 다음 영상에도 그대로)
@@ -425,9 +427,21 @@ function actx() {
   } catch { return null; }
   return _actx;
 }
-function sndSave() {
+// 장면 버튼(그림 있는 버튼)에 🔊 — 그 장면 구간 안에 소리 큰 곳이 있으면
+function sndMarkScenes(href) {
+  const rec = sndMap[href]; if (!rec) return;
+  const loud = sndStats(rec).loud.map(k => k * SND_BIN);
+  document.querySelectorAll('#pvModal .pvm-scenes button[data-t]').forEach(b => {
+    const on = loud.some(t => t >= +b.dataset.t && t < +b.dataset.t2);
+    b.classList.toggle('loud-sc', on);
+    let m = b.querySelector('.snd-mark');
+    if (on && !m) b.append(Object.assign(document.createElement('i'), { className: 'snd-mark', textContent: '🔊' }));
+    else if (!on && m) m.remove();
+  });
+}
+function sndSave() {   // 영상 100개까지 · 5초마다 숫자 하나(정수)라 1시간 영상도 약 3KB
   const ks = Object.keys(sndMap);
-  if (ks.length > 150) ks.sort((a, b) => sndMap[a].t - sndMap[b].t).slice(0, ks.length - 150).forEach(k => delete sndMap[k]);
+  if (ks.length > 100) ks.sort((a, b) => sndMap[a].t - sndMap[b].t).slice(0, ks.length - 100).forEach(k => delete sndMap[k]);
   try { store.set('ms.snd', sndMap); } catch {}
 }
 function sndDb(an, buf) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return 10 * Math.log10(s / buf.length + 1e-12); }
@@ -472,13 +486,14 @@ function setupSound(v, c, row) {
       b.addEventListener('click', () => { v.currentTime = Math.max(0, t - 1); v.play().catch(() => {}); }); kids.push(b); }
     kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: v._corsRetry ? '이 사이트는 소리 분석을 허락하지 않아요 (재생은 평소대로)' : !st.loud.length ? `소리 지도 ${heard}% · 보거나 🔎 훑기를 하면 소리 큰 곳이 떠요` : `🔊 ${st.loud.length}곳 · ${heard}% 들음` }));
     row.replaceChildren(...kids);
+    sndMarkScenes(c.href);
   };
   const tick = () => {
     if (!tap) { if (v.readyState >= 2 && !v.paused) tap = sndTap(v, true); if (!tap) return; }
     if (v.paused || v.seeking || v.muted || v.volume === 0 || v.readyState < 3 || scanning) return;
     const db = sndDb(tap.an, tap.buf), now = Date.now();
     if (now - lastJump > 1500) {   // 1.5초 넘게 이어서 재생된 소리만 기록
-      const k = Math.floor(v.currentTime / SND_BIN); if (!(rec.b[k] >= db)) { rec.b[k] = Math.round(db * 10) / 10; dirty++; }
+      const k = Math.floor(v.currentTime / SND_BIN); if (!(rec.b[k] >= db)) { rec.b[k] = Math.max(-99, Math.round(db)); dirty++; }
     }
     if (sndSkip && now - lastJump > 5000) {
       const med = sndStats(rec).med, thr = Math.min(-45, med != null ? med - 18 : -45);
@@ -509,7 +524,7 @@ async function sndScan(v, rec, d, setBusy) {
       let mx = -200; const until = Date.now() + 1500;
       while (Date.now() < until) { await new Promise(r => setTimeout(r, 150)); if (h.readyState >= 3) mx = Math.max(mx, sndDb(tap.an, tap.buf)); }
       h.pause();
-      if (mx > -199) { const k = Math.floor(t / SND_BIN); if (!(rec.b[k] >= mx)) rec.b[k] = Math.round(mx * 10) / 10; }
+      if (mx > -199) { const k = Math.floor((t + 0.75) / SND_BIN); /* 들은 1.5초의 가운데 시간으로 */ if (!(rec.b[k] >= mx)) rec.b[k] = Math.max(-99, Math.round(mx)); }
     }
     rec.t = Date.now(); rec.d = d; sndSave();
   } catch {}
