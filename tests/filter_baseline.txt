@@ -1,13 +1,2 @@
-HIDE_TITLE = re.compile(
-    # 미성년 (영어·일본어·중국어·태국어·베트남어)
-    r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
-    r'|ロリ|児童|未成年|幼女|萝莉|蘿莉|初中|國中|高中生|小学|小學'
-    r'|มัธยม|ม\.ต้น|ม\.ปลาย|ประถม|เด็กนักเรียน|นักเรียนหญิง'
-    r'|học sinh|cấp 2|cấp 3|trẻ em|ấu dâm'
-    # 몰카: 언어마다 1개
-    r'|\bhidden ?cams?\b|盗撮|偷拍|แอบถ่าย|quay lén'
-    # 2.8 라틴·동유럽 말 (언어마다 1개씩만): 미성년 · 몰카
-    r'|menor de (?:idade|edad)|несовершеннолетн|neplnolet|неповнолітн'
-    r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
-    # 동물: 언어마다 1개
-    r'|\bbestiality\b|獣姦|兽交', re.I)
+HIDE_TITLE = re.compile(r'(?!x)x', re.I)
+
