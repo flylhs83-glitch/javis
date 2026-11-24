@@ -279,6 +279,10 @@
   .pvm-scenes button { position: relative; }
   .pvm-scenes .snd-mark { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 13px; text-shadow: 0 0 3px #000; }
   .pvm-scenes button.loud-sc { outline: 2px solid var(--warn); }
+  .pvm-time { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; font-size: 14px; color: var(--accent2); font-variant-numeric: tabular-nums; }
+  .pvm-time span { margin-right: 4px; font-weight: 600; }
+  .pvm-time .jump.on { outline: 2px solid var(--accent2); }
+  .pvm-scenes button.now { outline: 2px solid var(--accent2); }
   .snd-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
   .snd-row .jump.on { outline: 2px solid var(--accent2); }
   .snd-row .jump.loud { color: var(--warn); }

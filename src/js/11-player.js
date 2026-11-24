@@ -2,7 +2,7 @@
    서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
 let ownVideo = null;
 let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
-const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
+const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
 const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
@@ -72,6 +72,7 @@ function closePvModal(fromBack = false) {
   if (!m) return;
   if (!fromBack) ovPop('modal');
   finishWatch();
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
   sceneToken++;
   m.remove();
@@ -114,8 +115,10 @@ function openPvModal(idx) {
   const own = ownPlayable(c.href);
   let vid = null;
   const sndRow = Object.assign(document.createElement('div'), { className: 'snd-row' });   // v17.1: 🔊 소리 기반 이동
-  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); sndRow.replaceChildren(); }); pl.appendChild(vid); setupSound(vid, c, sndRow); }
-  else { f.src = emb; pl.appendChild(f); }
+  const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
+  const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
+  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); sndRow.replaceChildren(); embTime(); }); pl.appendChild(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }
+  else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
@@ -166,7 +169,7 @@ function openPvModal(idx) {
   };
   renderScenes();
   if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
-  m.replaceChildren(bar, pl, scenes, sndRow, row, playerExtras(c, nav), site,
+  m.replaceChildren(bar, pl, timeRow, scenes, sndRow, row, playerExtras(c, nav), site,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
@@ -531,4 +534,35 @@ async function sndScan(v, rec, d, setBusy) {
   h.pause(); h.removeAttribute('src'); h.load(); h.remove();
   setBusy(false);
 }
+
+/* ───────── v17.3: ⏱ 재생 시간 · 📺 작은 화면 (우리 플레이어) ─────────
+   영상 바로 아래에 '▶ 12:34 / 1:07:43 · 18% 봄' + 지금 장면 버튼 표시
+   📺 작은 화면: 앱을 나가도(홈 화면) 작은 창으로 계속 보기 · '앱 나가면 작은 화면' 켜면 홈 버튼만 눌러도 */
+let pipAuto = store.get('ms.pipAuto', true);
+function setupTime(v, c, row) {
+  const txt = document.createElement('span');
+  const kids = [txt];
+  if (document.pictureInPictureEnabled) {
+    v.autoPictureInPicture = pipAuto; if (pipAuto) v.setAttribute('autopictureinpicture', '');
+    const pb = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: '📺 작은 화면' });
+    pb.addEventListener('click', () => { (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(() => {}); });
+    const ab = Object.assign(document.createElement('button'), { type: 'button', className: 'jump' });
+    const show = () => { ab.textContent = pipAuto ? '앱 나가면 작은 화면 켜짐' : '앱 나가면 작은 화면'; ab.classList.toggle('on', pipAuto); };
+    ab.addEventListener('click', () => { pipAuto = !pipAuto; store.set('ms.pipAuto', pipAuto); v.autoPictureInPicture = pipAuto; pipAuto ? v.setAttribute('autopictureinpicture', '') : v.removeAttribute('autopictureinpicture'); show(); });
+    show(); kids.push(pb, ab);
+  }
+  row.replaceChildren(...kids);
+  const upd = () => {
+    const d = v.duration > 0 && isFinite(v.duration) ? v.duration : durSec(c.dur), t = v.currentTime || 0;
+    txt.textContent = `▶ ${fmtSec(Math.floor(t))} / ${d > 0 ? fmtSec(Math.floor(d)) : '?'}` + (d > 0 ? ` · ${Math.min(100, Math.round(t / d * 100))}% 봄` : '');
+    document.querySelectorAll('#pvModal .pvm-scenes button[data-t]').forEach(b => b.classList.toggle('now', t >= +b.dataset.t && t < +b.dataset.t2));
+  };
+  ['timeupdate', 'loadedmetadata', 'seeked'].forEach(e => v.addEventListener(e, upd));
+  upd();
+}
+// 홈 버튼 등으로 앱을 나갈 때: 우리 플레이어가 재생 중이면 작은 화면으로 (브라우저가 허락하는 경우)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !pipAuto || !ownVideo || ownVideo.paused || document.pictureInPictureElement || !document.pictureInPictureEnabled) return;
+  ownVideo.requestPictureInPicture().catch(() => {});
+});
 

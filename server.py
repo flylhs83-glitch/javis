@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.6'
+SERVER_VERSION = '5.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1368,6 +1368,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
     (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
     (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)eporner\.[a-z]+$'), [('epo', re.compile(r'(/dload/[A-Za-z0-9]+/(\d+)/[^"\'\s<>]+?-\d+p\.mp4)'))]),   # 5.7: 다운로드 주소(→ 영상 서버로 넘겨줌) · av1은 폰에서 안 될 수 있어서 뺌
     (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
 ]
 VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
@@ -1388,6 +1389,13 @@ def video_src(url):
         return {'st': 'err'}
     out = {'st': 'no'}
     for kind, rx in rules:
+        if kind == 'epo':   # 720p 이하 중 가장 큰 것 (없으면 가장 작은 것)
+            cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
+            if cands:
+                q = max([x for x in cands if x <= 720] or [min(cands)])
+                out = {'st': 'ok', 'kind': 'mp4', 'src': cands[q]}
+                break
+            continue
         if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
             cands = sorted({x.replace('&amp;', '&') for x in rx.findall(html_)}, key=lambda x: -int(re.search(r'-(\d+)p\.mp4', x).group(1)))
             if cands:
