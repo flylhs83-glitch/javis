@@ -140,6 +140,14 @@ function openPvModal(idx) {
       if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
     }
     if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
+    if (vid) {   // v17.0: 🎁 재생 속도 (누를 때마다 1 → 1.25 → 1.5 → 2 → 1 · 다음 영상에도 그대로)
+      const RATES = [1, 1.25, 1.5, 2], sp = Object.assign(document.createElement('button'), { type: 'button', className: 'jump speed' });
+      const show = () => { sp.textContent = `⚡ ${vid.playbackRate}배`; };
+      vid.playbackRate = store.get('ms.rate', 1); vid.defaultPlaybackRate = vid.playbackRate; show();
+      vid.addEventListener('loadedmetadata', () => { vid.playbackRate = store.get('ms.rate', 1); show(); });
+      sp.addEventListener('click', () => { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = vid.defaultPlaybackRate = r; store.set('ms.rate', r); show(); });
+      kids.push(sp);
+    }
     if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
     else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
     scenes.replaceChildren(...kids);
@@ -260,7 +268,7 @@ function renderPreview0() {
     Object.assign(document.createElement('span'), { className: 'pv-hid', textContent: hidden ? `${hidden}개 숨김 (${[pvMin ? `예고편·샘플·${pvMin}분 미만` : '', +curFilter().dur ? '⏱ 길이 필터' : ''].filter(Boolean).join(' · ')})` : '' }),
     (() => {
       const n = hidF;
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개 · 목록` : '거르는 말 목록' });
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개${hiddenKinds() ? ` (${hiddenKinds()})` : ''} · 목록` : '거르는 말 목록', title: '어떤 종류로 숨겼는지만 보여줘요 (제목·링크는 안 보여줌)' });
       b.addEventListener('click', openBanList);
       return b;
     })());

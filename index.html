@@ -2103,7 +2103,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '16.9', APP_DATE = '2026-11-24';
+const APP_VERSION = '17.0', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6526,7 +6526,7 @@ async function checkResults() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || '')).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
       } catch { resInfo[u] = { st: 'unk' }; }
       document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
@@ -6557,7 +6557,7 @@ async function checkResults() {
         const [v, base] = extra[k++];
         try {
           const r = await fetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || '')).then(x => x.json());
-          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         } catch { resInfo[v] = { st: 'unk' }; }
         schedulePreview();
       }
@@ -6675,7 +6675,7 @@ async function trendRun() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', t: Date.now() };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', t: Date.now() };
         if (r.st === 'unk' && r.why === 'blocked') blockedHosts[hostOf(u)] = Date.now();
       } catch { if (resInfo[u] && resInfo[u].re === run) delete resInfo[u].re; else resInfo[u] = { st: 'unk' }; }   // 새로 받기 실패하면 지난번 카드 유지
       schedulePreview();
@@ -6691,7 +6691,7 @@ function saveTrendCache() {
   const data = {};
   for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
     const r = resInfo[u];
-    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, t: r.t || Date.now() };
+    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, hidk: r.hidk || null, t: r.t || Date.now() };
   }
   if (Object.keys(data).length) try { store.set('ms.trendCache', { at: Date.now(), cond: trendCond(), data }); } catch {}
 }
@@ -7498,6 +7498,14 @@ function openPvModal(idx) {
       if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
     }
     if (vid) for (const [txt, d] of [['⏪ 30', -30], ['⏪ 10', -10], ['10 ⏩', 10], ['30 ⏩', 30]]) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: txt }); b.addEventListener('click', () => { vid.currentTime = Math.max(0, vid.currentTime + d); }); kids.push(b); }
+    if (vid) {   // v17.0: 🎁 재생 속도 (누를 때마다 1 → 1.25 → 1.5 → 2 → 1 · 다음 영상에도 그대로)
+      const RATES = [1, 1.25, 1.5, 2], sp = Object.assign(document.createElement('button'), { type: 'button', className: 'jump speed' });
+      const show = () => { sp.textContent = `⚡ ${vid.playbackRate}배`; };
+      vid.playbackRate = store.get('ms.rate', 1); vid.defaultPlaybackRate = vid.playbackRate; show();
+      vid.addEventListener('loadedmetadata', () => { vid.playbackRate = store.get('ms.rate', 1); show(); });
+      sp.addEventListener('click', () => { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = vid.defaultPlaybackRate = r; store.set('ms.rate', r); show(); });
+      kids.push(sp);
+    }
     if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
     else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
     scenes.replaceChildren(...kids);
@@ -7618,7 +7626,7 @@ function renderPreview0() {
     Object.assign(document.createElement('span'), { className: 'pv-hid', textContent: hidden ? `${hidden}개 숨김 (${[pvMin ? `예고편·샘플·${pvMin}분 미만` : '', +curFilter().dur ? '⏱ 길이 필터' : ''].filter(Boolean).join(' · ')})` : '' }),
     (() => {
       const n = hidF;
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개 · 목록` : '거르는 말 목록' });
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개${hiddenKinds() ? ` (${hiddenKinds()})` : ''} · 목록` : '거르는 말 목록', title: '어떤 종류로 숨겼는지만 보여줘요 (제목·링크는 안 보여줌)' });
       b.addEventListener('click', openBanList);
       return b;
     })());
@@ -7853,6 +7861,12 @@ renderHardBar();
 function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카드 수
   const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets();
   return [...new Set([...urls, ...uncTargets().map(x => x[1])])].reduce((a, u) => a + ((resInfo[u] || {}).hid || 0), 0);
+}
+// v17.0: 🔎 숨김 이유 — 종류별 개수만 (미성년·몰카·동물 · 제목·링크는 안 보여줌 · 서버 5.6부터)
+function hiddenKinds() {
+  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0 };
+  for (const u of new Set([...urls, ...uncTargets().map(x => x[1])])) for (const [n, c] of Object.entries((resInfo[u] || {}).hidk || {})) if (n in k) k[n] += c;
+  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
 }
 function openBanList() {
   $('banBox').open = true;

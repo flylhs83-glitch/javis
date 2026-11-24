@@ -207,7 +207,7 @@ async function checkResults() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || '')).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
       } catch { resInfo[u] = { st: 'unk' }; }
       document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
@@ -238,7 +238,7 @@ async function checkResults() {
         const [v, base] = extra[k++];
         try {
           const r = await fetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || '')).then(x => x.json());
-          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         } catch { resInfo[v] = { st: 'unk' }; }
         schedulePreview();
       }

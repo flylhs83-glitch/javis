@@ -60,6 +60,9 @@ if items:
 shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
                   {'title': 'bestiality thing', 'thumb': 'https://i/2.jpg', 'href': 'h2'}], 'https://www.xvideos.com')
 eq('거르는 말 적용', [x['href'] for x in shown], ['h1'])
+S.screen([{'title': 'a hidden cam b', 'thumb': 'https://i/3.jpg', 'href': 'h3'}, {'title': 'bestiality x', 'thumb': 'https://i/4.jpg', 'href': 'h4'},
+          {'title': 'loli cosplay', 'thumb': 'https://i/5.jpg', 'href': 'h5'}, {'title': 'ok', 'thumb': 'https://i/6.jpg', 'href': 'h6'}], 'kind-test')
+eq('숨김 이유 종류별', S._last_hidkind.get('kind-test'), {'cam': 1, 'animal': 1, 'minor': 1})
 
 # ── 품번 모음: 같은 품번 하나로 합치기 · 거르는 말 걸린 글은 안 보냄 ──
 d = {'accounts': ['a', 'b'], 'at': 0, 'kinds': {}, 'items': [

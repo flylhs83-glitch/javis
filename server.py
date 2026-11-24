@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.5'
+SERVER_VERSION = '5.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -296,10 +296,6 @@ def fill_durations(html_text, items):
 
 # 미리보기에 보여주지 않을 제목 — 영상 자체가 범죄일 수 있는 것만
 # 2.7 (사용자와 합의): 몰카·동물은 언어마다 대표 용어 1개 · 미성년은 나이·학년을 콕 집는 말 그대로
-# 필터 해제됨 (사용자 요청)
-HIDE_TITLE = re.compile(r'(?!x)x', re.I)
-
-"""
 HIDE_TITLE = re.compile(
     # 미성년 (영어·일본어·중국어·태국어·베트남어)
     r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
@@ -313,7 +309,6 @@ HIDE_TITLE = re.compile(
     r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
     # 동물: 언어마다 1개
     r'|\bbestiality\b|獣姦|兽交', re.I)
-"""
 LIMIT = int(os.environ.get('JARVIS_LIMIT', '60'))   # 3.0: 사이트마다 미리보기 카드 최대 수 (예전 24)
 _thumbs = {}   # 미리보기로 내보낸 썸네일 주소 → 원래 사이트 (이 목록에 있는 것만 /img 로 대신 받아줌)
 
@@ -356,20 +351,34 @@ def preview_items(html_text, base):
     return screen(items, base)
 
 
+# 5.6: 🔎 숨김 이유 — 걸린 말이 어느 종류인지만 셈 (제목·링크는 화면에 안 보냄 · 거르는 말 목록은 그대로)
+_HID_CAM = re.compile(r'hidden ?cams?|盗撮|偷拍|แอบถ่าย|quay lén|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера', re.I)
+_HID_ANIMAL = re.compile(r'bestiality|獣姦|兽交', re.I)
+_last_hidkind = {}   # 검색 주소 → {'minor': n, 'cam': n, 'animal': n}
+
+
+def hid_kind(m):
+    w = m.group(0)
+    return 'cam' if _HID_CAM.search(w) else 'animal' if _HID_ANIMAL.search(w) else 'minor'
+
+
 def screen(items, base):
     # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
-    out, hidden = [], 0
+    out, hidden, kinds = [], 0, {}
     for it in items:
-        if HIDE_TITLE.search(it['title']):
+        m = HIDE_TITLE.search(it['title'])
+        if m:
             hidden += 1
+            k = hid_kind(m); kinds[k] = kinds.get(k, 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)
     if len(_thumbs) > 30000:
         _thumbs.clear()
     _last_hidden[base] = hidden
+    _last_hidkind[base] = kinds
     if len(_last_hidden) > 2000:
-        _last_hidden.clear()
+        _last_hidden.clear(); _last_hidkind.clear()
     return out[:LIMIT]
 
 
@@ -871,7 +880,7 @@ def judge_txxx(url):
         items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
                       'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
     items = screen(items, url)
-    return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0)}
+    return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
 def judge(url, lang=None):
@@ -898,8 +907,9 @@ def judge(url, lang=None):
         return {'st': 'no', 'why': 'text'}
     items = preview_items(html, final or url)
     hid = _last_hidden.get(final or url, 0)
+    hidk = _last_hidkind.get(final or url, {})
     if len(items) >= 3:
-        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': hid}
+        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': hid, 'hidk': hidk}
     links = {m for m in ITEM.findall(body) if m.split('?')[0] != q.path}
     n = max(len(links), len(items))
     # 앱처럼 화면을 자바스크립트로 그리는 사이트는 HTML에 링크가 없음

@@ -100,7 +100,7 @@ async function trendRun() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', t: Date.now() };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', t: Date.now() };
         if (r.st === 'unk' && r.why === 'blocked') blockedHosts[hostOf(u)] = Date.now();
       } catch { if (resInfo[u] && resInfo[u].re === run) delete resInfo[u].re; else resInfo[u] = { st: 'unk' }; }   // 새로 받기 실패하면 지난번 카드 유지
       schedulePreview();
@@ -116,7 +116,7 @@ function saveTrendCache() {
   const data = {};
   for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
     const r = resInfo[u];
-    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, t: r.t || Date.now() };
+    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, hidk: r.hidk || null, t: r.t || Date.now() };
   }
   if (Object.keys(data).length) try { store.set('ms.trendCache', { at: Date.now(), cond: trendCond(), data }); } catch {}
 }

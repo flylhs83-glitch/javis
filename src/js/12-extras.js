@@ -102,6 +102,12 @@ function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카
   const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets();
   return [...new Set([...urls, ...uncTargets().map(x => x[1])])].reduce((a, u) => a + ((resInfo[u] || {}).hid || 0), 0);
 }
+// v17.0: 🔎 숨김 이유 — 종류별 개수만 (미성년·몰카·동물 · 제목·링크는 안 보여줌 · 서버 5.6부터)
+function hiddenKinds() {
+  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0 };
+  for (const u of new Set([...urls, ...uncTargets().map(x => x[1])])) for (const [n, c] of Object.entries((resInfo[u] || {}).hidk || {})) if (n in k) k[n] += c;
+  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
+}
 function openBanList() {
   $('banBox').open = true;
   setTimeout(() => $('banBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
