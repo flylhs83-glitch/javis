@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.7'
+SERVER_VERSION = '5.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1371,7 +1371,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)eporner\.[a-z]+$'), [('epo', re.compile(r'(/dload/[A-Za-z0-9]+/(\d+)/[^"\'\s<>]+?-\d+p\.mp4)'))]),   # 5.7: 다운로드 주소(→ 영상 서버로 넘겨줌) · av1은 폰에서 안 될 수 있어서 뺌
     (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
 ]
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
 
@@ -1393,7 +1393,8 @@ def video_src(url):
             cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
-                out = {'st': 'ok', 'kind': 'mp4', 'src': cands[q]}
+                # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
+                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
                 break
             continue
         if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
@@ -1655,7 +1656,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(r.status)
         for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
             if r.headers.get(k):
-                self.send_header(k, r.headers[k])
+                v = r.headers[k]
+                if k == 'Content-Type' and 'octet-stream' in v and '.mp4' in urlsplit(r.geturl()).path:
+                    v = 'video/mp4'   # 5.8: Eporner는 파일 받기용 형식으로 줘서 영상으로 바꿔 알려줌
+                self.send_header(k, v)
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         try:
