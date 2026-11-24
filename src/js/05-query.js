@@ -678,7 +678,6 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
-    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김

@@ -287,9 +287,6 @@
   .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
   .region-q b { color: var(--accent2); font-weight: 600; }
   .region-q small { color: var(--muted); }
-  .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
-  .bj-row .h { font-weight: 600; margin-right: 2px; }
-  .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
@@ -904,11 +901,8 @@ const SITES = {
   // v10.7: 🇰🇷 한국 묶음 (실측 v9.9: 큰 사이트는 'korean + 영어'가 한국 작품이 가장 많음 · Eporner는 한글로만 쳐도 한국 업로드만 나옴 141/142)
   krLinks: [
     { name: 'KoreanPornMovie', native: true, mirrors: ['https://koreanpornmovie.com'], search: '{base}/?s={q}' },   // 한국 19금 영화 · 영어 검색 (실측 205)
-    { name: 'SKBJ 🇰🇷', native: true, mirrors: ['https://skbj.tv'], search: '{base}/search?q={q}' },   // 한국 BJ 녹화 · 영어 20×4
-    { name: '빨간비디오 🇰🇷', lang: 'ko', native: true, home: '/bjvideos', mirrors: ['https://redvi89.com'], search: '{base}/bjvideos?search_option=title&search={q}' },   // v16.1 사용자 요청 (핫주소 목록 중 기준 통과) · 한국 BJ 방송 녹화 · 제목이 'BJ이름 날짜'라 BJ 이름으로 검색할 때 잘 나옴 · 카지노 광고 많음
     { name: 'Pornhub 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },   // v16.2 · 2020년부터 인증 업로더만 올림 · 실측 'korean' 36개 중 한국 표시 11
     { name: '스트립챗 🇰🇷', linkOnly: true, home: '/girls/korean', mirrors: ['https://stripchat.com'] },   // v16.2 · 공식 캠 사이트 한국 카테고리 (실시간 · 연결만)
-    { name: '팬더TV 🇰🇷', linkOnly: true, mirrors: ['https://www.pandalive.co.kr'] },   // v16.2 · 공식 BJ 라이브 (로그인·성인 인증 필요 · 연결만)
     { name: 'Eporner 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 실측 205/230
     { name: 'Eporner 한글 🇰🇷', lang: 'ko', native: true, mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // 한글 그대로 · 실측 한국 141/142
     { name: 'XHamster 🇰🇷', lang: 'ko', koPre: '한국', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.8 실측: '한국 + 한글' 126 > 'korean + 영어' 98
@@ -1107,10 +1101,8 @@ const ALL_SITES = Object.values(SITES).flat();
 const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
   '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
-  '빨간비디오 🇰🇷': '한국 BJ 방송 녹화 · BJ 이름으로 검색',
   'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
   '스트립챗 🇰🇷': '🔗 연결만 · 공식 캠 한국 카테고리 (실시간)',
-  '팬더TV 🇰🇷': '🔗 연결만 · 공식 BJ 라이브 (성인 인증 필요)',
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',
@@ -2111,7 +2103,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '16.8', APP_DATE = '2026-11-23';
+const APP_VERSION = '16.9', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5097,7 +5089,6 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
-    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김
@@ -6586,7 +6577,7 @@ async function checkResults() {
    ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기 · v15.0: 9곳을 '오늘' 주소로)
    ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
    노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
-const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "redvi89.com": "/bjvideos", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
@@ -6786,47 +6777,6 @@ function renderResBar() {
       : `🌐 VPN 위치에서 막힌 사이트 ${geo}곳 (Pornhub 계열 등). VPN 국가를 바꾸면 보일 수 있어요.` }) : null;
   box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
   schedulePreview();
-}
-/* ───────── v16.2: 🎤 인기 BJ (한국 칸 위) ─────────
-   빨간비디오 인기 목록 제목('BJ이름 날짜')에서 이름을 모아 칩으로 · 누르면 그 이름으로 한글 사이트 검색 · 6시간마다 새로 */
-const BJ_SRC = 'https://redvi89.com/popular-bjvideos', BJ_MS = 6 * 3600e3;
-let bjTop = store.get('ms.bjTop', { at: 0, names: [] }), bjLoading = false, _bjRow = null;
-function bjNames(items) {
-  const n = new Map();
-  for (const it of items || []) {
-    const m = /^BJ\s*([^\s\[(]+(?:\([^)]*\))?)/i.exec((it.title || '').trim()); if (!m) continue;
-    const name = m[1].replace(/\(.*$/, '').trim(); if (name.length < 2 || name.length > 12) continue;
-    n.set(name, (n.get(name) || 0) + 1);
-  }
-  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 24);
-}
-async function loadBjTop(force = false) {
-  if (!RES_OK || bjLoading || (!force && Date.now() - bjTop.at < BJ_MS && bjTop.names.length)) return;
-  bjLoading = true; drawBjRow();
-  try {
-    const r = await fetch('/check?u=' + encodeURIComponent(BJ_SRC)).then(x => x.json());
-    const names = bjNames(r.items);
-    if (names.length) { bjTop = { at: Date.now(), names }; store.set('ms.bjTop', bjTop); }
-  } catch {}
-  bjLoading = false; drawBjRow();
-}
-function drawBjRow() {
-  if (!_bjRow) return;
-  const kids = [Object.assign(document.createElement('span'), { className: 'h', textContent: '🎤 인기 BJ' })];
-  if (!RES_OK) kids.push(' 자비스 서버로 열었을 때만 보여요');
-  else if (bjLoading && !bjTop.names.length) kids.push(' 불러오는 중…');
-  else if (!bjTop.names.length) kids.push(' 목록을 못 가져왔어요');
-  for (const nm of bjTop.names) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'bj-chip', textContent: nm, title: nm + ' — 한글 사이트에서 이 이름으로 검색' });
-    b.addEventListener('click', () => { $('keyword').value = nm; afterPick(); });
-    kids.push(b);
-  }
-  _bjRow.replaceChildren(...kids);
-}
-function bjRow() {
-  if (!_bjRow) _bjRow = Object.assign(document.createElement('div'), { className: 'bj-row' });
-  drawBjRow(); loadBjTop();
-  return _bjRow;
 }
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.

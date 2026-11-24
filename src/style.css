@@ -276,9 +276,6 @@
   .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
   .region-q b { color: var(--accent2); font-weight: 600; }
   .region-q small { color: var(--muted); }
-  .bj-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
-  .bj-row .h { font-weight: 600; margin-right: 2px; }
-  .bj-chip { padding: 2px 9px; font-size: 13px; border-radius: 12px; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
