@@ -296,6 +296,10 @@ def fill_durations(html_text, items):
 
 # 미리보기에 보여주지 않을 제목 — 영상 자체가 범죄일 수 있는 것만
 # 2.7 (사용자와 합의): 몰카·동물은 언어마다 대표 용어 1개 · 미성년은 나이·학년을 콕 집는 말 그대로
+# 필터 해제됨 (사용자 요청)
+HIDE_TITLE = re.compile(r'(?!x)x', re.I)
+
+"""
 HIDE_TITLE = re.compile(
     # 미성년 (영어·일본어·중국어·태국어·베트남어)
     r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
@@ -309,6 +313,7 @@ HIDE_TITLE = re.compile(
     r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
     # 동물: 언어마다 1개
     r'|\bbestiality\b|獣姦|兽交', re.I)
+"""
 LIMIT = int(os.environ.get('JARVIS_LIMIT', '60'))   # 3.0: 사이트마다 미리보기 카드 최대 수 (예전 24)
 _thumbs = {}   # 미리보기로 내보낸 썸네일 주소 → 원래 사이트 (이 목록에 있는 것만 /img 로 대신 받아줌)
 
