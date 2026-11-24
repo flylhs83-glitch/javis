@@ -287,6 +287,10 @@
   .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
   .region-q b { color: var(--accent2); font-weight: 600; }
   .region-q small { color: var(--muted); }
+  .snd-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  .snd-row .jump.on { outline: 2px solid var(--accent2); }
+  .snd-row .jump.loud { color: var(--warn); }
+  .snd-row .hint { width: 100%; margin: 0; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
@@ -2103,7 +2107,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '17.0', APP_DATE = '2026-11-24';
+const APP_VERSION = '17.1', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7394,17 +7398,26 @@ function makeOwnVideo(c, fallback) {
   let failed = false;
   const fail = () => { if (failed || ownVideo !== v) return; failed = true; fallback(); };
   const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  actx();   // v17.1: 🔊 소리 분석 준비 (누른 순간에 만들어야 폰에서 소리가 남)
   fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
     if (ownVideo !== v) return;
     if (r.st !== 'ok') return fail();
     v._srcInfo = r;
+    if (!sndNoCors.has(hostOf(new URL(r.src, location.href).href))) v.crossOrigin = 'anonymous';   // v17.1: 소리 분석 허락 받기 (안 되는 곳은 아래에서 그냥 재생)
     if (r.kind === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
       try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
       catch { return fail(); }
     } else v.src = r.src;
     start();
   }).catch(fail);
-  v.addEventListener('error', fail);
+  v.addEventListener('error', () => {
+    // v17.1: 소리 분석 허락(CORS)을 안 주는 곳이면 → 허락 없이 다시 받아서 평소처럼 재생 · 그 주소는 기억해서 다음부터 바로 평소대로
+    if (v.crossOrigin && v._srcInfo && v._srcInfo.kind !== 'hls' && !v._corsRetry) {
+      v._corsRetry = true; sndNoCors.add(hostOf(new URL(v._srcInfo.src, location.href).href)); store.set('ms.noCors', [...sndNoCors]);
+      v.removeAttribute('crossorigin'); v.src = v._srcInfo.src; start(); return;
+    }
+    fail();
+  });
   // ⏯ 이어보기: 15초 넘게 봤던 영상은 그 자리부터 (끝 20초 전까지만)
   v.addEventListener('loadedmetadata', () => { const p = watchPos[c.href]; if (p > 15 && p < v.duration - 20) v.currentTime = p; });
   let last = 0;
@@ -7462,7 +7475,8 @@ function openPvModal(idx) {
   // v12.5: XVideos·XNXX·XHamster는 우리 플레이어 (장면 이동·±10초·이어보기·끝나면 다음) · 안 되면 원래 임베드
   const own = ownPlayable(c.href);
   let vid = null;
-  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); }); pl.appendChild(vid); }
+  const sndRow = Object.assign(document.createElement('div'), { className: 'snd-row' });   // v17.1: 🔊 소리 기반 이동
+  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); sndRow.replaceChildren(); }); pl.appendChild(vid); setupSound(vid, c, sndRow); }
   else { f.src = emb; pl.appendChild(f); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -7512,7 +7526,7 @@ function openPvModal(idx) {
   };
   renderScenes();
   if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
-  m.replaceChildren(bar, pl, scenes, row, playerExtras(c, nav), site,
+  m.replaceChildren(bar, pl, scenes, sndRow, row, playerExtras(c, nav), site,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
@@ -7757,6 +7771,113 @@ function renderVersion() {
   }).catch(() => {});
 }
 renderVersion();
+
+/* ───────── v17.1: 🔊 소리 기반 이동 (우리 플레이어) ─────────
+   ① 🔇 무음 빨리감기: 이 영상 평소보다 많이 조용한 게 3초 넘으면 소리가 돌아올 때까지 4배속 (넘겨서 놓치는 장면 없음)
+   ② 🔊 소리 큰 구간: 보면서 5초 단위로 소리 크기를 기록 → 큰 곳을 버튼으로 (다음에 열어도 남음)
+   ③ 🔎 훑기: 안 보이는 두 번째 플레이어가 16군데를 1.5초씩 들어 보고 지도를 미리 만듦 (보던 화면은 그대로)
+   · 직접 넘기거나 로딩 중이면 1.5초 동안 기록 안 함 · 넘긴 뒤 5초는 빨리감기 안 함 · 소리 꺼짐(음소거)·멈춤 땐 안 잼
+   · 사이트가 소리 분석을 허락 안 하면 자동으로 평소 재생 (소리 안 나오는 일 없게) */
+const SND_BIN = 5, sndNoCors = new Set(store.get('ms.noCors', []));
+let sndMap = store.get('ms.snd', {}), sndSkip = store.get('ms.sndSkip', false), _actx = null;
+function actx() {
+  try {
+    if (!_actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; _actx = new C(); }
+    if (_actx.state === 'suspended') _actx.resume().catch(() => {});
+  } catch { return null; }
+  return _actx;
+}
+function sndSave() {
+  const ks = Object.keys(sndMap);
+  if (ks.length > 150) ks.sort((a, b) => sndMap[a].t - sndMap[b].t).slice(0, ks.length - 150).forEach(k => delete sndMap[k]);
+  try { store.set('ms.snd', sndMap); } catch {}
+}
+function sndDb(an, buf) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return 10 * Math.log10(s / buf.length + 1e-12); }
+function sndStats(rec) {   // 기록된 구간들의 가운데 값 · 큰 곳들
+  const vals = Object.values(rec.b || {}).sort((a, b) => a - b);
+  if (vals.length < 4) return { med: null, loud: [] };
+  const med = vals[Math.floor(vals.length / 2)], low = vals[Math.floor(vals.length / 4)], top = vals[vals.length - 1];
+  if (top - low < 8) return { med, loud: [] };   // 처음부터 끝까지 소리가 비슷하면 '큰 곳'이 없음
+  const cut = Math.max(top - 6, low + 10);       // 가장 큰 곳에서 6dB 안 · 조용한 곳보다 10dB 넘게
+  const cand = Object.entries(rec.b).filter(([, d]) => d >= cut).map(([k, d]) => [+k, d]).sort((a, b) => b[1] - a[1]);
+  const loud = [];
+  for (const [k] of cand) { if (loud.every(x => Math.abs(x - k) > 2)) loud.push(k); if (loud.length >= 5) break; }   // 붙어 있는 구간은 하나로
+  return { med, loud: loud.sort((a, b) => a - b) };
+}
+// 소리 재는 장치: 영상 → (분석) → 스피커. 허락(CORS)이 확인된 영상만 연결 (안 그러면 소리가 끊길 수 있음)
+function sndTap(v, toSpeaker) {
+  const ctx = actx(); if (!ctx || ctx.state !== 'running' || !v.crossOrigin || v._corsRetry) return null;
+  try {
+    const src = ctx.createMediaElementSource(v), an = ctx.createAnalyser(); an.fftSize = 2048;
+    src.connect(an);
+    if (toSpeaker) src.connect(ctx.destination); else { const g = ctx.createGain(); g.gain.value = 0; an.connect(g); g.connect(ctx.destination); }
+    return { an, buf: new Float32Array(an.fftSize) };
+  } catch { return null; }
+}
+function setupSound(v, c, row) {
+  const rec = sndMap[c.href] = sndMap[c.href] || { b: {}, d: 0, t: Date.now() };
+  let tap = null, lastJump = Date.now(), silent = 0, fast = false, scanning = false, timer = 0, dirty = 0;
+  const userRate = () => store.get('ms.rate', 1);
+  const jumpMark = () => { lastJump = Date.now(); silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } };
+  ['seeking', 'waiting', 'stalled'].forEach(e => v.addEventListener(e, jumpMark));   // 직접 넘김·로딩 → 잠깐 기록·빨리감기 멈춤
+  const draw = () => {
+    const st = sndStats(rec), d = v.duration > 0 ? v.duration : rec.d, kids = [];
+    const heard = d > 0 ? Math.min(100, Math.round(Object.keys(rec.b).length * SND_BIN / d * 100)) : 0;
+    const sk = Object.assign(document.createElement('button'), { type: 'button', className: 'jump' + (sndSkip ? ' on' : ''), textContent: sndSkip ? '🔇 무음 빨리감기 켜짐' : '🔇 무음 빨리감기' });
+    sk.addEventListener('click', () => { sndSkip = !sndSkip; store.set('ms.sndSkip', sndSkip); actx(); jumpMark(); draw(); });
+    kids.push(sk);
+    const sc = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: scanning ? '🔎 훑는 중…' : '🔎 훑기', disabled: scanning || !(d > 0) || (v._srcInfo && v._srcInfo.kind === 'hls') || !!v._corsRetry,
+      title: '안 보이는 곳에서 16군데를 잠깐씩 들어 보고 소리 큰 구간을 미리 찾아요' });
+    sc.addEventListener('click', () => sndScan(v, rec, d, s => { scanning = s; draw(); }));
+    kids.push(sc);
+    for (const k of st.loud) { const t = k * SND_BIN, b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump loud', textContent: '🔊 ' + fmtSec(t) });
+      b.addEventListener('click', () => { v.currentTime = Math.max(0, t - 1); v.play().catch(() => {}); }); kids.push(b); }
+    kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: v._corsRetry ? '이 사이트는 소리 분석을 허락하지 않아요 (재생은 평소대로)' : !st.loud.length ? `소리 지도 ${heard}% · 보거나 🔎 훑기를 하면 소리 큰 곳이 떠요` : `🔊 ${st.loud.length}곳 · ${heard}% 들음` }));
+    row.replaceChildren(...kids);
+  };
+  const tick = () => {
+    if (!tap) { if (v.readyState >= 2 && !v.paused) tap = sndTap(v, true); if (!tap) return; }
+    if (v.paused || v.seeking || v.muted || v.volume === 0 || v.readyState < 3 || scanning) return;
+    const db = sndDb(tap.an, tap.buf), now = Date.now();
+    if (now - lastJump > 1500) {   // 1.5초 넘게 이어서 재생된 소리만 기록
+      const k = Math.floor(v.currentTime / SND_BIN); if (!(rec.b[k] >= db)) { rec.b[k] = Math.round(db * 10) / 10; dirty++; }
+    }
+    if (sndSkip && now - lastJump > 5000) {
+      const med = sndStats(rec).med, thr = Math.min(-45, med != null ? med - 18 : -45);
+      if (db < thr) { silent += 0.25; if (silent >= 3 && !fast) { fast = true; v.playbackRate = 4; } }
+      else if (db > thr + 6) { silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } }
+    }
+    if (dirty >= 12) { dirty = 0; rec.t = Date.now(); rec.d = v.duration || rec.d; sndSave(); draw(); }
+  };
+  timer = setInterval(() => { if (!v.isConnected) { clearInterval(timer); if (dirty) { rec.t = Date.now(); sndSave(); } return; } tick(); }, 250);
+  v.addEventListener('loadedmetadata', () => { rec.d = v.duration || rec.d; draw(); });
+  draw();
+}
+// 🔎 훑기: 같은 영상을 안 보이는 플레이어로 열어서 16군데 × 1.5초 (보던 화면·소리는 그대로)
+async function sndScan(v, rec, d, setBusy) {
+  if (!(d > 0) || !v._srcInfo) return;
+  setBusy(true);
+  const h = Object.assign(document.createElement('video'), { preload: 'auto', playsInline: true });
+  h.crossOrigin = 'anonymous'; h.src = v._srcInfo.src; h.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9px';
+  document.body.appendChild(h);
+  const wait = (ev, ms) => new Promise(ok => { const t = setTimeout(ok, ms); h.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true }); });
+  try {
+    await wait('loadedmetadata', 10000);
+    const tap = sndTap(h, false); if (!tap) throw 0;
+    const n = 16;
+    for (let i = 0; i < n && v.isConnected; i++) {
+      const t = d * (i + 0.5) / n, sk = wait('seeked', 8000); h.currentTime = t; await sk;   // 기다릴 준비를 먼저 하고 움직임 (이미 지나간 신호를 기다리지 않게)
+      const pl = wait('playing', 4000); h.play().catch(() => {}); await pl;
+      let mx = -200; const until = Date.now() + 1500;
+      while (Date.now() < until) { await new Promise(r => setTimeout(r, 150)); if (h.readyState >= 3) mx = Math.max(mx, sndDb(tap.an, tap.buf)); }
+      h.pause();
+      if (mx > -199) { const k = Math.floor(t / SND_BIN); if (!(rec.b[k] >= mx)) rec.b[k] = Math.round(mx * 10) / 10; }
+    }
+    rec.t = Date.now(); rec.d = d; sndSave();
+  } catch {}
+  h.pause(); h.removeAttribute('src'); h.load(); h.remove();
+  setBusy(false);
+}
 
 /* ───────── 🚫 거르는 말 · 넣지 않은 말 ─────────
    ① 미리보기: 자비스 서버가 제목에 아래 말이 있으면 카드를 숨김 (서버 HIDE_TITLE과 같은 목록)

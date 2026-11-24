@@ -276,6 +276,10 @@
   .region-q .h { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
   .region-q b { color: var(--accent2); font-weight: 600; }
   .region-q small { color: var(--muted); }
+  .snd-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  .snd-row .jump.on { outline: 2px solid var(--accent2); }
+  .snd-row .jump.loud { color: var(--warn); }
+  .snd-row .hint { width: 100%; margin: 0; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
