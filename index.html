@@ -640,6 +640,12 @@
   /* v18.1: 같은 뜻 묶음 — +n 은 눌러서 펼침, 펼친 말은 점선 */
   .word .syn-n { cursor: pointer; padding: 0 4px; margin-left: 2px; border-radius: 6px; background: rgba(255,255,255,.12); }
   .word.syn-m { border-style: dashed; }
+  /* v18.2: 기본 보기 · 더보기 */
+  .word.more-btn { border-style: dashed; color: #9cf; background: transparent; }
+  .word.basic-toggle { display: block; width: 100%; margin-bottom: 6px; color: #ffd479; background: transparent; border-style: dashed; }
+  /* v18.2: 📊 본 만큼 막대 (썸네일 맨 아래) */
+  .pv-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.25); pointer-events: none; }
+  .pv-prog i { display: block; height: 100%; background: #ff4d6d; }
 </style>
 </head>
 <body>
@@ -836,7 +842,7 @@
   <div class="clear-box">   <!-- v12.0: 기록 지우기 (자동으로 지우지 않음 · 누를 때만) -->
     <b>🧹 기록 지우기</b> <span class="hint">고른 것만 지워요 · 🔥 취향 학습은 기본으로 남김</span>
     <label class="check"><input type="checkbox" id="clrHist" checked> 🕘 최근 검색어</label>
-    <label class="check"><input type="checkbox" id="clrSeen" checked> ✓ 본 영상 표시 · 🕘 최근 본 영상</label>
+    <label class="check"><input type="checkbox" id="clrSeen" checked> ✓ 본 영상 표시 · 🕘 최근 본 영상 · ⏯ 이어보기 위치</label>
     <label class="check"><input type="checkbox" id="clrBad" checked> 바로 닫아서 뒤로 보낸 사이트</label>
     <label class="check"><input type="checkbox" id="clrTaste"> 🔥 취향 학습 (자주 쓴 말·사이트·시간대)</label>
     <button id="clrGo" type="button" class="secondary">🧹 지우기</button>
@@ -2130,7 +2136,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '18.1', APP_DATE = '2026-11-26';
+const APP_VERSION = '18.2', APP_DATE = '2026-11-26';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6111,13 +6117,36 @@ function renderPanel() {
       b.addEventListener('click', () => toggleWord(w));
       return b;
     });
-    // 📂 작은 묶음 제목 넣기
-    if (subs && subs.length > 1) {
+    // 📂 작은 묶음 제목 넣기 + v18.2 📋 기본 보기: 작은 칸마다 많이 쓰는 말 PANEL_BASIC_N 개만 (+ 더보기 · 고른 말은 항상 보임)
+    if (subs) {
       const where = new Map(); subs.forEach(([, ws], k) => ws.forEach(w => where.set(w, k)));
       for (const g of groups.values()) for (const w of g.slice(1)) where.set(w, where.get(g[0]));   // 같은 뜻 말은 대표가 있는 작은 칸에
       const buckets = subs.map(([t]) => [t, []]);
-      shown.forEach((w, i) => buckets[where.get(w)][1].push(items[i]));
-      items = buckets.filter(([, list]) => list.length).flatMap(([t, list]) => [Object.assign(document.createElement('div'), { className: 'qp-label sub-h', textContent: t }), ...list]);
+      shown.forEach((w, i) => buckets[where.get(w)][1].push([w, items[i]]));
+      items = buckets.filter(([, list]) => list.length).flatMap(([t, list]) => {
+        const key = catIdx + '|' + t, open = !panelBasic || panelMoreSubs.has(key);
+        const isHead = w => { const g = groups.get(sk(w)); return !g || g[0] === w; };
+        let vis = list, hiddenN = 0;
+        if (!open) {
+          let n = 0; const inG = new Set();
+          vis = list.filter(([w]) => {
+            if (isHead(w)) { if (n < PANEL_BASIC_N || isOn(w)) { n++; inG.add(sk(w)); return true; } hiddenN++; return false; }
+            if (inG.has(sk(w)) || isOn(w)) return true;
+            return false;
+          });
+        }
+        const out = (subs.length > 1 ? [Object.assign(document.createElement('div'), { className: 'qp-label sub-h', textContent: t })] : []).concat(vis.map(x => x[1]));
+        const heads = list.filter(([w]) => isHead(w)).length;
+        if (panelBasic && (hiddenN || (open && heads > PANEL_BASIC_N))) {
+          const m = Object.assign(document.createElement('button'), { type: 'button', className: 'word more-btn', textContent: open ? '▴ 접기' : `+ 더보기 ${hiddenN}` });
+          m.addEventListener('click', () => { if (panelMoreSubs.has(key)) panelMoreSubs.delete(key); else panelMoreSubs.add(key); renderPanel(); });
+          out.push(m);
+        }
+        return out;
+      });
+      const bt = Object.assign(document.createElement('button'), { type: 'button', className: 'word basic-toggle', textContent: panelBasic ? '📋 전체 보기' : '📋 기본 보기 (많이 쓰는 말만)' });
+      bt.addEventListener('click', () => { panelBasic = !panelBasic; store.set('ms.panelBasic', panelBasic); panelMoreSubs.clear(); renderPanel(); });
+      items.unshift(bt);
     }
     if (extra) {
       const t = Object.assign(document.createElement('button'), { type: 'button', className: 'word syn-toggle', textContent: panelSynOpen ? '↑ 비슷한 말 접기' : `↔ 비슷한 말 ${extra}개 더 보기` });
@@ -6132,6 +6161,9 @@ function renderPanel() {
 }
 
 let panelSynOpen = false;
+// v18.2: 📋 기본 보기 (켜짐이 기본) · 작은 칸마다 보이는 말 수 · 더보기로 연 칸
+let panelBasic = store.get('ms.panelBasic', true);
+const PANEL_BASIC_N = 6, panelMoreSubs = new Set();
 const panelSynKeys = new Set();   // v18.1: +n 으로 펼친 묶음
 // 📂 긴 분류는 안에서 작은 묶음으로 (영어 대표어로 판단, 위에서부터 먼저 맞는 묶음 · 안 맞으면 '그 밖')
 const SUBGROUPS = {
@@ -6229,6 +6261,11 @@ function renderKwChips() {
     return b;
   }));
 }
+// v18.2: 초성 (가 → ㄱ) · 순위는 패널에서 앞에 있는 말(많이 쓰는 말)일수록 먼저
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choOf = w => [...w].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+let _wordRank = null;
+const wordRankMap = () => _wordRank || (_wordRank = new Map(PANEL_GROUPS.flatMap(g => g.subs.flatMap(s => s[1])).map((w, i) => [w, i]).reverse()));
 function renderSuggest() {
   renderKwChips();
   const val = $('keyword').value;
@@ -6236,11 +6273,21 @@ function renderSuggest() {
   const box = $('suggest');
   document.body.classList.toggle('kw-empty', !val.trim());
   if (!val.trim()) { box.replaceChildren(...quickPicks()); return; }
-  if (!last || !HANGUL_RE.test(last)) { box.replaceChildren(); return; }
+  const cho = /^[ㄱ-ㅎ]{2,}$/.test(last);   // v18.2: 🔤 초성으로 찾기 (ㅈㅆ → 질싸 · ㅇㅂㄴ → 유부녀)
+  if (!last || (!HANGUL_RE.test(last) && !cho)) { box.replaceChildren(); return; }
   const keys = Object.keys(fullDict());
-  const starts = keys.filter(k => k.startsWith(last) && k !== last);
-  const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
-  const list = [...starts.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
+  let list;
+  if (cho) {
+    const rank = wordRankMap();
+    const hit = keys.filter(k => !k.includes(' ') && choOf(k).startsWith(last));
+    const exact = hit.filter(k => choOf(k) === last), more = hit.filter(k => choOf(k) !== last);
+    const byRank = (a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9) || a.length - b.length;
+    list = [...exact.sort(byRank), ...more.sort(byRank)].slice(0, 12);
+  } else {
+    const starts = keys.filter(k => k.startsWith(last) && k !== last);
+    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
+    list = [...starts.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
+  }
   box.replaceChildren(...list.map(k => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -7350,7 +7397,8 @@ function pvCard(c, label) {
     th.appendChild(mb);
   }
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
-  if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: '✓ 봄' })); }
+  if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: (watchPct[c.href] >= 95 ? '✓ 다 봄' : watchPct[c.href] >= 3 ? `✓ ${watchPct[c.href]}%` : '✓ 봄') })); }
+  if (watchPct[c.href] >= 3) { const bar = Object.assign(document.createElement('span'), { className: 'pv-prog', title: `${watchPct[c.href]}%까지 봤어요` }); bar.appendChild(Object.assign(document.createElement('i'), { style: `width:${watchPct[c.href]}%` })); th.appendChild(bar); }   // v18.2: 📊 본 만큼 막대
   if (toEmbed(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
   else th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-out', textContent: '↗ 사이트', title: '이 사이트는 앱 안 재생이 안 돼서 사이트로 열려요' }));
   const heart = Object.assign(document.createElement('span'), { className: 'pv-heart' + (window.__watchHas && window.__watchHas(c.href) ? ' on' : ''), textContent: '♥', title: '찜하기 (📼 나중에 볼 목록)' });
@@ -7506,6 +7554,7 @@ function renderRecent() {
    서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
 let ownVideo = null;
 let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
+let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
@@ -7568,6 +7617,9 @@ function makeOwnVideo(c, fallback) {
     watchPos[c.href] = v.currentTime > v.duration - 20 ? 0 : Math.floor(v.currentTime);
     const ks = Object.keys(watchPos); if (ks.length > 300) delete watchPos[ks[0]];
     store.set('ms.pos', watchPos);
+    // v18.2: 📊 어디까지 봤나 — 가장 멀리 본 곳(%)을 기억해서 미리보기 썸네일 아래 막대로
+    if (v.duration > 30) { const pc = Math.min(100, Math.round(v.currentTime / v.duration * 100));
+      if (pc > (watchPct[c.href] || 0)) { watchPct[c.href] = pc; const kp = Object.keys(watchPct); if (kp.length > 300) delete watchPct[kp[0]]; store.set('ms.pct', watchPct); } }
   });
   return v;
 }
@@ -9396,7 +9448,7 @@ $('clrGo').addEventListener('click', () => {
   const what = [$('clrHist').checked && '최근 검색어', $('clrSeen').checked && '본 영상', $('clrBad').checked && '뒤로 보낸 사이트', $('clrTaste').checked && '취향 학습'].filter(Boolean);
   if (!what.length || !confirm(what.join(' · ') + ' 을(를) 지울까요?')) return;
   if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); }
-  if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); renderRecent(); }
+  if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); watchPct = {}; store.set('ms.pct', {}); watchPos = {}; store.set('ms.pos', {}); renderRecent(); }
   if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); }
   if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); updateTasteInfo(); }
   pvSig = ''; renderPreview(); renderPanel();

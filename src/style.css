@@ -629,3 +629,9 @@
   /* v18.1: 같은 뜻 묶음 — +n 은 눌러서 펼침, 펼친 말은 점선 */
   .word .syn-n { cursor: pointer; padding: 0 4px; margin-left: 2px; border-radius: 6px; background: rgba(255,255,255,.12); }
   .word.syn-m { border-style: dashed; }
+  /* v18.2: 기본 보기 · 더보기 */
+  .word.more-btn { border-style: dashed; color: #9cf; background: transparent; }
+  .word.basic-toggle { display: block; width: 100%; margin-bottom: 6px; color: #ffd479; background: transparent; border-style: dashed; }
+  /* v18.2: 📊 본 만큼 막대 (썸네일 맨 아래) */
+  .pv-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.25); pointer-events: none; }
+  .pv-prog i { display: block; height: 100%; background: #ff4d6d; }

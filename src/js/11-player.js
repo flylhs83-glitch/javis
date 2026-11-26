@@ -2,6 +2,7 @@
    서버가 영상 파일 주소를 받아와서 직접 재생 → 장면 이동·±10초·보던 곳부터 이어보기·끝나면 정확히 다음 */
 let ownVideo = null;
 let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
+let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
@@ -64,6 +65,9 @@ function makeOwnVideo(c, fallback) {
     watchPos[c.href] = v.currentTime > v.duration - 20 ? 0 : Math.floor(v.currentTime);
     const ks = Object.keys(watchPos); if (ks.length > 300) delete watchPos[ks[0]];
     store.set('ms.pos', watchPos);
+    // v18.2: 📊 어디까지 봤나 — 가장 멀리 본 곳(%)을 기억해서 미리보기 썸네일 아래 막대로
+    if (v.duration > 30) { const pc = Math.min(100, Math.round(v.currentTime / v.duration * 100));
+      if (pc > (watchPct[c.href] || 0)) { watchPct[c.href] = pc; const kp = Object.keys(watchPct); if (kp.length > 300) delete watchPct[kp[0]]; store.set('ms.pct', watchPct); } }
   });
   return v;
 }

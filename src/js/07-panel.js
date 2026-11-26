@@ -315,13 +315,36 @@ function renderPanel() {
       b.addEventListener('click', () => toggleWord(w));
       return b;
     });
-    // 📂 작은 묶음 제목 넣기
-    if (subs && subs.length > 1) {
+    // 📂 작은 묶음 제목 넣기 + v18.2 📋 기본 보기: 작은 칸마다 많이 쓰는 말 PANEL_BASIC_N 개만 (+ 더보기 · 고른 말은 항상 보임)
+    if (subs) {
       const where = new Map(); subs.forEach(([, ws], k) => ws.forEach(w => where.set(w, k)));
       for (const g of groups.values()) for (const w of g.slice(1)) where.set(w, where.get(g[0]));   // 같은 뜻 말은 대표가 있는 작은 칸에
       const buckets = subs.map(([t]) => [t, []]);
-      shown.forEach((w, i) => buckets[where.get(w)][1].push(items[i]));
-      items = buckets.filter(([, list]) => list.length).flatMap(([t, list]) => [Object.assign(document.createElement('div'), { className: 'qp-label sub-h', textContent: t }), ...list]);
+      shown.forEach((w, i) => buckets[where.get(w)][1].push([w, items[i]]));
+      items = buckets.filter(([, list]) => list.length).flatMap(([t, list]) => {
+        const key = catIdx + '|' + t, open = !panelBasic || panelMoreSubs.has(key);
+        const isHead = w => { const g = groups.get(sk(w)); return !g || g[0] === w; };
+        let vis = list, hiddenN = 0;
+        if (!open) {
+          let n = 0; const inG = new Set();
+          vis = list.filter(([w]) => {
+            if (isHead(w)) { if (n < PANEL_BASIC_N || isOn(w)) { n++; inG.add(sk(w)); return true; } hiddenN++; return false; }
+            if (inG.has(sk(w)) || isOn(w)) return true;
+            return false;
+          });
+        }
+        const out = (subs.length > 1 ? [Object.assign(document.createElement('div'), { className: 'qp-label sub-h', textContent: t })] : []).concat(vis.map(x => x[1]));
+        const heads = list.filter(([w]) => isHead(w)).length;
+        if (panelBasic && (hiddenN || (open && heads > PANEL_BASIC_N))) {
+          const m = Object.assign(document.createElement('button'), { type: 'button', className: 'word more-btn', textContent: open ? '▴ 접기' : `+ 더보기 ${hiddenN}` });
+          m.addEventListener('click', () => { if (panelMoreSubs.has(key)) panelMoreSubs.delete(key); else panelMoreSubs.add(key); renderPanel(); });
+          out.push(m);
+        }
+        return out;
+      });
+      const bt = Object.assign(document.createElement('button'), { type: 'button', className: 'word basic-toggle', textContent: panelBasic ? '📋 전체 보기' : '📋 기본 보기 (많이 쓰는 말만)' });
+      bt.addEventListener('click', () => { panelBasic = !panelBasic; store.set('ms.panelBasic', panelBasic); panelMoreSubs.clear(); renderPanel(); });
+      items.unshift(bt);
     }
     if (extra) {
       const t = Object.assign(document.createElement('button'), { type: 'button', className: 'word syn-toggle', textContent: panelSynOpen ? '↑ 비슷한 말 접기' : `↔ 비슷한 말 ${extra}개 더 보기` });
@@ -336,6 +359,9 @@ function renderPanel() {
 }
 
 let panelSynOpen = false;
+// v18.2: 📋 기본 보기 (켜짐이 기본) · 작은 칸마다 보이는 말 수 · 더보기로 연 칸
+let panelBasic = store.get('ms.panelBasic', true);
+const PANEL_BASIC_N = 6, panelMoreSubs = new Set();
 const panelSynKeys = new Set();   // v18.1: +n 으로 펼친 묶음
 // 📂 긴 분류는 안에서 작은 묶음으로 (영어 대표어로 판단, 위에서부터 먼저 맞는 묶음 · 안 맞으면 '그 밖')
 const SUBGROUPS = {
@@ -433,6 +459,11 @@ function renderKwChips() {
     return b;
   }));
 }
+// v18.2: 초성 (가 → ㄱ) · 순위는 패널에서 앞에 있는 말(많이 쓰는 말)일수록 먼저
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const choOf = w => [...w].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+let _wordRank = null;
+const wordRankMap = () => _wordRank || (_wordRank = new Map(PANEL_GROUPS.flatMap(g => g.subs.flatMap(s => s[1])).map((w, i) => [w, i]).reverse()));
 function renderSuggest() {
   renderKwChips();
   const val = $('keyword').value;
@@ -440,11 +471,21 @@ function renderSuggest() {
   const box = $('suggest');
   document.body.classList.toggle('kw-empty', !val.trim());
   if (!val.trim()) { box.replaceChildren(...quickPicks()); return; }
-  if (!last || !HANGUL_RE.test(last)) { box.replaceChildren(); return; }
+  const cho = /^[ㄱ-ㅎ]{2,}$/.test(last);   // v18.2: 🔤 초성으로 찾기 (ㅈㅆ → 질싸 · ㅇㅂㄴ → 유부녀)
+  if (!last || (!HANGUL_RE.test(last) && !cho)) { box.replaceChildren(); return; }
   const keys = Object.keys(fullDict());
-  const starts = keys.filter(k => k.startsWith(last) && k !== last);
-  const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
-  const list = [...starts.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
+  let list;
+  if (cho) {
+    const rank = wordRankMap();
+    const hit = keys.filter(k => !k.includes(' ') && choOf(k).startsWith(last));
+    const exact = hit.filter(k => choOf(k) === last), more = hit.filter(k => choOf(k) !== last);
+    const byRank = (a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9) || a.length - b.length;
+    list = [...exact.sort(byRank), ...more.sort(byRank)].slice(0, 12);
+  } else {
+    const starts = keys.filter(k => k.startsWith(last) && k !== last);
+    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
+    list = [...starts.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
+  }
   box.replaceChildren(...list.map(k => {
     const b = document.createElement('button');
     b.type = 'button';
