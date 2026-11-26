@@ -287,6 +287,7 @@
   .snd-row .jump.on { outline: 2px solid var(--accent2); }
   .snd-row .jump.loud { color: var(--warn); }
   .snd-row .jump.hl { color: #fff; background: linear-gradient(90deg, #e00, #f60); border-color: #f60; font-weight: 700; }
+  .snd-row .snd-state { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .snd-row .hl-now { color: #f80; font-weight: 600; }
   .snd-row .hint { width: 100%; margin: 0; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }

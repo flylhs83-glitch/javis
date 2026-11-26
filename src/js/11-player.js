@@ -486,6 +486,7 @@ function setupSound(v, c, row) {
     const sk = Object.assign(document.createElement('button'), { type: 'button', className: 'jump' + (sndSkip ? ' on' : ''), textContent: sndSkip ? '🔇 무음 빨리감기 켜짐' : '🔇 무음 빨리감기' });
     sk.addEventListener('click', () => { sndSkip = !sndSkip; store.set('ms.sndSkip', sndSkip); actx(); jumpMark(); draw(); });
     kids.push(sk);
+    stEl = Object.assign(document.createElement('span'), { className: 'snd-state' }); kids.push(stEl); showState();
     const sc = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: scanning ? '🔎 훑는 중…' : '🔎 훑기', disabled: scanning || !(d > 0) || (v._srcInfo && v._srcInfo.kind === 'hls') || !!v._corsRetry,
       title: '안 보이는 곳에서 16군데를 잠깐씩 들어 보고 소리 큰 구간을 미리 찾아요' });
     sc.addEventListener('click', () => sndScan(v, rec, d, s => { scanning = s; draw(); }));
@@ -508,7 +509,16 @@ function setupSound(v, c, row) {
     row.replaceChildren(...kids);
     sndMarkScenes(c.href);
   };
+  // v17.5: 지금 상태 한 줄 (왜 빨리감기가 안 되는지 바로 보이게)
+  let stEl = null, lastDb = null, lastThr = null;
+  const showState = () => {
+    if (!stEl) return;
+    stEl.textContent = !sndSkip ? '' : v._corsRetry ? '분석 안 됨 (사이트가 허락 안 함)' : v.muted || v.volume === 0 ? '🔇 음소거라 못 재요 — 플레이어 소리를 켜세요'
+      : !tap ? (v.paused ? '재생하면 소리를 재요' : '분석 연결 안 됨 (다시 열어 보세요)') : fast ? '⏩ 조용해서 4배속 중'
+      : lastDb == null ? '소리 재는 중…' : `🔈 지금 ${Math.round(lastDb)}dB · 기준 ${Math.round(lastThr)}dB`;
+  };
   const tick = () => {
+    if (sndSkip) showState();
     if (hl && !v.seeking && v.currentTime >= hl[hlIdx][1]) { if (hlIdx + 1 < hl.length) hlGo(hlIdx + 1); else { v.pause(); hlStop(); } }   // 다음 하이라이트 · 끝나면 멈춤
     if (!tap) { if (v.readyState >= 2 && !v.paused) tap = sndTap(v, true); if (!tap) return; }
     if (v.paused || v.seeking || v.muted || v.volume === 0 || v.readyState < 3 || scanning) return;
@@ -517,7 +527,8 @@ function setupSound(v, c, row) {
       const k = Math.floor(v.currentTime / SND_BIN); if (!(rec.b[k] >= db)) { rec.b[k] = Math.max(-99, Math.round(db)); dirty++; }
     }
     if (sndSkip && now - lastJump > 5000) {
-      const med = sndStats(rec).med, thr = Math.min(-45, med != null ? med - 18 : -45);
+      const med = sndStats(rec).med, thr = med != null ? Math.min(-30, med - 15) : -45;   // v17.5: 그 영상 평소보다 15dB 작으면 조용함 (기록이 적을 땐 -45dB)
+      lastDb = db; lastThr = thr;
       if (db < thr) { silent += 0.25; if (silent >= 3 && !fast) { fast = true; v.playbackRate = 4; } }
       else if (db > thr + 6) { silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } }
     }
