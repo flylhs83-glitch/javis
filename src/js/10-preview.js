@@ -42,6 +42,11 @@ const HARD_VARS = new Map();   // 기본 검색 주소 → [하드 주소, 극�
 function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
 // v15.7: 📱 아마추어 위주 — 검색어에 amateur / 素人 를 붙이고, 미리보기는 아마추어 표시·아마추어 칸 사이트 먼저 · 품번 붙은 JAV 작품은 뒤로
 let amaOn = store.get('ms.amaOn', false);
+// v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
+let jpUncOnly = store.get('ms.jpUncOnly', false), jpHid = 0;
+const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
+const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
+const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
 const JAV_CODE_TITLE = /\b[A-Z]{2,6}-\d{3,5}\b/;
 const AMA_SITES = new Set((SITES.amateurLinks || []).map(s => s.name));
@@ -284,6 +289,11 @@ function previewData() {
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
     const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
     const r = cards.map((c, i) => [c, sc(c), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); cards.length = 0; cards.push(...r);
+  }
+  jpHid = 0;
+  if (jpUncOnly && !findCodes($('keyword').value).length) {   // 품번 검색은 원래 노모·流出 규칙이 따로 있음
+    const keepC = cards.filter(c => !isJpCard(c) || isUncCard(c)); jpHid = cards.length - keepC.length;
+    cards.length = 0; cards.push(...keepC);
   }
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)

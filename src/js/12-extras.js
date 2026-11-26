@@ -195,7 +195,9 @@ let moodAdded = store.get('ms.moodAdded', []);   // 프리셋이 검색창에 �
 function renderMoodBar() {
   const ama = Object.assign(document.createElement('button'), { type: 'button', textContent: '📱 아마추어 위주', className: 'ama' + (amaOn ? ' on' : ''), title: '검색어에 amateur·素人를 붙이고 아마추어 영상을 앞으로 (품번 붙은 JAV 작품은 뒤로)' });
   ama.addEventListener('click', () => { amaOn = !amaOn; store.set('ms.amaOn', amaOn); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });
-  $('moodBar').replaceChildren(ama, ...MOODS.map(m => {
+  const jpu = Object.assign(document.createElement('button'), { type: 'button', textContent: '🇯🇵 일본은 노모만', className: 'ama' + (jpUncOnly ? ' on' : ''), title: '여러 나라가 섞인 미리보기에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 · 다른 나라 영상은 그대로' });
+  jpu.addEventListener('click', () => { jpUncOnly = !jpUncOnly; store.set('ms.jpUncOnly', jpUncOnly); renderMoodBar(); pvSig = ''; renderPreview(); });
+  $('moodBar').replaceChildren(ama, jpu, ...MOODS.map(m => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.label, className: moodOn === m.id ? 'on' : '' });
     b.addEventListener('click', () => applyMood(m));
     return b;
