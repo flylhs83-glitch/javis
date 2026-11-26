@@ -435,7 +435,7 @@ function pvCard(c, label) {
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
   if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: (watchPct[c.href] >= 95 ? '✓ 다 봄' : watchPct[c.href] >= 3 ? `✓ ${watchPct[c.href]}%` : '✓ 봄') })); }
   if (watchPct[c.href] >= 3) { const bar = Object.assign(document.createElement('span'), { className: 'pv-prog', title: `${watchPct[c.href]}%까지 봤어요` }); bar.appendChild(Object.assign(document.createElement('i'), { style: `width:${watchPct[c.href]}%` })); th.appendChild(bar); }   // v18.2: 📊 본 만큼 막대
-  if (toEmbed(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
+  if (canPlayIn(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
   else th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-out', textContent: '↗ 사이트', title: '이 사이트는 앱 안 재생이 안 돼서 사이트로 열려요' }));
   const heart = Object.assign(document.createElement('span'), { className: 'pv-heart' + (window.__watchHas && window.__watchHas(c.href) ? ' on' : ''), textContent: '♥', title: '찜하기 (📼 나중에 볼 목록)' });
   heart.setAttribute('role', 'button');
@@ -582,7 +582,7 @@ function renderRecent() {
     const a = Object.assign(document.createElement('a'), { href: r.href, className: 'recent-row', target: '_blank', rel: 'noopener noreferrer' });
     const when = new Date(r.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     a.append(Object.assign(document.createElement('b'), { textContent: r.title }), Object.assign(document.createElement('span'), { textContent: [r.dur && '⏱ ' + r.dur, r.label || r.site, when].filter(Boolean).join(' · ') }));
-    a.addEventListener('click', e => { if (!toEmbed(r.href)) return; e.preventDefault(); pvList = recentWatch.map(x => ({ ...x, sites: [x.label || x.site] })); openPvModal(i); });
+    a.addEventListener('click', e => { if (!canPlayIn(r.href)) return; e.preventDefault(); pvList = recentWatch.map(x => ({ ...x, sites: [x.label || x.site] })); openPvModal(i); });
     return a;
   }));
 }

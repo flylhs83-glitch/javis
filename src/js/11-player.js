@@ -3,7 +3,15 @@
 let ownVideo = null;
 let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초)
 let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
-const ownPlayable = href => RES_OK && /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''));   // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
+// v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
+const ownPlayable = href => RES_OK && (/(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))));
+// v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
+//   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
+var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
+const OWN_59 = /^(?:[a-z0-9-]+\.)?(?:thumbzilla\.com|youjizz\.com|pornone\.com|porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)\//i;
+// 재생 창에서 틀 수 있나 (원래 플레이어 임베드 또는 우리 플레이어)
+const canPlayIn = href => !!toEmbed(href) || ownPlayable(href);
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 let _hlsLoad = null;
 const loadHls = () => _hlsLoad || (_hlsLoad = new Promise((ok, no) => { const sc = Object.assign(document.createElement('script'), { src: 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js' }); sc.onload = () => ok(window.Hls); sc.onerror = no; document.head.appendChild(sc); }));
@@ -90,7 +98,7 @@ function openPvModal(idx) {
   const c = pvList[idx];
   if (!c) return;
   const emb = toEmbed(c.href);
-  if (!emb) { const w = window.open(c.href, '_blank'); if (w) try { w.opener = null; } catch {} markSeen(c.href); return; }
+  if (!emb && !ownPlayable(c.href)) { const w = window.open(c.href, '_blank'); if (w) try { w.opener = null; } catch {} markSeen(c.href); return; }
   pvNow = idx;
   if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
   finishWatch(); watchNow = { href: c.href, title: c.title, site: c.label || c.site, t: Date.now() }; rememberWatch(c);
@@ -124,12 +132,14 @@ function openPvModal(idx) {
   const sndRow = Object.assign(document.createElement('div'), { className: 'snd-row' });   // v17.1: 🔊 소리 기반 이동
   const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
-  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; f.src = emb; pl.replaceChildren(f); renderScenes(); sndRow.replaceChildren(); embTime(); }); pl.appendChild(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }
+  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
+      if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
+      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
-    for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (toEmbed(pvList[j].href)) return openPvModal(j); }
+    for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (canPlayIn(pvList[j].href)) return openPvModal(j); }
   };
   const btn = (txt, fn, cls = 'secondary') => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: txt }); b.addEventListener('click', fn); return b; };
   const fav = btn(window.__watchHas && window.__watchHas(c.href) ? '♥ 찜함' : '♡ 찜하기', () => {
@@ -167,7 +177,7 @@ function openPvModal(idx) {
       const show = () => { sp.textContent = `⚡ ${vid.playbackRate}배`; };
       vid.playbackRate = store.get('ms.rate', 1); vid.defaultPlaybackRate = vid.playbackRate; show();
       vid.addEventListener('loadedmetadata', () => { vid.playbackRate = store.get('ms.rate', 1); show(); });
-      vid.addEventListener('ratechange', () => { if (vid.playbackRate !== 4) show(); });   // 작은 화면 ⏭⏮로 바꿔도 맞춤 (무음 4배속은 빼고)
+      vid.addEventListener('ratechange', () => { if (vid.playbackRate !== SND_FAST) show(); });   // 작은 화면 ⏭⏮로 바꿔도 맞춤 (무음 빨리감기 3배속은 빼고)
       sp.addEventListener('click', () => { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = vid.defaultPlaybackRate = r; store.set('ms.rate', r); show(); });
       kids.push(sp);
     }
@@ -191,7 +201,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('#pvBox .pv-card');
   if (!a || e.target.closest('.pv-heart')) return;
   const idx = pvList.findIndex(c => c.href === a.href);
-  if (pvInline && toEmbed(a.href) && idx >= 0) { e.preventDefault(); openPvModal(idx); }
+  if (pvInline && canPlayIn(a.href) && idx >= 0) { e.preventDefault(); openPvModal(idx); }
   else { markSeen(a.href); setTimeout(() => { pvSig = ''; renderPreview(); }, 300); }
 });
 function renderUncPreview() {
@@ -392,7 +402,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.8';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어(/dload 중계)가 5.8부터라 올림
+const NEED_SERVER = '5.9';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -401,7 +411,8 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); if (SRV59) { pvSig = ''; schedulePreview(); }
+    setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
       const bar = Object.assign(document.createElement('div'), { id: 'srvOld', className: 'srv-old' });
@@ -428,12 +439,14 @@ function renderVersion() {
 renderVersion();
 
 /* ───────── v17.1: 🔊 소리 기반 이동 (우리 플레이어) ─────────
-   ① 🔇 무음 빨리감기: 이 영상 평소보다 많이 조용한 게 3초 넘으면 소리가 돌아올 때까지 4배속 (넘겨서 놓치는 장면 없음)
+   ① 🔇 무음 빨리감기 (v18.5 실측으로 다시 맞춤): 1초 평균 소리가 이 영상 보통보다 12dB 넘게 작은 게 1.5초 이어지면 3배속
+      → 보통보다 6dB 안쪽으로 돌아오면 1배 + 1.5초 되돌림 (빨리 가는 동안 지나친 첫 소리 안 놓치게)
    ② 🔊 소리 큰 구간: 보면서 5초 단위로 소리 크기를 기록 → 큰 곳을 버튼으로 (다음에 열어도 남음)
    ③ 🔎 훑기: 안 보이는 두 번째 플레이어가 16군데를 1.5초씩 들어 보고 지도를 미리 만듦 (보던 화면은 그대로)
    · 직접 넘기거나 로딩 중이면 1.5초 동안 기록 안 함 · 넘긴 뒤 5초는 빨리감기 안 함 · 소리 꺼짐(음소거)·멈춤 땐 안 잼
    · 사이트가 소리 분석을 허락 안 하면 자동으로 평소 재생 (소리 안 나오는 일 없게) */
 const SND_BIN = 5;
+const SND_QUIET = 12, SND_BACK = 6, SND_WAIT = 1.5, SND_FAST = 3;   // v18.5: 무음 빨리감기 기준 (실측 6개 영상: 10분에 평균 5번쯤 · 진짜 조용한 곳만)
 // v18.4: '소리 분석 허락 안 하는 곳' 기억은 하루만 — 예전엔 오류 한 번이면 영원히 기억해서 무음 빨리감기가 계속 안 됐음 (예전 기록 ms.noCors 는 안 씀 = 비움)
 const SND_NOCORS_MS = 864e5;
 const sndNoCorsAt = (() => { const o = store.get('ms.noCors2', {}), now = Date.now(); for (const k in o) if (!(now - o[k] < SND_NOCORS_MS)) delete o[k]; return o; })();
@@ -494,7 +507,8 @@ function setupSound(v, c, row) {
   const rec = sndMap[c.href] = sndMap[c.href] || { b: {}, d: 0, t: Date.now() };
   let tap = null, lastJump = Date.now(), silent = 0, fast = false, scanning = false, timer = 0, dirty = 0;
   const userRate = () => store.get('ms.rate', 1);
-  const jumpMark = () => { lastJump = Date.now(); silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } };
+  const pwq = [], lvHist = [];   // v18.5: 최근 1초(4번) 소리 세기 · 지금까지 1초 평균들 (보통 소리 = 가운데 값)
+  const jumpMark = () => { lastJump = Date.now(); silent = 0; pwq.length = 0; if (fast) { fast = false; v.playbackRate = userRate(); } };
   ['seeking', 'waiting', 'stalled'].forEach(e => v.addEventListener(e, jumpMark));   // 직접 넘김·로딩 → 잠깐 기록·빨리감기 멈춤
   // v17.4: 🔥 하이라이트 재생 — 소리 큰 구간들만 앞 8초·뒤 12초씩 붙여 이어서 (직접 넘기면 멈춤)
   let hl = null, hlIdx = 0, hlSelf = false;
@@ -538,7 +552,7 @@ function setupSound(v, c, row) {
     // v18.4: 켜 놨는데 안 도는 상태면 빨간 표시로 크게 (음소거면 눌러서 바로 소리 켜기)
     const muted = v.muted || v.volume === 0, broken = !!v._corsRetry || (!tap && !v.paused);
     stEl.textContent = !sndSkip ? '' : v._corsRetry ? '⚠️ 무음 빨리감기 멈춤 — 이 영상은 사이트가 소리 분석을 막았어요 (내일 다시 시도해요)' : muted ? '⚠️ 무음 빨리감기 멈춤 — 음소거예요. 여기를 눌러 소리 켜기 🔊'
-      : !tap ? (v.paused ? '재생하면 소리를 재요' : '⚠️ 무음 빨리감기 멈춤 — 분석 연결 안 됨 (창을 닫고 다시 열어 보세요)') : fast ? '⏩ 조용해서 4배속 중'
+      : !tap ? (v.paused ? '재생하면 소리를 재요' : '⚠️ 무음 빨리감기 멈춤 — 분석 연결 안 됨 (창을 닫고 다시 열어 보세요)') : fast ? `⏩ 조용해서 ${SND_FAST}배속 중`
       : lastDb == null ? '✅ 무음 빨리감기 작동 중 · 소리 재는 중…' : `✅ 작동 중 · 🔈 지금 ${Math.round(lastDb)}dB · 기준 ${Math.round(lastThr)}dB`;
     stEl.classList.toggle('warn', sndSkip && (muted || broken));
     stEl.classList.toggle('ok', sndSkip && !muted && !broken && !!tap);
@@ -552,11 +566,16 @@ function setupSound(v, c, row) {
     if (now - lastJump > 1500) {   // 1.5초 넘게 이어서 재생된 소리만 기록
       const k = Math.floor(v.currentTime / SND_BIN); if (!(rec.b[k] >= db)) { rec.b[k] = Math.max(-99, Math.round(db)); dirty++; }
     }
-    if (sndSkip && now - lastJump > 5000) {
-      const med = sndStats(rec).med, thr = med != null ? Math.min(-30, med - 15) : -45;   // v17.5: 그 영상 평소보다 15dB 작으면 조용함 (기록이 적을 땐 -45dB)
-      lastDb = db; lastThr = thr;
-      if (db < thr) { silent += 0.25; if (silent >= 3 && !fast) { fast = true; v.playbackRate = 4; } }
-      else if (db > thr + 6) { silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } }
+    // v18.5: 한순간(0.05초)이 아니라 1초 평균으로 · 기준은 그 영상 '보통 소리'(1초 평균들의 가운데 값)
+    //   예전(순간값 · 큰 소리 쪽 기준 -15)은 실측 6개 영상에서 10분에 50번 넘게, 보통 장면(0~5dB 작은 곳)까지 빨리 감았음
+    pwq.push(Math.pow(10, db / 10)); if (pwq.length > 4) pwq.shift();
+    const lv = 10 * Math.log10(pwq.reduce((a, b) => a + b, 0) / pwq.length + 1e-12);
+    if (pwq.length === 4) { lvHist.push(lv); if (lvHist.length > 1200) lvHist.shift(); }
+    if (sndSkip && now - lastJump > 2000 && lvHist.length >= 20) {
+      const med = lvHist.slice().sort((a, b) => a - b)[lvHist.length >> 1], thr = med - SND_QUIET;
+      lastDb = lv; lastThr = thr;
+      if (!fast) { silent = lv < thr ? silent + 0.25 : 0; if (silent >= SND_WAIT) { fast = true; v.playbackRate = SND_FAST; } }
+      else if (lv > med - SND_BACK) { fast = false; silent = 0; v.playbackRate = userRate(); v.currentTime = Math.max(0, v.currentTime - 1.5); }
     }
     if (dirty >= 12) { dirty = 0; rec.t = Date.now(); rec.d = v.duration || rec.d; sndSave(); draw(); }
   };

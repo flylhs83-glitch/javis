@@ -109,6 +109,14 @@ try:
 except Exception as e:
     bad.append(f'video_src 예외: {e}')
 
+# ── 5.9: 영상 중계는 정해진 곳 + 서버가 직접 풀어 준 곳만 ──
+eq('중계: 정해진 곳', S.vproxy_ok('ev-ph.ypncdn.com'), True)
+eq('중계: 모르는 곳은 막음', S.vproxy_ok('evil.example.com'), False)
+S._vproxy_dyn['cdn.example-kvs.com'] = S.time.time()
+eq('중계: 서버가 푼 곳은 허락', S.vproxy_ok('cdn.example-kvs.com'), True)
+S._vproxy_dyn['old.example-kvs.com'] = S.time.time() - 11000
+eq('중계: 3시간 지나면 막음', S.vproxy_ok('old.example-kvs.com'), False)
+
 # ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
 import json, tempfile, time as _t
 with tempfile.TemporaryDirectory() as tmp:

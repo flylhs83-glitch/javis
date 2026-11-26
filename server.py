@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.8'
+SERVER_VERSION = '5.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1367,10 +1367,76 @@ def codes_loop():
 SRC_RULES = [
     (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
     (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
-    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8|thumbzilla)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)eporner\.[a-z]+$'), [('epo', re.compile(r'(/dload/[A-Za-z0-9]+/(\d+)/[^"\'\s<>]+?-\d+p\.mp4)'))]),   # 5.7: 다운로드 주소(→ 영상 서버로 넘겨줌) · av1은 폰에서 안 될 수 있어서 뺌
     (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
+    # 5.9: YouJizz(화질 목록) · PornOne(<source>) · KVS 계열(get_file → 쿠키가 있어야 진짜 파일 주소로 넘겨줌 → 서버가 풀어 줌)
+    (re.compile(r'(?:^|\.)youjizz\.com$'), [('yj', re.compile(r'"filename"\s*:\s*"(//(?![^"]*/_hls/)[^"]+?-\d+-(\d+)-\d+-h264\.mp4[^"]*)"'))]),   # _hls(조각 방식)는 빼고 mp4만
+    (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
+_vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
+
+
+def vproxy_ok(host):
+    t = _vproxy_dyn.get(host)
+    return bool(VPROXY_HOSTS.search(host)) or (t is not None and time.time() - t < 10800)
+
+
+def vp(u, page):   # 우리 서버를 거치는 주소 (같은 곳이라 소리 분석도 됨)
+    sp = urlsplit(page)
+    return '/vproxy?u=' + urllib.parse.quote(u, safe='') + '&r=' + urllib.parse.quote(f'{sp.scheme}://{sp.hostname}/', safe='')
+
+
+_KVS_Q = re.compile(r"video_(?:alt_)?url\d?\s*:\s*'([^']+)'\s*,\s*video_(?:alt_)?url\d?_text\s*:\s*'(\d+)p")
+_KVS_SRC = re.compile(r'<source[^>]+src="([^"]*/get_file/[^"]+)"[^>]*(?:title|label)="(\d+)p')
+_KVS_ANY = re.compile(r"video_url\s*:\s*'(https?://[^']*/get_file/[^']+)'")
+
+
+def kvs_src(url):
+    # 페이지를 쿠키와 함께 받고 → 720p 이하 중 가장 큰 get_file → 쿠키+Referer로 물어서 넘겨주는 진짜 주소(영상 서버)를 받음
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    r = op.open(urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.8'}), timeout=20)
+    h = r.read(3_000_000).decode('utf-8', 'ignore')
+    cands = [(int(q), u) for u, q in _KVS_Q.findall(h) + _KVS_SRC.findall(h) if '/get_file/' in u]
+    if not cands:
+        cands = [(480, u) for u in _KVS_ANY.findall(h)]
+    if not cands:
+        return {'st': 'no'}
+    q = max([x for x, _ in cands if x <= 720] or [min(x for x, _ in cands)])
+    gf = urljoin(url, next(u for x, u in cands if x == q).replace('&amp;', '&'))
+    if not kvs_resolve(gf, cj, url):
+        return {'st': 'no'}
+    # 영상 서버 주소는 몇 번만 쓸 수 있는 곳이 있어서(XGroovy limit=2) → 재생·이동 요청마다 서버가 새로 받아 옴
+    kid = format(abs(hash((url, time.time()))) % (1 << 48), 'x')
+    _kvs_sess[kid] = (gf, cj, url, time.time())
+    while len(_kvs_sess) > 60:
+        _kvs_sess.popitem(last=False)
+    return {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?k=' + kid}
+
+
+_kvs_sess = OrderedDict()   # 5.9: 재생 중인 KVS 영상 → (get_file 주소, 쿠키, 페이지, 시각)
+
+
+class _KvsNoRedir(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠키+Referer가 있어야 넘겨줌)
+    op2 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), _KvsNoRedir)
+    try:
+        r2 = op2.open(urllib.request.Request(gf, headers={'User-Agent': UA, 'Referer': page, 'Range': 'bytes=0-0'}), timeout=20)
+        r2.close()
+        return None   # 넘겨주지 않고 바로 주면 쿠키가 있어야 받을 수 있어서 못 씀
+    except urllib.error.HTTPError as e:
+        loc = e.headers.get('Location')
+        if e.code not in (301, 302, 303, 307) or not loc:
+            return None
+    loc = urljoin(gf, loc)
+    return loc if loc.startswith('https://') else None
 VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
@@ -1383,12 +1449,29 @@ def video_src(url):
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
+    if rules[0][0] == 'kvs':
+        try:
+            out = kvs_src(url)
+        except Exception:
+            out = {'st': 'err'}
+        if out.get('st') == 'ok':
+            _src_cache[url] = (time.time(), out)
+        return out
     try:
         code, html_, _ = fetch(url)
     except Exception:
         return {'st': 'err'}
     out = {'st': 'no'}
     for kind, rx in rules:
+        if kind in ('yj', 'src'):   # 5.9: (주소, 화질) 목록 → 720 이하 중 가장 큰 것 → 서버 중계
+            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/'))}
+            if cands:
+                q = max([x for x in cands if x <= 720] or [min(cands)])
+                u2 = cands[q]
+                _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+                out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+                break
+            continue
         if kind == 'epo':   # 720p 이하 중 가장 큰 것 (없으면 가장 작은 것)
             cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
             if cands:
@@ -1641,8 +1724,21 @@ class Handler(SimpleHTTPRequestHandler):
 
     def vproxy(self, qs):
         u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
+        kid = (qs.get('k') or [''])[0]
+        if kid:   # 5.9: KVS — 요청마다 새 영상 서버 주소
+            ss = _kvs_sess.get(kid)
+            if not ss or time.time() - ss[3] > 10800:
+                self.send_error(410); return
+            try:
+                u = kvs_resolve(ss[0], ss[1], ss[2])
+            except Exception:
+                u = None
+            if not u:
+                self.send_error(502); return
+            _vproxy_dyn[(urlsplit(u).hostname or '').lower()] = time.time()
+            sp0 = urlsplit(ss[2]); ref = f'{sp0.scheme}://{sp0.hostname}/'
         sp = urlsplit(u)
-        if sp.scheme != 'https' or not VPROXY_HOSTS.search(sp.hostname or '') or not re.match(r'^https://[a-z0-9.-]+/$', ref):
+        if sp.scheme != 'https' or not vproxy_ok((sp.hostname or '').lower()) or not re.match(r'^https://[a-z0-9.-]+/$', ref):
             self.send_error(403); return
         hdr = {'User-Agent': UA, 'Referer': ref}
         if self.headers.get('Range'):
