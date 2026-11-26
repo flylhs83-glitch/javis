@@ -2117,7 +2117,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '17.7', APP_DATE = '2026-11-24';
+const APP_VERSION = '17.8', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -2134,6 +2134,9 @@ let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrai
 const TRAILER_SITES = new Set(['JavTrailers']);   // v12.8: 공식 예고편만 있는 사이트
 let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]   // v12.0: 움직이는 미리보기 · 자동 다음
 let pvInline = store.get('ms.pvInline', true), pvHideSeen = store.get('ms.pvHideSeen', false), pvSort = store.get('ms.pvSort', 'mix'), pvSite = '';
+// v17.8: 🇯🇵 일본은 노모만 (주소 만들기·결과 확인에서 먼저 쓰여서 여기 둠)
+let jpUncOnly = store.get('ms.jpUncOnly', false);
+const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
 let pvSea = store.get('ms.pvSea', false), pvSeaC = store.get('ms.pvSeaC', 'all'), pvSeaR = store.get('ms.pvSeaR', 'sea');   // 나라 고르는 지역 모드 · 나라 · 지역(sea/lat/ee)   // 🌏 동남아만 · 나라(all/th/ph/vi)   // 🇨🇳 중화권만 (일본만과 동시에 켜지지 않음)
@@ -4813,7 +4816,7 @@ let uncBlocked = false;   // MissAV가 서버 확인을 막으면 true (앱을 �
 function uncTargets() {
   if (uncBlocked) return [];
   const ja = jaQuery();
-  if (!$('nomo').checked || !ja) return [];
+  if ((!$('nomo').checked && !jpUncOnly) || !ja) return [];   // v17.8: 일본은 노모만이어도 무수정 제작사 칸까지
   const miss = ALL_SITES.find(s => s.name === 'MissAV');
   if (!miss) return [];
   const studioJa = UNC_STUDIOS.map(x => x[1]);
@@ -4922,6 +4925,9 @@ function koQuery() {
 
 // 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
 function siteHref(site, query, ja, nomo) {
+  const jpU = jpUncOnly && JAV_SITE_NAMES.has(site.name) && !PAID.has(site.name);   // v17.8: 🇯🇵 일본은 노모만 → JAV 스트리밍은 전부 無修正로 찾기
+  if (jpU) nomo = true;
+  const javLike = site.jav || jpU;
   const base = baseOf(site);
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
   if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
@@ -4943,8 +4949,8 @@ function siteHref(site, query, ja, nomo) {
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
   else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
-  else if (site.lang === 'ja' && ja) q = site.jav ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
-  else if (site.jav && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
+  else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
+  else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
   if ($('leakOn') && $('leakOn').checked && site.lang === 'ja' && !PAID.has(site.name)) {
     const leakJa = '流出';
     if (q && !q.includes(leakJa)) q = leakJa + ' ' + q;
@@ -6401,7 +6407,7 @@ const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czec
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
-const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !(typeof jpUncOnly !== 'undefined' && jpUncOnly) && !secOpen('javLinks'))
   || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
   || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
@@ -6837,8 +6843,7 @@ function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
 // v15.7: 📱 아마추어 위주 — 검색어에 amateur / 素人 를 붙이고, 미리보기는 아마추어 표시·아마추어 칸 사이트 먼저 · 품번 붙은 JAV 작품은 뒤로
 let amaOn = store.get('ms.amaOn', false);
 // v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
-let jpUncOnly = store.get('ms.jpUncOnly', false), jpHid = 0;
-const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
+let jpHid = 0;   // jpUncOnly · JAV_SITE_NAMES 는 03-core.js (주소 만들 때 먼저 필요)
 const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
 const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
@@ -8193,8 +8198,8 @@ let moodAdded = store.get('ms.moodAdded', []);   // 프리셋이 검색창에 �
 function renderMoodBar() {
   const ama = Object.assign(document.createElement('button'), { type: 'button', textContent: '📱 아마추어 위주', className: 'ama' + (amaOn ? ' on' : ''), title: '검색어에 amateur·素人를 붙이고 아마추어 영상을 앞으로 (품번 붙은 JAV 작품은 뒤로)' });
   ama.addEventListener('click', () => { amaOn = !amaOn; store.set('ms.amaOn', amaOn); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });
-  const jpu = Object.assign(document.createElement('button'), { type: 'button', textContent: '🇯🇵 일본은 노모만', className: 'ama' + (jpUncOnly ? ' on' : ''), title: '여러 나라가 섞인 미리보기에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 · 다른 나라 영상은 그대로' });
-  jpu.addEventListener('click', () => { jpUncOnly = !jpUncOnly; store.set('ms.jpUncOnly', jpUncOnly); renderMoodBar(); pvSig = ''; renderPreview(); });
+  const jpu = Object.assign(document.createElement('button'), { type: 'button', textContent: '🇯🇵 일본은 노모만', className: 'ama' + (jpUncOnly ? ' on' : ''), title: '여러 나라 영상과 함께, 일본 영상은 무수정으로 찾아서 섞어 줘요 (JAV 사이트를 無修正로 검색 · 모자이크판은 숨김 · 다른 나라는 그대로)' });
+  jpu.addEventListener('click', () => { jpUncOnly = !jpUncOnly; store.set('ms.jpUncOnly', jpUncOnly); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });   // v17.8: 검색어가 바뀌어서 다시 확인
   $('moodBar').replaceChildren(ama, jpu, ...MOODS.map(m => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.label, className: moodOn === m.id ? 'on' : '' });
     b.addEventListener('click', () => applyMood(m));

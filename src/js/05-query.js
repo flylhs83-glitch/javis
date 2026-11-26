@@ -388,7 +388,7 @@ let uncBlocked = false;   // MissAV가 서버 확인을 막으면 true (앱을 �
 function uncTargets() {
   if (uncBlocked) return [];
   const ja = jaQuery();
-  if (!$('nomo').checked || !ja) return [];
+  if ((!$('nomo').checked && !jpUncOnly) || !ja) return [];   // v17.8: 일본은 노모만이어도 무수정 제작사 칸까지
   const miss = ALL_SITES.find(s => s.name === 'MissAV');
   if (!miss) return [];
   const studioJa = UNC_STUDIOS.map(x => x[1]);
@@ -497,6 +497,9 @@ function koQuery() {
 
 // 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
 function siteHref(site, query, ja, nomo) {
+  const jpU = jpUncOnly && JAV_SITE_NAMES.has(site.name) && !PAID.has(site.name);   // v17.8: 🇯🇵 일본은 노모만 → JAV 스트리밍은 전부 無修正로 찾기
+  if (jpU) nomo = true;
+  const javLike = site.jav || jpU;
   const base = baseOf(site);
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
   if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
@@ -518,8 +521,8 @@ function siteHref(site, query, ja, nomo) {
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
   else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
-  else if (site.lang === 'ja' && ja) q = site.jav ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
-  else if (site.jav && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
+  else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
+  else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
   if ($('leakOn') && $('leakOn').checked && site.lang === 'ja' && !PAID.has(site.name)) {
     const leakJa = '流出';
     if (q && !q.includes(leakJa)) q = leakJa + ' ' + q;

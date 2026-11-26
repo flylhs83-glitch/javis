@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '17.7', APP_DATE = '2026-11-24';
+const APP_VERSION = '17.8', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -34,6 +34,9 @@ let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrai
 const TRAILER_SITES = new Set(['JavTrailers']);   // v12.8: 공식 예고편만 있는 사이트
 let waitCodes = store.get('ms.waitCodes', []);   // [{code, t, found}]   // v12.0: 움직이는 미리보기 · 자동 다음
 let pvInline = store.get('ms.pvInline', true), pvHideSeen = store.get('ms.pvHideSeen', false), pvSort = store.get('ms.pvSort', 'mix'), pvSite = '';
+// v17.8: 🇯🇵 일본은 노모만 (주소 만들기·결과 확인에서 먼저 쓰여서 여기 둠)
+let jpUncOnly = store.get('ms.jpUncOnly', false);
+const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
 let pvSea = store.get('ms.pvSea', false), pvSeaC = store.get('ms.pvSeaC', 'all'), pvSeaR = store.get('ms.pvSeaR', 'sea');   // 나라 고르는 지역 모드 · 나라 · 지역(sea/lat/ee)   // 🌏 동남아만 · 나라(all/th/ph/vi)   // 🇨🇳 중화권만 (일본만과 동시에 켜지지 않음)

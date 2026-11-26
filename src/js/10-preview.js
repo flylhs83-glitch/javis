@@ -43,8 +43,7 @@ function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
 // v15.7: 📱 아마추어 위주 — 검색어에 amateur / 素人 를 붙이고, 미리보기는 아마추어 표시·아마추어 칸 사이트 먼저 · 품번 붙은 JAV 작품은 뒤로
 let amaOn = store.get('ms.amaOn', false);
 // v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
-let jpUncOnly = store.get('ms.jpUncOnly', false), jpHid = 0;
-const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
+let jpHid = 0;   // jpUncOnly · JAV_SITE_NAMES 는 03-core.js (주소 만들 때 먼저 필요)
 const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
 const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
