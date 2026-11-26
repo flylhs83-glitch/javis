@@ -297,6 +297,8 @@
   .snd-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
   .snd-row .jump.on { outline: 2px solid var(--accent2); }
   .snd-row .jump.loud { color: var(--warn); }
+  .snd-row .jump.hl { color: #fff; background: linear-gradient(90deg, #e00, #f60); border-color: #f60; font-weight: 700; }
+  .snd-row .hl-now { color: #f80; font-weight: 600; }
   .snd-row .hint { width: 100%; margin: 0; }
   .watch-folders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .watch-folders .wf { padding: 3px 10px; font-size: 13px; border-radius: 14px; }
@@ -2114,7 +2116,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '17.3', APP_DATE = '2026-11-24';
+const APP_VERSION = '17.4', APP_DATE = '2026-11-24';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7844,6 +7846,11 @@ function setupSound(v, c, row) {
   const userRate = () => store.get('ms.rate', 1);
   const jumpMark = () => { lastJump = Date.now(); silent = 0; if (fast) { fast = false; v.playbackRate = userRate(); } };
   ['seeking', 'waiting', 'stalled'].forEach(e => v.addEventListener(e, jumpMark));   // 직접 넘김·로딩 → 잠깐 기록·빨리감기 멈춤
+  // v17.4: 🔥 하이라이트 재생 — 소리 큰 구간들만 앞 8초·뒤 12초씩 붙여 이어서 (직접 넘기면 멈춤)
+  let hl = null, hlIdx = 0, hlSelf = false;
+  const hlGo = i => { hlIdx = i; hlSelf = true; v.currentTime = hl[i][0]; v.play().catch(() => {}); draw(); };
+  const hlStop = () => { hl = null; draw(); };
+  v.addEventListener('seeking', () => { if (hlSelf) hlSelf = false; else if (hl) hlStop(); });
   const draw = () => {
     const st = sndStats(rec), d = v.duration > 0 ? v.duration : rec.d, kids = [];
     const heard = d > 0 ? Math.min(100, Math.round(Object.keys(rec.b).length * SND_BIN / d * 100)) : 0;
@@ -7854,13 +7861,26 @@ function setupSound(v, c, row) {
       title: '안 보이는 곳에서 16군데를 잠깐씩 들어 보고 소리 큰 구간을 미리 찾아요' });
     sc.addEventListener('click', () => sndScan(v, rec, d, s => { scanning = s; draw(); }));
     kids.push(sc);
+    if (st.loud.length) {
+      const hb = Object.assign(document.createElement('button'), { type: 'button', className: 'jump hl' + (hl ? ' on' : ''), textContent: hl ? '■ 하이라이트 멈춤' : '🔥 하이라이트' });
+      hb.addEventListener('click', () => {
+        if (hl) return hlStop();
+        const dd = v.duration > 0 ? v.duration : rec.d, segs = [];
+        for (const k of st.loud) { const a = Math.max(0, k * SND_BIN - 8), b = Math.min(dd || 1e9, k * SND_BIN + SND_BIN + 12);
+          if (segs.length && a <= segs[segs.length - 1][1]) segs[segs.length - 1][1] = b; else segs.push([a, b]); }
+        hl = segs; hlGo(0);
+      });
+      kids.push(hb);
+    }
     for (const k of st.loud) { const t = k * SND_BIN, b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump loud', textContent: '🔊 ' + fmtSec(t) });
       b.addEventListener('click', () => { v.currentTime = Math.max(0, t - 1); v.play().catch(() => {}); }); kids.push(b); }
+    if (hl) kids.push(Object.assign(document.createElement('span'), { className: 'hint hl-now', textContent: `🔥 하이라이트 ${hlIdx + 1}/${hl.length} 재생 중 · ${fmtSec(Math.floor(hl[hlIdx][0]))}~${fmtSec(Math.floor(hl[hlIdx][1]))} · 직접 넘기면 멈춰요` }));
     kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: v._corsRetry ? '이 사이트는 소리 분석을 허락하지 않아요 (재생은 평소대로)' : !st.loud.length ? `소리 지도 ${heard}% · 보거나 🔎 훑기를 하면 소리 큰 곳이 떠요` : `🔊 ${st.loud.length}곳 · ${heard}% 들음` }));
     row.replaceChildren(...kids);
     sndMarkScenes(c.href);
   };
   const tick = () => {
+    if (hl && !v.seeking && v.currentTime >= hl[hlIdx][1]) { if (hlIdx + 1 < hl.length) hlGo(hlIdx + 1); else { v.pause(); hlStop(); } }   // 다음 하이라이트 · 끝나면 멈춤
     if (!tap) { if (v.readyState >= 2 && !v.paused) tap = sndTap(v, true); if (!tap) return; }
     if (v.paused || v.seeking || v.muted || v.volume === 0 || v.readyState < 3 || scanning) return;
     const db = sndDb(tap.an, tap.buf), now = Date.now();
