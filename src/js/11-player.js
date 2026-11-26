@@ -171,6 +171,10 @@ function openPvModal(idx) {
     }
     if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
     else if (!(len > 0)) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '영상 길이를 알면 장면 버튼이 생겨요' }));
+    // v18.3: Eporner 원래 플레이어는 휴대폰에서 자동 재생을 스스로 끔 (주소로 못 켬) → 시간 누른 뒤 ▶ 한 번 · 우리 플레이어는 서버 5.8부터
+    if (!vid && isEp && len > 0) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: verLt(srvVer || '0', '5.8')
+      ? `⚠️ 서버 ${srvVer || '?'}라 Eporner 원래 플레이어로 열렸어요 — 시간을 누르면 멈춰서 ▶를 한 번 눌러야 해요. 서버를 5.8 이상으로 올리면 우리 플레이어로 바로 이어서 재생돼요.`
+      : 'Eporner 원래 플레이어로 열렸어요 (우리 플레이어가 이 영상 파일을 못 받음) — 휴대폰에선 시간을 누른 뒤 ▶를 한 번 눌러야 해요.' }));
     scenes.replaceChildren(...kids);
   };
   renderScenes();
@@ -386,7 +390,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.4';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내)
+const NEED_SERVER = '5.8';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어(/dload 중계)가 5.8부터라 올림
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
