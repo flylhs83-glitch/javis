@@ -167,6 +167,31 @@ function renderHealth(partial, total) {
   box.replaceChildren(...kids);
 }
 setTimeout(() => { renderHealth(); runHealth(); }, 15000);
+// v18.1: 🇰🇷 한국어 사이트는 한글 그대로 찾음 → 질내사정을 골라도 '질싸'·'중출'로 쓴 글은 안 나옴
+//   그래서 같은 뜻 묶음(04 SYN_GROUPS)의 다른 말 최대 2개로 한 번씩 더 찾아 미리보기에 합침 (해외 사이트는 이미 같은 말로 찾아서 안 함)
+function koSynVariants() {
+  const alts = parts.filter(p => HANGUL_RE.test(p.src) && synOf(p.src))
+    .map(p => [p.src, synOf(p.src).filter(w => w !== p.src && !w.includes(' '))]).filter(x => x[1].length);
+  if (!alts.length) return [];
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked, out = [];
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const s of ALL_SITES.filter(s => s.lang === 'ko' && s.search && !isHidden(s) && !isBroken(s))) {
+    const u = siteHref(s, query, ja, nomo);
+    if (!resInfo[u]) continue;
+    const vs = [];
+    for (let k = 0; k < 2; k++) {
+      let v = u, q = HREF_Q.get(u) || '';
+      for (const [src, al] of alts) {
+        if (k >= al.length) continue;
+        const re = new RegExp('(^|=|%20|/|\\+)' + esc(encodeURIComponent(src)) + '(?=%20|&|/|\\+|$)');
+        if (re.test(v)) { v = v.replace(re, '$1' + encodeURIComponent(al[k])); q = q.split(' ').map(t => t === src ? al[k] : t).join(' '); }
+      }
+      if (v !== u && !vs.includes(v)) { vs.push(v); if (q) HREF_Q.set(v, q); }
+    }
+    if (vs.length) out.push([u, vs]);
+  }
+  return out;
+}
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
 function resTargetPairs() {
@@ -217,9 +242,10 @@ async function checkResults() {
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
-  if (run === resRun && hardExtra().length) {
+  const koSyn = run === resRun ? koSynVariants() : [];   // v18.1: 한국어 사이트 같은 뜻 말
+  if (run === resRun && (hardExtra().length || koSyn.length)) {
     const extra = [];
-    for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
+    if (hardExtra().length) for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
       const q = HREF_Q.get(u), info = resInfo[u];
       if (!q || !info || info.st !== 'yes') continue;
       const enc = encodeURIComponent(q), vs = [];
@@ -232,6 +258,7 @@ async function checkResults() {
       }
       if (vs.length) HARD_VARS.set(u, vs);
     }
+    for (const [u, vs] of koSyn) { HARD_VARS.set(u, [...(HARD_VARS.get(u) || []), ...vs]); for (const v of vs) if (!resInfo[v]) extra.push([v, u]); }
     let k = 0;
     const w2 = async () => {
       while (k < extra.length && run === resRun) {

@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '18.0', APP_DATE = '2026-11-26';
+const APP_VERSION = '18.1', APP_DATE = '2026-11-26';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -86,6 +86,7 @@ function rebuildDict() {
   // 배우: 띄어 쓴 이름(구 단위)과 붙여 쓴 이름 둘 다 등록. 사이트에서 이름이 쪼개지지 않게 따옴표 없이 한 덩어리
   for (const [ko, en] of [...ACTRESSES_WEST, ...ACTRESSES_JP]) { DICT[ko] = [en]; DICT[compactKo(ko)] = [en]; }
   for (const [k, v] of Object.entries(userDict)) DICT[k] = asArr(v);
+  if (typeof SYN_GROUPS !== 'undefined' && SYN_GROUPS) synAugment();   // v18.1: 같은 뜻 묶음 (04에 있음 · 처음엔 아직 없음)
   const all = Object.keys(DICT);
   KEYS = all.filter(k => !k.includes(' ')).sort((a, b) => b.length - a.length);
   PHRASES = all.filter(k => k.includes(' ')).sort((a, b) => b.length - a.length);

@@ -626,3 +626,6 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px; color: #ddd; }
   .en-line > button.secondary b { font-size: 17px; font-weight: 400; }
   .kw-wrap input:placeholder-shown + .kw-clear { display: none; }
+  /* v18.1: 같은 뜻 묶음 — +n 은 눌러서 펼침, 펼친 말은 점선 */
+  .word .syn-n { cursor: pointer; padding: 0 4px; margin-left: 2px; border-radius: 6px; background: rgba(255,255,255,.12); }
+  .word.syn-m { border-style: dashed; }

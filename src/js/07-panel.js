@@ -293,37 +293,50 @@ function renderPanel() {
     // v12.3: 묶음이 있는 탭은 '같은 작은 묶음 안에서 영어 대표어가 같은 말'을 하나로 접음 (사장·사장님·회장님·상사 → 사장 +3)
     const fd = fullDict(), groups = new Map(), whereSub = new Map();
     if (subs) subs.forEach(([, ws], k) => ws.forEach(w => whereSub.set(w, k)));
-    const sk = w => cat.user ? [(fd[w] || [])[0], JA_DICT[w] || '', ZH_DICT[w] || ''].join('|') : whereSub.get(w) + '|' + String((fd[w] || [])[0] || w).toLowerCase();
+    // v18.1: 탭 안에서 '같은 뜻 묶음'(다섯 나라 검색어가 모두 같은 말 · 04 SYN_GROUPS)만 접음 — 영어만 같던 예전 기준은 생중처럼 다르게 찾는 말까지 접었음
+    const sk = w => cat.user ? [(fd[w] || [])[0], JA_DICT[w] || '', ZH_DICT[w] || ''].join('|') : (synOf(w) ? 'syn|' + synKey(w) : 'w|' + w);
     for (const w of words) { const k = sk(w); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); }
     const extra = cat.user ? 0 : [...groups.values()].reduce((a, g) => a + g.length - 1, 0);
-    const shown = cat.user || panelSynOpen ? words : words.filter(w => { const g = groups.get(sk(w)); return g[0] === w || isOn(w); });
+    // 펼친 묶음(+n 누름)은 대표 바로 뒤에 같은 뜻 말이 붙어 나옴
+    const openG = k => panelSynOpen || panelSynKeys.has(k);
+    const shown = cat.user ? words : words.flatMap(w => { const k = sk(w), g = groups.get(k);
+      if (g[0] === w) return openG(k) ? g : [w];
+      return isOn(w) && !openG(k) ? [w] : []; });
     items = shown.map(w => {
       const b = wordButton(w, (isOn(w) ? 'on' : '') + (!cat.user && wordScore(w) > 0 ? ' fav-w' : ''));
       const g = groups.get(sk(w));
-      if (!panelSynOpen && g && g[0] === w && g.length > 1) b.appendChild(Object.assign(document.createElement('span'), { className: 'cnt', textContent: ' +' + (g.length - 1), title: '비슷한 말: ' + g.slice(1).join(', ') }));
+      if (g && g.length > 1 && g[0] === w) {   // +n 누르면 그 묶음만 펼치고 접기 (단어는 안 넣음)
+        const k = sk(w), open = openG(k);
+        const c = Object.assign(document.createElement('span'), { className: 'cnt syn-n', textContent: open ? ' ▴' : ' +' + (g.length - 1), title: (open ? '접기 · ' : '펼치기 · ') + '같은 뜻: ' + g.slice(1).join(', ') });
+        c.setAttribute('role', 'button');
+        c.addEventListener('click', e => { e.stopPropagation(); if (panelSynKeys.has(k)) panelSynKeys.delete(k); else panelSynKeys.add(k); renderPanel(); });
+        b.appendChild(c);
+      } else if (g && g.length > 1 && !cat.user) b.classList.add('syn-m');
       b.addEventListener('click', () => toggleWord(w));
       return b;
     });
     // 📂 작은 묶음 제목 넣기
     if (subs && subs.length > 1) {
       const where = new Map(); subs.forEach(([, ws], k) => ws.forEach(w => where.set(w, k)));
+      for (const g of groups.values()) for (const w of g.slice(1)) where.set(w, where.get(g[0]));   // 같은 뜻 말은 대표가 있는 작은 칸에
       const buckets = subs.map(([t]) => [t, []]);
       shown.forEach((w, i) => buckets[where.get(w)][1].push(items[i]));
       items = buckets.filter(([, list]) => list.length).flatMap(([t, list]) => [Object.assign(document.createElement('div'), { className: 'qp-label sub-h', textContent: t }), ...list]);
     }
     if (extra) {
       const t = Object.assign(document.createElement('button'), { type: 'button', className: 'word syn-toggle', textContent: panelSynOpen ? '↑ 비슷한 말 접기' : `↔ 비슷한 말 ${extra}개 더 보기` });
-      t.addEventListener('click', () => { panelSynOpen = !panelSynOpen; renderPanel(); });
+      t.addEventListener('click', () => { panelSynOpen = !panelSynOpen; panelSynKeys.clear(); renderPanel(); });
       items.push(t);
     }
     $('catHint').textContent = cat.user && !items.length
       ? "아직 추가한 단어가 없어요. 아래 '내 사전 관리'에서 추가하세요."
-      : '누르면 검색어에 추가되고, 다시 누르면 빠집니다.' + (extra && !panelSynOpen ? ' +숫자는 같은 뜻의 다른 말 개수예요.' : '');
+      : '누르면 검색어에 추가되고, 다시 누르면 빠집니다.' + (extra && !panelSynOpen ? ' +숫자를 누르면 같은 뜻 말이 펼쳐져요 (어느 걸 골라도 해외 사이트엔 같은 말로 찾아요).' : '');
   }
   $('catWords').replaceChildren(...items);
 }
 
 let panelSynOpen = false;
+const panelSynKeys = new Set();   // v18.1: +n 으로 펼친 묶음
 // 📂 긴 분류는 안에서 작은 묶음으로 (영어 대표어로 판단, 위에서부터 먼저 맞는 묶음 · 안 맞으면 '그 밖')
 const SUBGROUPS = {
   '장소 / 상황': [
