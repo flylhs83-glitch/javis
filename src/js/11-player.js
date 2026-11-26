@@ -52,9 +52,11 @@ function makeOwnVideo(c, fallback) {
   v.addEventListener('error', () => {
     // v17.1: 소리 분석 허락(CORS)을 안 주는 곳이면 → 허락 없이 다시 받아서 평소처럼 재생 · 그 주소는 기억해서 다음부터 바로 평소대로
     if (v.crossOrigin && v._srcInfo && v._srcInfo.kind !== 'hls' && !v._corsRetry) {
-      v._corsRetry = true; sndNoCors.add(hostOf(new URL(v._srcInfo.src, location.href).href)); store.set('ms.noCors', [...sndNoCors]);
+      v._corsRetry = true; sndNoCors.add(hostOf(new URL(v._srcInfo.src, location.href).href));
       v.removeAttribute('crossorigin'); v.src = v._srcInfo.src; start(); return;
     }
+    // v18.4: 허락 없이 다시 받아도 안 되면 허락 문제가 아니라 그냥 연결 오류 → '분석 안 됨' 기억을 지움
+    if (v._corsRetry && v._srcInfo) sndNoCors.del(hostOf(new URL(v._srcInfo.src, location.href).href));
     fail();
   });
   // ⏯ 이어보기: 15초 넘게 봤던 영상은 그 자리부터 (끝 20초 전까지만)
@@ -431,7 +433,16 @@ renderVersion();
    ③ 🔎 훑기: 안 보이는 두 번째 플레이어가 16군데를 1.5초씩 들어 보고 지도를 미리 만듦 (보던 화면은 그대로)
    · 직접 넘기거나 로딩 중이면 1.5초 동안 기록 안 함 · 넘긴 뒤 5초는 빨리감기 안 함 · 소리 꺼짐(음소거)·멈춤 땐 안 잼
    · 사이트가 소리 분석을 허락 안 하면 자동으로 평소 재생 (소리 안 나오는 일 없게) */
-const SND_BIN = 5, sndNoCors = new Set(store.get('ms.noCors', []));
+const SND_BIN = 5;
+// v18.4: '소리 분석 허락 안 하는 곳' 기억은 하루만 — 예전엔 오류 한 번이면 영원히 기억해서 무음 빨리감기가 계속 안 됐음 (예전 기록 ms.noCors 는 안 씀 = 비움)
+const SND_NOCORS_MS = 864e5;
+const sndNoCorsAt = (() => { const o = store.get('ms.noCors2', {}), now = Date.now(); for (const k in o) if (!(now - o[k] < SND_NOCORS_MS)) delete o[k]; return o; })();
+const sndNoCors = {
+  has: h => Date.now() - (sndNoCorsAt[h] || 0) < SND_NOCORS_MS,
+  add: h => { sndNoCorsAt[h] = Date.now(); store.set('ms.noCors2', sndNoCorsAt); },
+  del: h => { if (h in sndNoCorsAt) { delete sndNoCorsAt[h]; store.set('ms.noCors2', sndNoCorsAt); } },
+};
+if (store.get('ms.noCors', null)) store.set('ms.noCors', []);
 let sndMap = store.get('ms.snd', {}), sndSkip = store.get('ms.sndSkip', false), _actx = null;
 function actx() {
   try {
@@ -497,6 +508,7 @@ function setupSound(v, c, row) {
     sk.addEventListener('click', () => { sndSkip = !sndSkip; store.set('ms.sndSkip', sndSkip); actx(); jumpMark(); draw(); });
     kids.push(sk);
     stEl = Object.assign(document.createElement('span'), { className: 'snd-state' }); kids.push(stEl); showState();
+    stEl.addEventListener('click', () => { if (v.muted || v.volume === 0) { v.muted = false; if (!v.volume) v.volume = 1; actx(); v.play().catch(() => {}); showState(); } });
     const sc = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: scanning ? '🔎 훑는 중…' : '🔎 훑기', disabled: scanning || !(d > 0) || (v._srcInfo && v._srcInfo.kind === 'hls') || !!v._corsRetry,
       title: '안 보이는 곳에서 16군데를 잠깐씩 들어 보고 소리 큰 구간을 미리 찾아요' });
     sc.addEventListener('click', () => sndScan(v, rec, d, s => { scanning = s; draw(); }));
@@ -523,9 +535,13 @@ function setupSound(v, c, row) {
   let stEl = null, lastDb = null, lastThr = null;
   const showState = () => {
     if (!stEl) return;
-    stEl.textContent = !sndSkip ? '' : v._corsRetry ? '분석 안 됨 (사이트가 허락 안 함)' : v.muted || v.volume === 0 ? '🔇 음소거라 못 재요 — 플레이어 소리를 켜세요'
-      : !tap ? (v.paused ? '재생하면 소리를 재요' : '분석 연결 안 됨 (다시 열어 보세요)') : fast ? '⏩ 조용해서 4배속 중'
-      : lastDb == null ? '소리 재는 중…' : `🔈 지금 ${Math.round(lastDb)}dB · 기준 ${Math.round(lastThr)}dB`;
+    // v18.4: 켜 놨는데 안 도는 상태면 빨간 표시로 크게 (음소거면 눌러서 바로 소리 켜기)
+    const muted = v.muted || v.volume === 0, broken = !!v._corsRetry || (!tap && !v.paused);
+    stEl.textContent = !sndSkip ? '' : v._corsRetry ? '⚠️ 무음 빨리감기 멈춤 — 이 영상은 사이트가 소리 분석을 막았어요 (내일 다시 시도해요)' : muted ? '⚠️ 무음 빨리감기 멈춤 — 음소거예요. 여기를 눌러 소리 켜기 🔊'
+      : !tap ? (v.paused ? '재생하면 소리를 재요' : '⚠️ 무음 빨리감기 멈춤 — 분석 연결 안 됨 (창을 닫고 다시 열어 보세요)') : fast ? '⏩ 조용해서 4배속 중'
+      : lastDb == null ? '✅ 무음 빨리감기 작동 중 · 소리 재는 중…' : `✅ 작동 중 · 🔈 지금 ${Math.round(lastDb)}dB · 기준 ${Math.round(lastThr)}dB`;
+    stEl.classList.toggle('warn', sndSkip && (muted || broken));
+    stEl.classList.toggle('ok', sndSkip && !muted && !broken && !!tap);
   };
   const tick = () => {
     if (sndSkip) showState();

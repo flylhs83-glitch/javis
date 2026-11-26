@@ -635,3 +635,6 @@
   /* v18.2: 📊 본 만큼 막대 (썸네일 맨 아래) */
   .pv-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.25); pointer-events: none; }
   .pv-prog i { display: block; height: 100%; background: #ff4d6d; }
+  /* v18.4: 무음 빨리감기 상태 — 멈춤은 빨강(음소거면 눌러서 소리 켜기), 작동은 초록 */
+  .snd-row .snd-state.warn { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #5a1414; color: #fff; font-weight: 600; cursor: pointer; }
+  .snd-row .snd-state.ok { color: #7ee2a8; }
