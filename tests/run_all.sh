@@ -10,6 +10,7 @@ run python3 tests/check_filter.py
 run python3 tests/check_server.py
 run node tests/check_codes.js
 run node tests/check_translate.js
+run node tests/check_gaps.js
 [ "$SMOKE" = 1 ] && run node tests/smoke.js   # SMOKE=1 sh tests/run_all.sh → 브라우저 검사까지
 [ $fail = 0 ] && echo "✅ 전부 통과" || echo "❌ 실패한 검사가 있어요"
 exit $fail

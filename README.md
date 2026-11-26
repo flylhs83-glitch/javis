@@ -61,6 +61,7 @@ python3 tests/check_server.py       # 서버: 품번 정리·허용 주소·카�
 node tests/check_syntax.js          # 스크립트 문법 (틀리면 src/ 어느 파일 몇째 줄인지 알려줌)
 node tests/smoke.js                 # 서버를 잠깐 띄워 화면을 열고 오류 없이 그려지는지 (Playwright 필요)
 node tests/check_translate.js      # 번역 회귀 (기존 단어 번역이 바뀌었는지)
+node tests/check_gaps.js           # 사전 구멍 (새 말에 일본어·중국어·태국어·베트남어가 빠졌는지)
 python3 tests/check_filter.py       # 거르는 말이 합의 목록 그대로인지
 node tests/check_codes.js          # 품번 검색 규칙 (정확한 품번 · 무수정 제작사 예외 · 노모·流出·모자이크 제거 표시)
 ```

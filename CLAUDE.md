@@ -25,6 +25,7 @@
 - `server.py`는 한 파일 유지 (폰 서버 업데이트 방식 때문). 파이썬 표준 라이브러리만.
 - 검사: `sh tests/run_all.sh` (브라우저까지는 `SMOKE=1 sh tests/run_all.sh`). 보내기 전에 전부 통과해야 함.
   - 번역을 일부러 바꿨으면 `node tests/check_translate.js --update`로 기준값 갱신.
+  - 사전에 말을 넣으면 일본어·중국어도 같이 (패널 말이면 태국어·베트남어까지). `tests/check_gaps.js`가 지킴 · 이름처럼 그대로 찾는 말만 `tests/gaps_ok.json`.
 - 실측: 서버를 띄워 Playwright로 확인 (스크립트는 scratchpad에 작성, 바깥 사이트는 서버가 받음).
   - `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt JARVIS_PORT=8782 HOME=$PWD python3 -I server.py`
   - 시험 중 바뀐 `codes.json`은 원래대로 되돌림 (`codes.json`·`backups/`는 저장소에 안 올림).
