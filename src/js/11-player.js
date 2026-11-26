@@ -73,6 +73,7 @@ function closePvModal(fromBack = false) {
   if (!fromBack) ovPop('modal');
   finishWatch();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  clearMediaSession();
   if (ownVideo) { ownVideo.pause(); if (ownVideo._hls) ownVideo._hls.destroy(); ownVideo = null; }
   sceneToken++;
   m.remove();
@@ -160,6 +161,7 @@ function openPvModal(idx) {
       const show = () => { sp.textContent = `⚡ ${vid.playbackRate}배`; };
       vid.playbackRate = store.get('ms.rate', 1); vid.defaultPlaybackRate = vid.playbackRate; show();
       vid.addEventListener('loadedmetadata', () => { vid.playbackRate = store.get('ms.rate', 1); show(); });
+      vid.addEventListener('ratechange', () => { if (vid.playbackRate !== 4) show(); });   // 작은 화면 ⏭⏮로 바꿔도 맞춤 (무음 4배속은 빼고)
       sp.addEventListener('click', () => { const r = RATES[(RATES.indexOf(vid.playbackRate) + 1) % RATES.length]; vid.playbackRate = vid.defaultPlaybackRate = r; store.set('ms.rate', r); show(); });
       kids.push(sp);
     }
@@ -588,6 +590,23 @@ function setupTime(v, c, row) {
   };
   ['timeupdate', 'loadedmetadata', 'seeked'].forEach(e => v.addEventListener(e, upd));
   upd();
+  // v17.6: 📺 작은 화면·알림창 버튼으로 속도 — ⏭ = 한 단계 빠르게(1→1.25→1.5→2→1) · ⏮ = 1배로 · ⏪⏩ = 10초
+  //        제목 칸엔 '자비스 · ⚡1.5배'만 (잠금 화면·알림에 영상 제목이 안 보이게)
+  if ('mediaSession' in navigator) {
+    const RATES = [1, 1.25, 1.5, 2], ms = navigator.mediaSession;
+    const meta = () => { if (ownVideo !== v) return; try { ms.metadata = new MediaMetadata({ title: `자비스 · ⚡${v.playbackRate}배`, artist: '⏭ 빠르게 · ⏮ 1배' }); } catch {} };
+    const setR = r => { v.playbackRate = v.defaultPlaybackRate = r; store.set('ms.rate', r); meta(); };
+    const acts = { nexttrack: () => setR(RATES[(RATES.indexOf(v.playbackRate) + 1) % RATES.length]), previoustrack: () => setR(1),
+      seekforward: () => { v.currentTime = Math.min((v.duration || 1e9) - 1, v.currentTime + 10); }, seekbackward: () => { v.currentTime = Math.max(0, v.currentTime - 10); },
+      play: () => v.play().catch(() => {}), pause: () => v.pause() };
+    for (const [k, f] of Object.entries(acts)) try { ms.setActionHandler(k, f); } catch {}
+    ['ratechange', 'play'].forEach(e => v.addEventListener(e, meta)); meta();
+  }
+}
+function clearMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  for (const k of ['nexttrack', 'previoustrack', 'seekforward', 'seekbackward', 'play', 'pause']) try { navigator.mediaSession.setActionHandler(k, null); } catch {}
+  try { navigator.mediaSession.metadata = null; } catch {}
 }
 // 홈 버튼 등으로 앱을 나갈 때: 우리 플레이어가 재생 중이면 작은 화면으로 (브라우저가 허락하는 경우)
 document.addEventListener('visibilitychange', () => {
