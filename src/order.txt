@@ -15,5 +15,6 @@ js/11-player.js
 js/12-extras.js
 js/13-codes.js
 js/14-glossary.js
+js/16-tv.js
 js/15-privacy-start.js
 tail.html

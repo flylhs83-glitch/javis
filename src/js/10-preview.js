@@ -496,7 +496,8 @@ function markSeen(href) {
 const ovPush = name => { try { if (!history.state || history.state.jv !== name) history.pushState({ jv: name }, ''); } catch {} };
 const ovPop = name => { try { if (history.state && history.state.jv === name) history.back(); } catch {} };
 window.addEventListener('popstate', () => {
-  if ($('pvModal')) closePvModal(true);
+  if ($('tvMode')) closeTv(true);   // v18.6: 📺 TV
+  else if ($('pvModal')) closePvModal(true);
   else if (!$('wordPanel').hidden) closeSheet(false, true);
 });
 /* ───────── v12.0: 재생 창에서 배우기 ─────────

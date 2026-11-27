@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.9'
+SERVER_VERSION = '6.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1373,6 +1373,7 @@ SRC_RULES = [
     # 5.9: YouJizz(화질 목록) · PornOne(<source>) · KVS 계열(get_file → 쿠키가 있어야 진짜 파일 주소로 넘겨줌 → 서버가 풀어 줌)
     (re.compile(r'(?:^|\.)youjizz\.com$'), [('yj', re.compile(r'"filename"\s*:\s*"(//(?![^"]*/_hls/)[^"]+?-\d+-(\d+)-\d+-h264\.mp4[^"]*)"'))]),   # _hls(조각 방식)는 빼고 mp4만
     (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
+    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)$'), [('txxx', None)]),   # 5.9: 같은 회사 — 영상 정보 API(뒤섞은 base64) → get_file
     (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
@@ -1417,6 +1418,40 @@ def kvs_src(url):
     return {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?k=' + kid}
 
 
+_TXXX_ALPHA = 'АВСDЕFGHIJKLМNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,~'   # 앞 몇 글자는 러시아 글자(А·В·С·Е·М)
+_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
+
+
+def txxx_dec(s):
+    import base64
+    s = ''.join(_B64[_TXXX_ALPHA.index(c)] if c in _TXXX_ALPHA else c for c in s)
+    return base64.b64decode(s + '=' * (-len(s) % 4)).decode('utf-8', 'ignore')
+
+
+def txxx_src(url):
+    import http.cookiejar
+    sp = urlsplit(url)
+    m = re.search(r'/videos/(\d+)/', sp.path)
+    if not m:
+        return {'st': 'no'}
+    api = f'https://{sp.hostname}/api/videofile.php?video_id={m.group(1)}&lifetime=8640000'
+    r = urllib.request.urlopen(urllib.request.Request(api, headers={'User-Agent': UA, 'Referer': url}), timeout=20)
+    lst = json.loads(r.read(200_000).decode('utf-8', 'ignore'))
+    if not isinstance(lst, list) or not lst:
+        return {'st': 'no'}
+    pick = next((x for x in lst if 'hq' in str(x.get('format'))), lst[0])   # _hq.mp4 = 720p 쪽 (없으면 첫 것)
+    path = txxx_dec(pick.get('video_url', ''))
+    gf = urljoin(url, path)
+    cj = http.cookiejar.CookieJar()
+    if not gf.startswith('https://') or not kvs_resolve(gf, cj, url):
+        return {'st': 'no'}
+    kid = format(abs(hash((url, time.time()))) % (1 << 48), 'x')
+    _kvs_sess[kid] = (gf, cj, url, time.time())
+    while len(_kvs_sess) > 60:
+        _kvs_sess.popitem(last=False)
+    return {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?k=' + kid}
+
+
 _kvs_sess = OrderedDict()   # 5.9: 재생 중인 KVS 영상 → (get_file 주소, 쿠키, 페이지, 시각)
 
 
@@ -1449,9 +1484,9 @@ def video_src(url):
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
-    if rules[0][0] == 'kvs':
+    if rules[0][0] in ('kvs', 'txxx'):
         try:
-            out = kvs_src(url)
+            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url)
         except Exception:
             out = {'st': 'err'}
         if out.get('st') == 'ok':

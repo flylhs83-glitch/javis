@@ -5,11 +5,13 @@ let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초
 let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const ownPlayable = href => RES_OK && (/(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
-  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))));
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))));
 // v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
 //   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
 var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
 const OWN_59 = /^(?:[a-z0-9-]+\.)?(?:thumbzilla\.com|youjizz\.com|pornone\.com|porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)\//i;
+var SRV60 = false;   // v18.6: 서버 6.0부터 txxx 계열(txxx·hclips·hotmovs)
+const OWN_60 = /^(?:[a-z0-9-]+\.)?(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)\//i;
 // 재생 창에서 틀 수 있나 (원래 플레이어 임베드 또는 우리 플레이어)
 const canPlayIn = href => !!toEmbed(href) || ownPlayable(href);
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
@@ -134,7 +136,7 @@ function openPvModal(idx) {
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
   if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
-      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }
+      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -369,7 +371,11 @@ function renderPreview0() {
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
     textContent: `🔎 결과는 있는데 미리보기 0개: ${zero.join(', ')} — 사이트 버튼으로 들어가면 보여요. 이 이름을 알려주면 그 사이트 규칙을 맞춰 드려요.` }) : null;
-  const parts = [head, pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  // v18.6: 📺 자비스 TV — 우리 플레이어로 트는 영상이 있을 때만
+  const tvN = RES_OK ? cards.filter(c => ownPlayable(c.href)).length : 0;
+  const tvBtn = tvN ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open', textContent: '📺 자비스 TV — 볼만한 곳부터 바로 · 밀어서 다음' }) : null;
+  if (tvBtn) tvBtn.addEventListener('click', () => openTv());
+  const parts = [head, ...(tvBtn ? [tvBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
@@ -402,7 +408,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.9';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '6.0';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -411,7 +417,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

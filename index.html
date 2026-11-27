@@ -649,6 +649,22 @@
   /* v18.4: 무음 빨리감기 상태 — 멈춤은 빨강(음소거면 눌러서 소리 켜기), 작동은 초록 */
   .snd-row .snd-state.warn { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #5a1414; color: #fff; font-weight: 600; cursor: pointer; }
   .snd-row .snd-state.ok { color: #7ee2a8; }
+  /* v18.6: 📺 자비스 TV · 👆 손가락 조작 */
+  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
+  body.tv-on { overflow: hidden; }
+  .tv-mode { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; touch-action: none; }
+  .tv-player { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .tv-player video { width: 100%; height: 100%; object-fit: contain; background: #000; touch-action: none; }
+  .tv-info { position: absolute; left: 12px; right: 64px; bottom: 18px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .tv-info b { display: block; font-size: 15px; margin-bottom: 2px; max-height: 2.8em; overflow: hidden; }
+  .tv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.2); pointer-events: none; }
+  .tv-bar i { display: block; height: 100%; width: 0; background: #ff3d6e; }
+  .tv-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; }
+  .tv-nav { position: absolute; right: 10px; top: 40%; display: flex; flex-direction: column; gap: 10px; }
+  .tv-nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 16px; }
+  .tv-tip, .g-tip { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; text-align: center; max-width: 85%; }
+  .tv-tip.on, .g-tip.on { opacity: 1; }
+  .player { position: relative; }
 </style>
 </head>
 <body>
@@ -2139,7 +2155,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '18.5', APP_DATE = '2026-11-26';
+const APP_VERSION = '18.6', APP_DATE = '2026-11-26';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7463,7 +7479,8 @@ function markSeen(href) {
 const ovPush = name => { try { if (!history.state || history.state.jv !== name) history.pushState({ jv: name }, ''); } catch {} };
 const ovPop = name => { try { if (history.state && history.state.jv === name) history.back(); } catch {} };
 window.addEventListener('popstate', () => {
-  if ($('pvModal')) closePvModal(true);
+  if ($('tvMode')) closeTv(true);   // v18.6: 📺 TV
+  else if ($('pvModal')) closePvModal(true);
   else if (!$('wordPanel').hidden) closeSheet(false, true);
 });
 /* ───────── v12.0: 재생 창에서 배우기 ─────────
@@ -7560,11 +7577,13 @@ let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초
 let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const ownPlayable = href => RES_OK && (/(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
-  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))));
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))));
 // v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
 //   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
 var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
 const OWN_59 = /^(?:[a-z0-9-]+\.)?(?:thumbzilla\.com|youjizz\.com|pornone\.com|porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)\//i;
+var SRV60 = false;   // v18.6: 서버 6.0부터 txxx 계열(txxx·hclips·hotmovs)
+const OWN_60 = /^(?:[a-z0-9-]+\.)?(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)\//i;
 // 재생 창에서 틀 수 있나 (원래 플레이어 임베드 또는 우리 플레이어)
 const canPlayIn = href => !!toEmbed(href) || ownPlayable(href);
 const fmtSec = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
@@ -7689,7 +7708,7 @@ function openPvModal(idx) {
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
   if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
-      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }
+      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -7924,7 +7943,11 @@ function renderPreview0() {
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
     textContent: `🔎 결과는 있는데 미리보기 0개: ${zero.join(', ')} — 사이트 버튼으로 들어가면 보여요. 이 이름을 알려주면 그 사이트 규칙을 맞춰 드려요.` }) : null;
-  const parts = [head, pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  // v18.6: 📺 자비스 TV — 우리 플레이어로 트는 영상이 있을 때만
+  const tvN = RES_OK ? cards.filter(c => ownPlayable(c.href)).length : 0;
+  const tvBtn = tvN ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open', textContent: '📺 자비스 TV — 볼만한 곳부터 바로 · 밀어서 다음' }) : null;
+  if (tvBtn) tvBtn.addEventListener('click', () => openTv());
+  const parts = [head, ...(tvBtn ? [tvBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
@@ -7957,7 +7980,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '5.9';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '6.0';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -7966,7 +7989,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
@@ -9485,6 +9508,140 @@ function renderGloss() {
 $('glossBox').addEventListener('toggle', () => { if ($('glossBox').open && !$('glossList').childElementCount) renderGloss(); });
 $('glossQ').addEventListener('input', renderGloss);
 
+/* ───────── v18.6: 📺 자비스 TV · 👆 손가락 조작 ─────────
+   📺 TV: 지금 미리보기 결과(없으면 내 취향 조합으로 검색)에서 우리 플레이어로 트는 영상만 골라
+      → 볼만한 곳부터(소리 큰 곳을 알면 그 5초 앞 · 모르면 35% 지점) → 90초 뒤 자동 다음
+      → 위로 밀기 = 다음 · 아래로 = 이전 · 한 번 탭 = 이 영상 계속 보기(자동 다음 멈춤) · ✕/뒤로가기 = 닫기
+      · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
+   👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
+const TV_SEG = 90;
+let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0;
+
+function tvCards() {
+  const all = previewData().cards.filter(c => ownPlayable(c.href));
+  return [...all.filter(c => !seenMap[c.href]), ...all.filter(c => seenMap[c.href])];
+}
+function tvStartAt(c, d) {   // 볼만한 곳: 소리 지도의 첫 '큰 곳' 5초 앞 · 없으면 35% (처음 1분 인트로는 피함)
+  const rec = sndMap[c.href], loud = rec ? sndStats(rec).loud : [];
+  if (loud.length) return Math.max(0, loud[0] * SND_BIN - 5);
+  return d > 240 ? Math.max(60, d * 0.35) : d * 0.25;
+}
+function tvTip(text, ms = 1800) {
+  const t = $('tvTip'); if (!t) return;
+  t.textContent = text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms);
+}
+function tvShow(i) {
+  if (!tvList.length) return;
+  tvIdx = (i + tvList.length) % tvList.length;
+  const c = tvList[tvIdx], my = ++tvTok;
+  clearTimeout(tvTimer); tvKeep = false;
+  finishWatch();
+  if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
+  watchNow = { href: c.href, title: c.title, site: '', t: Date.now() }; rememberWatch(c); markSeen(c.href);
+  const box = $('tvPlayer');
+  const v = makeOwnVideo(c, () => { if (my === tvTok) { tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); } });
+  v.controls = false; tvVid = v;
+  v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
+    if (my !== tvTok) return;
+    if (!(watchPos[c.href] > 15)) v.currentTime = tvStartAt(c, v.duration || 0);
+    tvTimer = setTimeout(() => { if (my === tvTok && !tvKeep) tvShow(tvIdx + 1); }, TV_SEG * 1000);
+  }, { once: true });
+  v.addEventListener('timeupdate', () => { const p = $('tvProg'); if (p && v.duration) p.style.width = (v.currentTime / v.duration * 100) + '%'; });
+  v.addEventListener('ended', () => { if (my === tvTok) tvShow(tvIdx + 1); });
+  attachGestures(v, {
+    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
+    onSwipe: dir => tvShow(tvIdx + (dir === 'up' ? 1 : -1)),
+  });
+  box.replaceChildren(v);
+  tvInfo();
+  // 다음 영상 파일 주소를 미리 받아 둠 (넘길 때 빨리 뜨게 · 서버가 15분 기억)
+  const nx = tvList[(tvIdx + 1) % tvList.length]; if (nx && nx !== c) fetch('/src?u=' + encodeURIComponent(nx.href)).catch(() => {});
+}
+function tvInfo() {
+  const c = tvList[tvIdx], el = $('tvInfo'); if (!c || !el) return;
+  el.replaceChildren(Object.assign(document.createElement('b'), { textContent: c.title }),
+    Object.assign(document.createElement('span'), { textContent: ` · ${c.label || c.site || ''} · ${tvIdx + 1}/${tvList.length}${tvKeep ? ' · ▶ 계속 보는 중' : ''}` }));
+}
+async function openTv() {
+  if (!RES_OK) { alert('자비스 TV는 자비스 서버(홈 화면 자비스)로 열었을 때만 돼요.'); return; }
+  tvList = tvCards();
+  if (!tvList.length) {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
+    const q = (tasteOn && tasteCombos(1)[0]) || '유부녀 질내사정';
+    $('keyword').value = q; afterPick(true);
+    for (let i = 0; i < 40 && !tvList.length; i++) { await new Promise(r => setTimeout(r, 1000)); tvList = tvCards(); }
+    if (!tvList.length) { alert('지금 틀 수 있는 영상이 없어요. 검색을 한 번 하고 다시 눌러 주세요.'); return; }
+  }
+  if (!$('tvMode')) {
+    const m = Object.assign(document.createElement('div'), { id: 'tvMode', className: 'tv-mode' });
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'tv-x', textContent: '✕', title: 'TV 닫기' });
+    x.addEventListener('click', () => closeTv());
+    const nav = Object.assign(document.createElement('div'), { className: 'tv-nav' });
+    const nb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', () => tvShow(tvIdx + d)); return b; };
+    nav.append(nb('▲', -1), nb('▼', 1));
+    m.append(Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
+      Object.assign(document.createElement('div'), { id: 'tvInfo', className: 'tv-info' }),
+      Object.assign(document.createElement('div'), { className: 'tv-bar' }), x, nav,
+      Object.assign(document.createElement('div'), { id: 'tvTip', className: 'tv-tip' }));
+    m.querySelector('.tv-bar').appendChild(Object.assign(document.createElement('i'), { id: 'tvProg' }));
+    document.body.appendChild(m);
+  }
+  document.body.classList.add('tv-on');
+  ovPush('tv');
+  tvShow(0);
+  tvTip('위로 밀면 다음 · 탭하면 계속 보기 · 양옆 두 번 탭 ∓10초 · 꾹 누르면 2배', 3500);
+}
+function closeTv(fromBack = false) {
+  const m = $('tvMode'); if (!m) return;
+  if (!fromBack) ovPop('tv');
+  tvTok++; clearTimeout(tvTimer); finishWatch();
+  if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid = null; }
+  if (ownVideo && !ownVideo.isConnected) ownVideo = null;
+  m.remove(); document.body.classList.remove('tv-on');
+  pvSig = ''; schedulePreview();
+}
+document.addEventListener('keydown', e => {
+  if (!$('tvMode')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeTv(); }
+  else if (e.key === 'ArrowDown') tvShow(tvIdx + 1);
+  else if (e.key === 'ArrowUp') tvShow(tvIdx - 1);
+}, true);
+
+// 👆 손가락 조작 — 아래쪽 조작 막대(56px)는 건드리지 않음
+function attachGestures(v, opt = {}) {
+  let sx = 0, sy = 0, st = 0, lp = 0, lpOn = false, lpRate = 1, lastTap = 0, lastX = 0, tapT = 0, down = false;
+  const tip = text => {   // 영상 위에 잠깐 글자
+    const host = v.parentElement; if (!host) return;
+    let t = host.querySelector(':scope > .g-tip');
+    if (!t) { t = Object.assign(document.createElement('div'), { className: 'g-tip' }); host.appendChild(t); }
+    t.textContent = text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 700);
+  };
+  const inBar = y => v.controls && y > v.getBoundingClientRect().bottom - 56;
+  v.addEventListener('pointerdown', e => {
+    if (inBar(e.clientY)) return;
+    down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); lpOn = false;
+    clearTimeout(lp);
+    lp = setTimeout(() => { if (!down) return; lpOn = true; lpRate = v.playbackRate; v.playbackRate = 2; tip('⏩ 2배 (떼면 원래대로)'); }, 450);
+  });
+  const end = e => {
+    if (!down) return; down = false; clearTimeout(lp);
+    if (lpOn) { lpOn = false; v.playbackRate = lpRate; tip(`▶ ${lpRate}배`); return; }
+    const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
+    if (opt.onSwipe && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 700) { opt.onSwipe(dy < 0 ? 'up' : 'down'); return; }
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12 || dt > 350) return;
+    const r = v.getBoundingClientRect(), x = e.clientX - r.left, side = x < r.width / 3 ? -1 : x > r.width * 2 / 3 ? 1 : 0;
+    const now = Date.now();
+    if (now - lastTap < 300 && Math.abs(e.clientX - lastX) < 60 && side) {   // 두 번 탭
+      clearTimeout(tapT); lastTap = 0;
+      v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 1, v.currentTime + side * 10));
+      tip(side < 0 ? '⏪ 10초' : '10초 ⏩'); return;
+    }
+    lastTap = now; lastX = e.clientX;
+    if (opt.onTap) { clearTimeout(tapT); tapT = setTimeout(() => { if (lastTap === now) opt.onTap(); }, 300); }
+  };
+  v.addEventListener('pointerup', end);
+  v.addEventListener('pointercancel', () => { down = false; clearTimeout(lp); if (lpOn) { lpOn = false; v.playbackRate = lpRate; } });
+  v.addEventListener('contextmenu', e => { if (lpOn || down) e.preventDefault(); });   // 꾹 누를 때 메뉴 안 뜨게
+}
 /* ───────── v12.0: 🧹 기록 지우기 (누를 때만) · 🔒 잠금 PIN ───────── */
 $('clrGo').addEventListener('click', () => {
   const what = [$('clrHist').checked && '최근 검색어', $('clrSeen').checked && '본 영상', $('clrBad').checked && '뒤로 보낸 사이트', $('clrTaste').checked && '취향 학습'].filter(Boolean);

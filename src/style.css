@@ -638,3 +638,19 @@
   /* v18.4: 무음 빨리감기 상태 — 멈춤은 빨강(음소거면 눌러서 소리 켜기), 작동은 초록 */
   .snd-row .snd-state.warn { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #5a1414; color: #fff; font-weight: 600; cursor: pointer; }
   .snd-row .snd-state.ok { color: #7ee2a8; }
+  /* v18.6: 📺 자비스 TV · 👆 손가락 조작 */
+  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
+  body.tv-on { overflow: hidden; }
+  .tv-mode { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; touch-action: none; }
+  .tv-player { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .tv-player video { width: 100%; height: 100%; object-fit: contain; background: #000; touch-action: none; }
+  .tv-info { position: absolute; left: 12px; right: 64px; bottom: 18px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .tv-info b { display: block; font-size: 15px; margin-bottom: 2px; max-height: 2.8em; overflow: hidden; }
+  .tv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.2); pointer-events: none; }
+  .tv-bar i { display: block; height: 100%; width: 0; background: #ff3d6e; }
+  .tv-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; }
+  .tv-nav { position: absolute; right: 10px; top: 40%; display: flex; flex-direction: column; gap: 10px; }
+  .tv-nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 16px; }
+  .tv-tip, .g-tip { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; text-align: center; max-width: 85%; }
+  .tv-tip.on, .g-tip.on { opacity: 1; }
+  .player { position: relative; }
