@@ -20,7 +20,9 @@ let JA_REV = null;
 function jaKeywords(title) {
   if (!JA_REV) {
     JA_REV = new Map();
-    for (const [ko, ja] of Object.entries(JA_DICT)) for (const t of String(ja).split(/\s+/)) if (t.length >= 2 && !JA_REV.has(t)) JA_REV.set(t, ko);
+    // v18.7: 사전 순서에 기대지 않게 — 일본어 값이 그 말 하나뿐인 것(中出し → 질싸)을 먼저, 여러 말을 이어 쓴 값(中出し 精液)은 나중에
+    const ents = Object.entries(JA_DICT);
+    for (const pass of [1, 2]) for (const [ko, ja] of ents) { const ts = String(ja).split(/\s+/); if ((ts.length === 1) !== (pass === 1)) continue; for (const t of ts) if (t.length >= 2 && !JA_REV.has(t)) JA_REV.set(t, ko); }
     JA_REV = [...JA_REV].sort((a, b) => b[0].length - a[0].length);
   }
   let t = title; const out = [];
