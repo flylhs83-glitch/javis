@@ -514,6 +514,7 @@ function finishWatch() {
   const w = watchNow; watchNow = null;
   if (!w) return;
   const sec = (Date.now() - w.t) / 1000;
+  learnByWatch(w, sec);   // v18.9: 🧠 끝까지 본 영상 · TV에서 바로 넘긴 영상 (17-gifts)
   if (sec >= 90 && tasteOn) {
     learnFromTitle(w.title); learnFromTitle(w.title);
     const h = new Date().getHours(), e = taste.hours = taste.hours || {};

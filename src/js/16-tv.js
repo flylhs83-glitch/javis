@@ -9,7 +9,8 @@ let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0
 
 function tvCards() {
   const all = previewData().cards.filter(c => ownPlayable(c.href));
-  return [...all.filter(c => !seenMap[c.href]), ...all.filter(c => seenMap[c.href])];
+  const fresh = all.filter(c => !seenMap[c.href]).map((c, i) => [c, titleTaste(c.title), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);   // v18.9: 🧠 내 취향 점수 높은 것부터
+  return [...fresh, ...all.filter(c => seenMap[c.href])];
 }
 function tvStartAt(c, d) {   // 볼만한 곳: 소리 지도의 첫 '큰 곳' 5초 앞 · 없으면 35% (처음 1분 인트로는 피함)
   const rec = sndMap[c.href], loud = rec ? sndStats(rec).loud : [];
@@ -27,7 +28,7 @@ function tvShow(i) {
   clearTimeout(tvTimer); tvKeep = false;
   finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
-  watchNow = { href: c.href, title: c.title, site: '', t: Date.now() }; rememberWatch(c); markSeen(c.href);
+  watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
   const v = makeOwnVideo(c, () => { if (my === tvTok) { tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); } });
   v.controls = false; tvVid = v;
@@ -56,8 +57,10 @@ function tvInfo() {
 }
 async function openTv() {
   if (!RES_OK) { alert('자비스 TV는 자비스 서버(홈 화면 자비스)로 열었을 때만 돼요.'); return; }
-  tvList = tvMode === 'moments' ? moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 })) : tvCards();
-  if (!tvList.length && tvMode !== 'moments') {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
+  tvList = tvMode === 'moments' ? moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 }))
+    : tvMode === 'new' ? newFound.splice(0) : tvCards();   // v18.9: 🔔 즐겨찾기 새 영상
+  if (tvMode === 'new') renderNewBar();
+  if (!tvList.length && !tvMode) {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
     const q = (tasteOn && tasteCombos(1)[0]) || '유부녀 질내사정';
     $('keyword').value = q; afterPick(true);
     for (let i = 0; i < 40 && !tvList.length; i++) { await new Promise(r => setTimeout(r, 1000)); tvList = tvCards(); }
@@ -76,7 +79,7 @@ async function openTv() {
       if (tvMode === 'moments') { moments = moments.filter(m => !(m.href === c.href && m.t0 === c._t0)); store.set('ms.moments', moments); tvList.splice(tvIdx, 1); tvTip('🗑 이 명장면을 지웠어요'); if (tvList.length) tvShow(tvIdx); else closeTv(); return; }
       tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
     });
-    nav.append(star);
+    nav.append(star, sleepButton());   // v18.9: 😴
     m.append(Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
       Object.assign(document.createElement('div'), { id: 'tvInfo', className: 'tv-info' }),
       Object.assign(document.createElement('div'), { className: 'tv-bar' }), x, nav,

@@ -151,7 +151,8 @@ function openPvModal(idx) {
   });
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮ 이전', () => nav(-1)), fav, btn('⏭ 다음', () => nav(1)));
-  if (vid) row.append(momentButton(c, () => vid));   // v18.8: ⭐ 명장면 (우리 플레이어일 때)
+  if (vid) row.append(momentButton(c, () => vid), sleepButton());   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
+  if (vid && pvSeekOnOpen != null) { const t0 = pvSeekOnOpen; pvSeekOnOpen = null; vid.addEventListener('loadedmetadata', () => { vid.currentTime = t0; }, { once: true }); }   // v18.9: 🎞 장면 6컷에서 고른 곳부터
   // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
   const scenes = Object.assign(document.createElement('div'), { className: 'pvm-scenes' });
   const isEp = /eporner\./.test(emb);
