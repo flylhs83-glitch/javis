@@ -41,16 +41,18 @@ async function captureScenes(v, shots) {
   if (h) h.destroy();
   tv.removeAttribute('src'); try { tv.load(); } catch {} tv.remove();
 }
-function makeOwnVideo(c, fallback) {
+function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처럼 여러 개를 같이 틀 때 (v19.2)
   const v = Object.assign(document.createElement('video'), { controls: true, playsInline: true, autoplay: true, preload: 'auto', className: 'own-video' });
   v.setAttribute('playsinline', ''); v.referrerPolicy = 'no-referrer';
-  ownVideo = v;
+  if (!multi) ownVideo = v;
+  const gone = () => (multi ? !v._alive : ownVideo !== v);
+  if (multi) v._alive = true;
   let failed = false;
-  const fail = () => { if (failed || ownVideo !== v) return; failed = true; fallback(); };
+  const fail = () => { if (failed || gone()) return; failed = true; fallback(); };
   const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   actx();   // v17.1: 🔊 소리 분석 준비 (누른 순간에 만들어야 폰에서 소리가 남)
   fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
-    if (ownVideo !== v) return;
+    if (gone()) return;
     if (r.st !== 'ok') return fail();
     v._srcInfo = r;
     if (!sndNoCors.has(hostOf(new URL(r.src, location.href).href))) v.crossOrigin = 'anonymous';   // v17.1: 소리 분석 허락 받기 (안 되는 곳은 아래에서 그냥 재생)

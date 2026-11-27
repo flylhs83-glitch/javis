@@ -5,7 +5,7 @@
       · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
    👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
 const TV_SEG = 90;
-let tvFails = 0;   // v19.1: 못 트는 영상이 이어지면 멈춤 (끝없이 넘기지 않게)
+let tvFails = 0, tvChans = [], tvCh = 0;   // v19.2: 📺 채널 (좌우로 밀기)   // v19.1: 못 트는 영상이 이어지면 멈춤 (끝없이 넘기지 않게)
 let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0, tvMode = '';   // tvMode 'moments' = ⭐ 명장면만
 
 function tvCards() {
@@ -47,7 +47,7 @@ function tvShow(i) {
   v.addEventListener('ended', () => { if (my === tvTok) tvShow(tvIdx + 1); });
   attachGestures(v, {
     onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep && c._t0 == null) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
-    onSwipe: dir => tvShow(tvIdx + (dir === 'up' ? 1 : -1)),
+    onSwipe: dir => dir === 'up' ? tvShow(tvIdx + 1) : dir === 'down' ? tvShow(tvIdx - 1) : tvSetChannel(tvCh + (dir === 'left' ? 1 : -1)),
   });
   box.replaceChildren(v);
   tvInfo();
@@ -61,9 +61,12 @@ function tvInfo() {
 }
 async function openTv() {
   if (!RES_OK) { alert('자비스 TV는 자비스 서버(홈 화면 자비스)로 열었을 때만 돼요.'); return; }
-  tvList = tvMode === 'moments' ? moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 }))
-    : tvMode === 'new' ? newFound.splice(0) : tvCards();   // v18.9: 🔔 즐겨찾기 새 영상
-  if (tvMode === 'new') renderNewBar();
+  const startMode = tvMode;
+  tvChans = tvBuildChannels();   // v19.2: 📺 채널 — 지금 검색 · 🔥 내 취향 3 · 🔔 새 영상 · ⭐ 명장면
+  tvCh = Math.max(0, tvChans.findIndex(ch => (startMode === 'moments' && ch.moments) || (startMode === 'new' && ch.isNew) || (!startMode && ch.cards && ch.cards.length)));
+  tvList = (tvChans[tvCh] && tvChans[tvCh].cards) || [];
+  if (startMode === 'new') { newFound = []; renderNewBar(); }
+  if (!tvList.length && !tvMode && tvChans.length && tvChans[tvCh].q) { tvList = await tvChannelCards(tvChans[tvCh]); }
   if (!tvList.length && !tvMode) {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
     const q = (tasteOn && tasteCombos(1)[0]) || '유부녀 질내사정';
     $('keyword').value = q; afterPick(true);
@@ -84,7 +87,12 @@ async function openTv() {
       tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
     });
     nav.append(star, sleepButton());   // v18.9: 😴
-    m.append(Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
+    const chip = Object.assign(document.createElement('button'), { type: 'button', id: 'tvChan', className: 'tv-chan' });   // v19.2: 지금 채널 · 누르면 다음 채널
+    chip.addEventListener('click', () => tvSetChannel(tvCh + 1));
+    const quad = Object.assign(document.createElement('button'), { type: 'button', textContent: '🔲', title: '4분할' });   // v19.2: 🔲 4분할
+    quad.addEventListener('click', () => openQuad(tvList.slice(tvIdx, tvIdx + 4)));
+    nav.append(quad);
+    m.append(chip, Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
       Object.assign(document.createElement('div'), { id: 'tvInfo', className: 'tv-info' }),
       Object.assign(document.createElement('div'), { className: 'tv-bar' }), x, nav,
       Object.assign(document.createElement('div'), { id: 'tvTip', className: 'tv-tip' }));
@@ -94,11 +102,113 @@ async function openTv() {
   document.body.classList.add('tv-on');
   $('tvStar').textContent = tvMode === 'moments' ? '🗑' : '⭐';
   ovPush('tv');
+  tvChanInfo();
   tvShow(0);
-  tvTip(tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
+  tvTip(tvChans.length > 1 ? `📺 채널 ${tvChans.length}개 · 좌우로 밀면 채널 · 위로 밀면 다음 영상` : tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
 }
+/* ───────── v19.2: 📺 채널 ─────────
+   지금 검색(있으면) · 🔥 내 취향 조합 3개(없으면 기본 조합) · 🔔 즐겨찾기 새 영상(있으면) · ⭐ 명장면(있으면)
+   취향 채널은 그 채널로 처음 갈 때 우리 플레이어 사이트 6곳에서 바로 찾음 (검색창은 안 바뀜 · 30분 기억) */
+const TV_CH_SITES = ['XVideos', 'Eporner', 'XHamster', 'TXXX', 'PornTrex', 'SexVid'];
+const tvChCache = {};
+function tvBuildChannels() {
+  const chs = [], cur = tvCards(), kw = $('keyword').value.trim();
+  if (cur.length) chs.push({ name: '🔎 ' + (kw || '지금 검색'), cards: cur });
+  const combos = (tasteOn && tasteCombos(3)) || [];
+  for (const q of [...combos, '유부녀 질내사정', '거유 후배위', '아마추어 커플'].filter(q => q !== kw).filter((q, i, a) => a.indexOf(q) === i).slice(0, 3))
+    chs.push({ name: '🔥 ' + q, q, cards: null });
+  if (newFound.length) chs.push({ name: '🔔 새 영상', isNew: true, cards: newFound.slice() });
+  if (moments.length) chs.push({ name: '⭐ 명장면', moments: true, cards: moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 })) });
+  return chs;
+}
+async function tvChannelCards(ch) {
+  const hit = tvChCache[ch.q];
+  if (hit && Date.now() - hit.t < 1800e3) return (ch.cards = hit.cards);
+  const en = favEnglish(ch.q); if (!en) return (ch.cards = []);
+  const lists = await Promise.all(TV_CH_SITES.map(async name => {
+    const s = ALL_SITES.find(x => x.name === name); if (!s || !s.search || isHidden(s)) return [];
+    try { const r = await fetch('/check?u=' + encodeURIComponent(s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(en)))).then(x => x.json());
+      return (r.items || []).filter(it => it.href && ownPlayable(it.href)).map(it => ({ ...it, site: name, sites: [name] })); } catch { return []; }
+  }));
+  const out = [], seen = new Set();
+  for (let i = 0; i < 40; i++) for (const l of lists) { const c = l[i]; if (c && !seen.has(c.href)) { seen.add(c.href); out.push(c); } }   // 사이트를 번갈아
+  const fresh = out.filter(c => !seenMap[c.href]).map((c, i) => [c, titleTaste(c.title), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+  ch.cards = [...fresh, ...out.filter(c => seenMap[c.href])];
+  tvChCache[ch.q] = { t: Date.now(), cards: ch.cards };
+  return ch.cards;
+}
+function tvChanInfo() {
+  const el = $('tvChan'); if (!el) return;
+  const ch = tvChans[tvCh];
+  el.textContent = ch ? `📺 ${tvCh + 1}/${tvChans.length} ${ch.name} ▸` : '';
+  el.hidden = tvChans.length < 2;
+}
+async function tvSetChannel(k) {
+  if (tvChans.length < 2) return;
+  tvCh = (k + tvChans.length) % tvChans.length;
+  const ch = tvChans[tvCh], my = ++tvTok;
+  tvChanInfo(); tvTip(`📺 ${ch.name}` + (ch.cards ? '' : ' · 불러오는 중…'), 1500);
+  if (!ch.cards) await tvChannelCards(ch);
+  if (my !== tvTok) return;   // 그 사이에 다른 채널로 감
+  if (!ch.cards.length) { tvTip(`📺 ${ch.name} · 지금 틀 영상이 없어요 — 다음 채널로`, 1500); return setTimeout(() => tvSetChannel(tvCh + 1), 900); }
+  tvMode = ch.moments ? 'moments' : ''; $('tvStar').textContent = ch.moments ? '🗑' : '⭐';
+  tvList = ch.cards; tvShow(0);
+}
+
+/* ───────── v19.2: 🔲 4분할 ─────────
+   영상 4개를 한 화면에 같이 (모두 소리 끔 · 볼만한 곳부터) · 한 칸 누르면 그 칸만 소리 · 두 번 누르면 그 영상을 TV로 크게
+   칸을 위로 밀면 그 칸만 다음 영상 · 데이터를 4배 쓰니 와이파이에서 */
+let quadPool = [], quadNext = 0;
+function openQuad(cards) {
+  quadPool = (tvList.length ? tvList : cards).slice(); quadNext = 0;
+  const start = Math.max(0, quadPool.indexOf(cards[0]));
+  quadNext = start;
+  if (!quadPool.length) return;
+  if (tvVid) tvVid.pause();
+  ++tvTok; clearTimeout(tvTimer);   // 불러오던 채널·자동 다음은 멈춤 (4분할 뒤에서 TV가 바뀌지 않게)
+  closeQuad();
+  const box = Object.assign(document.createElement('div'), { id: 'quadMode', className: 'quad-mode' });
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'tv-x', textContent: '✕' });
+  x.addEventListener('click', () => { closeQuad(); if (tvVid) { tvVid.play().catch(() => {}); const my = tvTok; tvTimer = setTimeout(() => my === tvTok && !tvKeep && tvShow(tvIdx + 1), TV_SEG * 1000); } });
+  for (let i = 0; i < 4; i++) { const cell = Object.assign(document.createElement('div'), { className: 'quad-cell' }); box.appendChild(cell); quadFill(cell); }
+  box.append(x, Object.assign(document.createElement('div'), { id: 'quadTip', className: 'tv-tip on', textContent: '칸을 누르면 그 칸 소리 · 두 번 누르면 크게 · 칸을 위로 밀면 다음 영상' }));
+  document.body.appendChild(box);
+  setTimeout(() => { const t = $('quadTip'); if (t) t.classList.remove('on'); }, 3500);
+}
+function quadFill(cell) {
+  const old = cell.querySelector('video'); if (old) { old._alive = false; old.pause(); if (old._hls) old._hls.destroy(); old.removeAttribute('src'); try { old.load(); } catch {} }
+  const c = quadPool[quadNext++ % quadPool.length]; if (!c) return;
+  const v = makeOwnVideo(c, () => { if (v._alive) setTimeout(() => cell.isConnected && quadFill(cell), 500); }, true);
+  v.controls = false; v.muted = true;
+  v.addEventListener('loadedmetadata', () => { v.currentTime = c._t0 != null ? c._t0 : tvStartAt(c, v.duration || 0); }, { once: true });
+  markSeen(c.href);
+  const lab = Object.assign(document.createElement('div'), { className: 'quad-lab', textContent: (c.title || '').slice(0, 40) });
+  let lastTap = 0, sy = 0;
+  v.addEventListener('pointerdown', e => { sy = e.clientY; });
+  v.addEventListener('pointerup', e => {
+    if (sy - e.clientY > 50) { quadFill(cell); return; }   // 위로 밀기 = 이 칸만 다음
+    const now = Date.now();
+    if (now - lastTap < 300) {   // 두 번 탭 = 크게 (TV로)
+      const t = v.currentTime; closeQuad();
+      const i = quadPool.findIndex(x => x.href === c.href);
+      if ($('tvMode') && i >= 0) { tvList = quadPool; tvShow(i); const tv = tvVid; if (tv) tv.addEventListener('loadedmetadata', () => { tv.currentTime = t; }, { once: true }); }
+      return;
+    }
+    lastTap = now;
+    document.querySelectorAll('#quadMode video').forEach(o => { o.muted = o !== v; o.closest('.quad-cell').classList.toggle('on', o === v); });
+    v.play().catch(() => {});
+  });
+  cell.replaceChildren(v, lab);
+}
+function closeQuad() {
+  const b = $('quadMode'); if (!b) return;
+  b.querySelectorAll('video').forEach(v => { v._alive = false; v.pause(); if (v._hls) v._hls.destroy(); v.removeAttribute('src'); try { v.load(); } catch {} });
+  b.remove();
+}
+
 function closeTv(fromBack = false) {
   const m = $('tvMode'); if (!m) return;
+  closeQuad();
   if (!fromBack) ovPop('tv');
   tvTok++; clearTimeout(tvTimer); finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid = null; }
@@ -111,6 +221,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeTv(); }
   else if (e.key === 'ArrowDown') tvShow(tvIdx + 1);
   else if (e.key === 'ArrowUp') tvShow(tvIdx - 1);
+  else if (e.key === 'ArrowRight') tvSetChannel(tvCh + 1);
+  else if (e.key === 'ArrowLeft') tvSetChannel(tvCh - 1);
 }, true);
 
 // 👆 손가락 조작 — 아래쪽 조작 막대(56px)는 건드리지 않음
@@ -134,6 +246,7 @@ function attachGestures(v, opt = {}) {
     if (lpOn) { lpOn = false; v.playbackRate = lpRate; tip(`▶ ${lpRate}배`); return; }
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     if (opt.onSwipe && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 700) { opt.onSwipe(dy < 0 ? 'up' : 'down'); return; }
+    if (opt.onSwipe && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 700) { opt.onSwipe(dx < 0 ? 'left' : 'right'); return; }   // v19.2: 좌우 = 채널
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12 || dt > 350) return;
     const r = v.getBoundingClientRect(), x = e.clientX - r.left, side = x < r.width / 3 ? -1 : x > r.width * 2 / 3 ? 1 : 0;
     const now = Date.now();
