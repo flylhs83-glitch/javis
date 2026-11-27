@@ -35,7 +35,7 @@ function tvShow(i) {
     if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
     tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); });
   v.addEventListener('playing', () => { tvFails = 0; }, { once: true });
-  v.controls = false; tvVid = v;
+  v.controls = false; tvVid = v; applyRate(v);   // v19.3: 고른 속도
   v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
     if (my !== tvTok) return;
     if (c._t0 != null) { v.currentTime = c._t0; return; }   // ⭐ 명장면: 그 구간만 (끝은 아래 timeupdate)
@@ -46,7 +46,7 @@ function tvShow(i) {
     if (c._t1 != null && !tvKeep && v.currentTime >= c._t1 && my === tvTok) tvShow(tvIdx + 1); });
   v.addEventListener('ended', () => { if (my === tvTok) tvShow(tvIdx + 1); });
   attachGestures(v, {
-    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep && c._t0 == null) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
+    onTap: () => tvOpenInPlayer(),   // v19.3: 한 번 탭 = 이 영상 재생 화면으로 (보던 곳부터 · 장면·속도·⭐ 다 있음)
     onSwipe: dir => dir === 'up' ? tvShow(tvIdx + 1) : dir === 'down' ? tvShow(tvIdx - 1) : tvSetChannel(tvCh + (dir === 'left' ? 1 : -1)),
   });
   box.replaceChildren(v);
@@ -86,7 +86,11 @@ async function openTv() {
       if (tvMode === 'moments') { moments = moments.filter(m => !(m.href === c.href && m.t0 === c._t0)); store.set('ms.moments', moments); tvList.splice(tvIdx, 1); tvTip('🗑 이 명장면을 지웠어요'); if (tvList.length) tvShow(tvIdx); else closeTv(); return; }
       tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
     });
-    nav.append(star, sleepButton());   // v18.9: 😴
+    const spd = Object.assign(document.createElement('button'), { type: 'button', id: 'tvSpd' });   // v19.3: ⚡ 속도 (1 → 1.5 → 2 → 4)
+    const showSpd = () => { spd.textContent = store.get('ms.rate', 1) + '배'; };
+    spd.addEventListener('click', () => { const r = SPEEDS[(SPEEDS.indexOf(store.get('ms.rate', 1)) + 1) % SPEEDS.length]; store.set('ms.rate', r); if (tvVid) tvVid.playbackRate = tvVid.defaultPlaybackRate = r; showSpd(); tvTip(`⚡ ${r}배`); });
+    showSpd();
+    nav.append(star, spd, sleepButton());   // v18.9: 😴
     const chip = Object.assign(document.createElement('button'), { type: 'button', id: 'tvChan', className: 'tv-chan' });   // v19.2: 지금 채널 · 누르면 다음 채널
     chip.addEventListener('click', () => tvSetChannel(tvCh + 1));
     const quad = Object.assign(document.createElement('button'), { type: 'button', textContent: '🔲', title: '4분할' });   // v19.2: 🔲 4분할
@@ -104,7 +108,7 @@ async function openTv() {
   ovPush('tv');
   tvChanInfo();
   tvShow(0);
-  tvTip(tvChans.length > 1 ? `📺 채널 ${tvChans.length}개 · 좌우로 밀면 채널 · 위로 밀면 다음 영상` : tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
+  tvTip(tvChans.length > 1 ? `📺 채널 ${tvChans.length}개 · 좌우로 밀면 채널 · 위로 밀면 다음 · 누르면 그 영상으로` : tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
 }
 /* ───────── v19.2: 📺 채널 ─────────
    지금 검색(있으면) · 🔥 내 취향 조합 3개(없으면 기본 조합) · 🔔 즐겨찾기 새 영상(있으면) · ⭐ 명장면(있으면)
@@ -171,6 +175,7 @@ function openQuad(cards) {
   const x = Object.assign(document.createElement('button'), { type: 'button', className: 'tv-x', textContent: '✕' });
   x.addEventListener('click', () => { closeQuad(); if (tvVid) { tvVid.play().catch(() => {}); const my = tvTok; tvTimer = setTimeout(() => my === tvTok && !tvKeep && tvShow(tvIdx + 1), TV_SEG * 1000); } });
   for (let i = 0; i < 4; i++) { const cell = Object.assign(document.createElement('div'), { className: 'quad-cell' }); box.appendChild(cell); quadFill(cell); }
+  const qs = speedRow(() => [...document.querySelectorAll('#quadMode video')]); qs.classList.add('quad-spd'); box.appendChild(qs);   // v19.3: ⚡ 4칸 같이
   box.append(x, Object.assign(document.createElement('div'), { id: 'quadTip', className: 'tv-tip on', textContent: '칸을 누르면 그 칸 소리 · 두 번 누르면 크게 · 칸을 위로 밀면 다음 영상' }));
   document.body.appendChild(box);
   setTimeout(() => { const t = $('quadTip'); if (t) t.classList.remove('on'); }, 3500);
@@ -179,7 +184,7 @@ function quadFill(cell) {
   const old = cell.querySelector('video'); if (old) { old._alive = false; old.pause(); if (old._hls) old._hls.destroy(); old.removeAttribute('src'); try { old.load(); } catch {} }
   const c = quadPool[quadNext++ % quadPool.length]; if (!c) return;
   const v = makeOwnVideo(c, () => { if (v._alive) setTimeout(() => cell.isConnected && quadFill(cell), 500); }, true);
-  v.controls = false; v.muted = true;
+  v.controls = false; v.muted = true; applyRate(v);
   v.addEventListener('loadedmetadata', () => { v.currentTime = c._t0 != null ? c._t0 : tvStartAt(c, v.duration || 0); }, { once: true });
   markSeen(c.href);
   const lab = Object.assign(document.createElement('div'), { className: 'quad-lab', textContent: (c.title || '').slice(0, 40) });
@@ -204,6 +209,14 @@ function closeQuad() {
   const b = $('quadMode'); if (!b) return;
   b.querySelectorAll('video').forEach(v => { v._alive = false; v.pause(); if (v._hls) v._hls.destroy(); v.removeAttribute('src'); try { v.load(); } catch {} });
   b.remove();
+}
+
+function tvOpenInPlayer() {   // v19.3: TV에서 누른 영상을 재생 화면으로 (TV 목록이 그대로 이전/다음)
+  const c = tvList[tvIdx]; if (!c) return;
+  const t = tvVid && tvVid.currentTime > 0 ? Math.floor(tvVid.currentTime) : null, list = tvList.slice(), i = tvIdx;
+  closeTv(true);   // 뒤로가기 기록은 그대로 두고 재생 화면이 이어받음 (TV를 닫으며 뒤로 가면 새로 연 재생 화면까지 닫혔음)
+  try { history.replaceState({ jv: 'modal' }, ''); } catch {}
+  pvList = list; pvSeekOnOpen = t; openPvModal(i);
 }
 
 function closeTv(fromBack = false) {
@@ -276,8 +289,8 @@ function saveMoment(c, v) {
   return true;
 }
 function momentButton(c, getV) {
-  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '⭐ 명장면' });
-  b.addEventListener('click', () => { const ok = saveMoment(c, getV()); b.textContent = ok ? `⭐ 저장 (${moments.length})` : '⭐ 재생 중에만'; setTimeout(() => { b.textContent = '⭐ 명장면'; }, 1500); pvSig = ''; });
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '⭐ 명장면', title: '이 앞뒤 15초를 명장면으로' });
+  b.addEventListener('click', () => { const ok = saveMoment(c, getV()); b.textContent = ok ? `⭐ ${moments.length}` : '⭐ 재생 중'; setTimeout(() => { b.textContent = '⭐ 명장면'; }, 1500); pvSig = ''; });
   return b;
 }
 function openMoments() {

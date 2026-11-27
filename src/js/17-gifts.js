@@ -1,7 +1,7 @@
 /* ───────── v18.9: 🎁 선물 5개 ─────────
    ① 🧠 끝까지 본 영상으로 취향 배우기 · TV는 내 취향 점수가 높은 영상부터
    ② 🔔 즐겨찾기 검색어 새 영상 — 앱을 열면 뒤에서 조용히 찾아서 '새 영상 n개 · 📺 TV로 보기'
-   ③ 🎞 장면 6컷 — 미리보기 썸네일을 꾹 누르면 그 영상의 6장면 · 장면을 누르면 거기부터 재생
+   ③ (v19.3에 뺌 — 꾹 누르면 뜨던 장면 6컷)
    ④ 😴 잠자기 타이머 — 재생 창·TV에서 15·30·60분 뒤 소리를 줄이며 멈춤
    ⑤ 📊 내 취향 리포트 — 많이 찾은 말·사이트·시간대·끝까지 본 영상 (이 폰에만 있는 기록으로) */
 
@@ -59,59 +59,15 @@ function renderNewBar() {
 }
 if (RES_OK) setTimeout(checkFavNew, 20000);
 
-/* ③ 🎞 장면 6컷 — 꾹(0.5초) 누르면 · 손가락이 움직이면 취소 */
-let stripHold = 0, stripFired = false, stripXY = null;
-document.addEventListener('pointerdown', e => {
-  const a = e.target.closest('#pvBox .pv-card'); stripFired = false;
-  if (!a || !ownPlayable(a.href)) return;
-  stripXY = [e.clientX, e.clientY];
-  clearTimeout(stripHold);
-  stripHold = setTimeout(() => { stripFired = true; openStrip(a.href); }, 500);
-});
-document.addEventListener('pointermove', e => { if (stripXY && Math.hypot(e.clientX - stripXY[0], e.clientY - stripXY[1]) > 12) { clearTimeout(stripHold); stripXY = null; } });
-document.addEventListener('pointerup', () => { clearTimeout(stripHold); stripXY = null; });
-document.addEventListener('click', e => { if (stripFired && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); stripFired = false; } }, true);
-document.addEventListener('contextmenu', e => { if (e.target.closest('#pvBox .pv-card') && stripXY) e.preventDefault(); });
-let pvSeekOnOpen = null;   // 장면을 누르면 재생 창에서 그 시간부터 (11-player 의 우리 플레이어가 씀)
-async function openStrip(href) {
-  const idx = pvList.findIndex(c => c.href === href), c = pvList[idx]; if (!c) return;
-  closeStrip();
-  const box = Object.assign(document.createElement('div'), { id: 'stripPop', className: 'strip-pop' });
-  const head = Object.assign(document.createElement('div'), { className: 'strip-head', textContent: '🎞 ' + c.title });
-  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '✕' });
-  x.addEventListener('click', closeStrip); head.appendChild(x);
-  const grid = Object.assign(document.createElement('div'), { className: 'strip-grid' });
-  const note = Object.assign(document.createElement('div'), { className: 'hint', textContent: '장면 불러오는 중… (몇 초 걸려요)' });
-  box.append(head, grid, note); document.body.appendChild(box);
-  try {
-    const r = await fetch('/src?u=' + encodeURIComponent(href)).then(x => x.json());
-    if (r.st !== 'ok' || !$('stripPop')) { note.textContent = '이 영상은 장면을 못 불러왔어요'; return; }
-    const meta = Object.assign(document.createElement('video'), { muted: true, preload: 'metadata', playsInline: true });
-    let d = durSec(c.dur);
-    if (!(d > 0) && r.kind !== 'hls') { meta.src = r.src; await new Promise(ok => { meta.onloadedmetadata = ok; setTimeout(ok, 8000); }); d = meta.duration; meta.removeAttribute('src'); }
-    if (!(d > 0)) { note.textContent = '영상 길이를 몰라서 장면을 못 나눠요'; return; }
-    const shots = [];
-    for (let i = 0; i < 6; i++) {
-      const t = Math.floor(d * (i + 0.5) / 6);
-      const cell = Object.assign(document.createElement('button'), { type: 'button', className: 'strip-cell' });
-      const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
-      cell.append(cv, Object.assign(document.createElement('span'), { textContent: fmtSec(t) }));
-      cell.addEventListener('click', () => { closeStrip(); pvSeekOnOpen = t; openPvModal(idx); });
-      grid.appendChild(cell); shots.push([t, cv]);
-    }
-    note.textContent = '장면을 누르면 거기부터 재생해요';
-    sceneToken++;
-    await captureScenes({ _srcInfo: r }, shots);
-  } catch { note.textContent = '장면을 못 불러왔어요'; }
-}
-function closeStrip() { const b = $('stripPop'); if (b) b.remove(); }
+/* ③ (v19.3 뺌 — 사용자 요청: 꾹 누를 때 장면 6장이 자꾸 떠서 방해 · 재생 화면에 장면이 이미 있음) */
+let pvSeekOnOpen = null;   // 재생 화면을 그 시간부터 (TV → 재생 화면에서 씀 · 11-player 가 읽고 지움)
 
 /* ④ 😴 잠자기 타이머 */
 let sleepAt = 0, sleepTick = 0;
 const SLEEP_STEPS = [0, 15, 30, 60];
 function sleepButton() {
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary sleep-btn' });
-  const show = () => { const m = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0; b.textContent = m ? `😴 ${m}분` : '😴 타이머'; };
+  const show = () => { const m = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0; b.textContent = m ? `😴 ${m}분` : '😴'; };
   b.addEventListener('click', () => {
     const now = sleepAt ? Math.round((sleepAt - Date.now()) / 60000) : 0;
     const next = SLEEP_STEPS.find(x => x > now + 1) || 0;   // 끔 → 15 → 30 → 60 → 끔
