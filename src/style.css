@@ -654,3 +654,10 @@
   .tv-tip, .g-tip { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; text-align: center; max-width: 85%; }
   .tv-tip.on, .g-tip.on { opacity: 1; }
   .player { position: relative; }
+  /* v18.8: ⭐ 명장면 · 🕶 위장 화면(계산기) */
+  .tv-open.mom { background: linear-gradient(90deg, #7a5cff, #ff5cc8); }
+  .disguise { position: fixed; inset: 0; z-index: 100000; background: #000; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; touch-action: manipulation; }
+  .calc-disp { font-size: 56px; text-align: right; padding: 24px 8px; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; font-weight: 300; }
+  .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .calc-keys button { height: 72px; border-radius: 36px; border: 0; background: #333; color: #fff; font-size: 28px; }
+  .calc-keys button.op { background: #ff9f0a; }

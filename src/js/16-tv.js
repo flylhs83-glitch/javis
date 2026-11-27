@@ -5,7 +5,7 @@
       · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
    👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
 const TV_SEG = 90;
-let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0;
+let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0, tvMode = '';   // tvMode 'moments' = ⭐ 명장면만
 
 function tvCards() {
   const all = previewData().cards.filter(c => ownPlayable(c.href));
@@ -33,13 +33,15 @@ function tvShow(i) {
   v.controls = false; tvVid = v;
   v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
     if (my !== tvTok) return;
+    if (c._t0 != null) { v.currentTime = c._t0; return; }   // ⭐ 명장면: 그 구간만 (끝은 아래 timeupdate)
     if (!(watchPos[c.href] > 15)) v.currentTime = tvStartAt(c, v.duration || 0);
     tvTimer = setTimeout(() => { if (my === tvTok && !tvKeep) tvShow(tvIdx + 1); }, TV_SEG * 1000);
   }, { once: true });
-  v.addEventListener('timeupdate', () => { const p = $('tvProg'); if (p && v.duration) p.style.width = (v.currentTime / v.duration * 100) + '%'; });
+  v.addEventListener('timeupdate', () => { const p = $('tvProg'); if (p && v.duration) p.style.width = (v.currentTime / v.duration * 100) + '%';
+    if (c._t1 != null && !tvKeep && v.currentTime >= c._t1 && my === tvTok) tvShow(tvIdx + 1); });
   v.addEventListener('ended', () => { if (my === tvTok) tvShow(tvIdx + 1); });
   attachGestures(v, {
-    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
+    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep && c._t0 == null) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
     onSwipe: dir => tvShow(tvIdx + (dir === 'up' ? 1 : -1)),
   });
   box.replaceChildren(v);
@@ -54,8 +56,8 @@ function tvInfo() {
 }
 async function openTv() {
   if (!RES_OK) { alert('자비스 TV는 자비스 서버(홈 화면 자비스)로 열었을 때만 돼요.'); return; }
-  tvList = tvCards();
-  if (!tvList.length) {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
+  tvList = tvMode === 'moments' ? moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 })) : tvCards();
+  if (!tvList.length && tvMode !== 'moments') {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
     const q = (tasteOn && tasteCombos(1)[0]) || '유부녀 질내사정';
     $('keyword').value = q; afterPick(true);
     for (let i = 0; i < 40 && !tvList.length; i++) { await new Promise(r => setTimeout(r, 1000)); tvList = tvCards(); }
@@ -68,6 +70,13 @@ async function openTv() {
     const nav = Object.assign(document.createElement('div'), { className: 'tv-nav' });
     const nb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', () => tvShow(tvIdx + d)); return b; };
     nav.append(nb('▲', -1), nb('▼', 1));
+    const star = Object.assign(document.createElement('button'), { type: 'button', id: 'tvStar', textContent: '⭐' });   // v18.8: 명장면 저장 · 명장면 모드에선 🗑 지우기
+    star.addEventListener('click', () => {
+      const c = tvList[tvIdx]; if (!c) return;
+      if (tvMode === 'moments') { moments = moments.filter(m => !(m.href === c.href && m.t0 === c._t0)); store.set('ms.moments', moments); tvList.splice(tvIdx, 1); tvTip('🗑 이 명장면을 지웠어요'); if (tvList.length) tvShow(tvIdx); else closeTv(); return; }
+      tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
+    });
+    nav.append(star);
     m.append(Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
       Object.assign(document.createElement('div'), { id: 'tvInfo', className: 'tv-info' }),
       Object.assign(document.createElement('div'), { className: 'tv-bar' }), x, nav,
@@ -76,9 +85,10 @@ async function openTv() {
     document.body.appendChild(m);
   }
   document.body.classList.add('tv-on');
+  $('tvStar').textContent = tvMode === 'moments' ? '🗑' : '⭐';
   ovPush('tv');
   tvShow(0);
-  tvTip('위로 밀면 다음 · 탭하면 계속 보기 · 양옆 두 번 탭 ∓10초 · 꾹 누르면 2배', 3500);
+  tvTip(tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
 }
 function closeTv(fromBack = false) {
   const m = $('tvMode'); if (!m) return;
@@ -86,7 +96,7 @@ function closeTv(fromBack = false) {
   tvTok++; clearTimeout(tvTimer); finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid = null; }
   if (ownVideo && !ownVideo.isConnected) ownVideo = null;
-  m.remove(); document.body.classList.remove('tv-on');
+  m.remove(); document.body.classList.remove('tv-on'); tvMode = '';
   pvSig = ''; schedulePreview();
 }
 document.addEventListener('keydown', e => {
@@ -132,3 +142,56 @@ function attachGestures(v, opt = {}) {
   v.addEventListener('pointercancel', () => { down = false; clearTimeout(lp); if (lpOn) { lpOn = false; v.playbackRate = lpRate; } });
   v.addEventListener('contextmenu', e => { if (lpOn || down) e.preventDefault(); });   // 꾹 누를 때 메뉴 안 뜨게
 }
+
+/* ───────── v18.8: ⭐ 명장면 모음 ─────────
+   재생 창·TV에서 ⭐ 를 누르면 그 앞 15초 ~ 뒤 15초를 '명장면'으로 기억 (영상 파일은 안 받고 위치만 · 200개까지)
+   미리보기 위 [⭐ 명장면 n개 이어보기] → TV처럼 명장면만 차례로 (끝나면 다음 · 탭하면 그 영상 계속 · 🗑 지우기) */
+var moments = store.get('ms.moments', []);   // var: 미리보기가 먼저 그려져도 안전하게
+function saveMoment(c, v) {
+  if (!v || !(v.duration > 0)) return false;
+  const t = v.currentTime, t0 = Math.max(0, Math.floor(t - 15)), t1 = Math.min(Math.floor(v.duration), Math.floor(t + 15));
+  if (moments.some(m => m.href === c.href && Math.abs(m.t0 - t0) < 10)) return true;   // 거의 같은 곳은 하나만
+  moments = [{ href: c.href, title: c.title, thumb: c.thumb, site: c.site, label: c.label, dur: c.dur, t0, t1, at: Date.now() }, ...moments].slice(0, 200);
+  store.set('ms.moments', moments);
+  return true;
+}
+function momentButton(c, getV) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '⭐ 명장면' });
+  b.addEventListener('click', () => { const ok = saveMoment(c, getV()); b.textContent = ok ? `⭐ 저장 (${moments.length})` : '⭐ 재생 중에만'; setTimeout(() => { b.textContent = '⭐ 명장면'; }, 1500); pvSig = ''; });
+  return b;
+}
+function openMoments() {
+  if (!moments.length) return;
+  tvMode = 'moments';
+  openTv();
+}
+
+/* ───────── v18.8: 🕶 위장 화면 ─────────
+   화면을 세 손가락으로 톡 → 바로 계산기 화면 (보던 영상은 멈추고 소리 끔 · 탭 제목도 '계산기')
+   계산기는 진짜로 계산됨 · 돌아오기: 잠금 PIN이 있으면 PIN을 누르고 = · 없으면 0000 = */
+function showDisguise() {
+  if ($('disguise')) return;
+  document.querySelectorAll('video').forEach(v => { try { v.pause(); v.muted = true; } catch {} });
+  const oldTitle = document.title; document.title = '계산기';
+  const box = Object.assign(document.createElement('div'), { id: 'disguise', className: 'disguise' });
+  const disp = Object.assign(document.createElement('div'), { className: 'calc-disp', textContent: '0' });
+  const keys = Object.assign(document.createElement('div'), { className: 'calc-keys' });
+  let expr = '', typed = '';
+  const show = () => { disp.textContent = expr || '0'; };
+  const calc = () => { if (!/^[\d+\-*/.() ]+$/.test(expr)) return ''; try { const r = Function('"use strict";return (' + expr + ')')(); return Number.isFinite(r) ? String(+r.toFixed(10)) : '오류'; } catch { return '오류'; } };
+  const unlock = () => { const pin = store.get('ms.pin', ''); return pin ? pinHash(typed) === pin : typed === '0000'; };
+  for (const k of ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '⌫', '=']) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: k, className: /[÷×−+=]/.test(k) ? 'op' : '' });
+    b.addEventListener('click', () => {
+      if (k === 'C') { expr = ''; typed = ''; }
+      else if (k === '⌫') { expr = expr.slice(0, -1); typed = typed.slice(0, -1); }
+      else if (k === '=') { if (unlock()) { box.remove(); document.title = oldTitle; return; } expr = calc(); typed = ''; }
+      else { expr += { '÷': '/', '×': '*', '−': '-' }[k] || k; typed = /\d/.test(k) ? typed + k : ''; }
+      show();
+    });
+    keys.appendChild(b);
+  }
+  box.append(disp, keys);
+  document.body.appendChild(box);
+}
+document.addEventListener('touchstart', e => { if (e.touches.length >= 3 && !$('disguise')) { e.preventDefault(); showDisguise(); } }, { passive: false, capture: true });

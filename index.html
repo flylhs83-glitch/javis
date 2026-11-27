@@ -665,6 +665,13 @@
   .tv-tip, .g-tip { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; text-align: center; max-width: 85%; }
   .tv-tip.on, .g-tip.on { opacity: 1; }
   .player { position: relative; }
+  /* v18.8: ⭐ 명장면 · 🕶 위장 화면(계산기) */
+  .tv-open.mom { background: linear-gradient(90deg, #7a5cff, #ff5cc8); }
+  .disguise { position: fixed; inset: 0; z-index: 100000; background: #000; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px; touch-action: manipulation; }
+  .calc-disp { font-size: 56px; text-align: right; padding: 24px 8px; font-variant-numeric: tabular-nums; overflow: hidden; white-space: nowrap; font-weight: 300; }
+  .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .calc-keys button { height: 72px; border-radius: 36px; border: 0; background: #333; color: #fff; font-size: 28px; }
+  .calc-keys button.op { background: #ff9f0a; }
 </style>
 </head>
 <body>
@@ -870,6 +877,7 @@
     <b>🔒 잠금 PIN</b> <span class="hint" id="pinInfo"></span>
     <div class="row nowrap"><input type="password" id="pinNew" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리" autocomplete="off"><button id="pinSet" type="button" class="secondary">설정</button><button id="pinOff" type="button" class="secondary">끄기</button></div>
     <p class="hint">켜 두면 앱을 열 때와, 다른 앱에 1분 넘게 있다가 돌아올 때 PIN을 물어요. 이 브라우저 안에만 저장되는 간단한 잠금이에요.</p>
+    <p class="hint">🕶 <b>위장 화면</b>: 화면을 <b>세 손가락으로 톡</b> 누르면 바로 계산기로 바뀌어요 (영상은 멈추고 소리 꺼짐). 돌아올 땐 계산기에서 <b>PIN을 누르고 =</b> (PIN이 없으면 <b>0000 =</b>).</p>
     <div class="row nowrap"><button id="fpSet" type="button" class="secondary">👆 지문으로 풀기 켜기</button><button id="fpOff" type="button" class="secondary">지문 끄기</button></div>
     <p class="hint" id="fpInfo"></p>
   </div>
@@ -2831,7 +2839,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '18.7', APP_DATE = '2026-11-26';
+const APP_VERSION = '18.8', APP_DATE = '2026-11-26';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5439,6 +5447,21 @@ function koSynVariants() {
   }
   return out;
 }
+// v18.8: 🌏 나라 사이트(태국·베트남·중화권·필리핀)는 그 나라 말로 찾음 → 결과가 10개 안 되면 '나라 이름 + 영어'로도 한 번 더 찾아 미리보기 뒤에 붙임
+//   (실측: Pornhub 태국 '첫날밤 신부' 태국어 8개 · 영어였을 땐 35개 — 0개가 아니라서 ✂ 줄여 찾기도 안 돌았음)
+const FEW_PRE = { th: 'thai', vi: 'vietnamese', zh: 'chinese', ph: 'pinay' };
+function fewVariants() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked, out = [];
+  if (!query || findCodes(query).length) return out;
+  for (const s of ALL_SITES.filter(s => FEW_PRE[s.lang] && s.search && !isHidden(s) && !isBroken(s))) {
+    const u = siteHref(s, query, ja, nomo), info = resInfo[u];
+    if (!info || !(info.st === 'yes' || info.st === 'no') || (info.items || []).length >= 10) continue;
+    const pre = FEW_PRE[s.lang], q = new RegExp('\\b' + pre + '\\b', 'i').test(query) ? query : pre + ' ' + query;
+    const v = s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(q));
+    if (v !== u) { HREF_Q.set(v, q); out.push([u, [v]]); }
+  }
+  return out;
+}
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
 function resTargetPairs() {
@@ -5489,7 +5512,7 @@ async function checkResults() {
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
-  const koSyn = run === resRun ? koSynVariants() : [];   // v18.1: 한국어 사이트 같은 뜻 말
+  const koSyn = run === resRun ? [...koSynVariants(), ...fewVariants()] : [];   // v18.1: 한국어 사이트 같은 뜻 말 · v18.8: 결과 적은 나라 사이트는 영어로도
   if (run === resRun && (hardExtra().length || koSyn.length)) {
     const extra = [];
     if (hardExtra().length) for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
@@ -6329,12 +6352,13 @@ let watchPos = store.get('ms.pos', {});   // 영상 주소 → 보던 위치(초
 let watchPct = store.get('ms.pct', {});   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const ownPlayable = href => RES_OK && (/(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
-  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))));
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))) || (SRV61 && OWN_61.test(href.replace(/^https?:\/\//, ''))));
 // v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
 //   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
 var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
 const OWN_59 = /^(?:[a-z0-9-]+\.)?(?:thumbzilla\.com|youjizz\.com|pornone\.com|porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)\//i;
-var SRV60 = false;   // v18.6: 서버 6.0부터 txxx 계열(txxx·hclips·hotmovs)
+var SRV60 = false, SRV61 = false;   // v18.8: 6.1부터 LuxureTV·TwistedAsian·KoreanPornMovie·TubeOrigin
+const OWN_61 = /^(?:[a-z0-9-]+\.)?(?:luxuretv\.com|twistedasian\.com|koreanpornmovie\.com|tubeorigin\.com)\//i;   // v18.6: 서버 6.0부터 txxx 계열(txxx·hclips·hotmovs)
 const OWN_60 = /^(?:[a-z0-9-]+\.)?(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)\//i;
 // 재생 창에서 틀 수 있나 (원래 플레이어 임베드 또는 우리 플레이어)
 const canPlayIn = href => !!toEmbed(href) || ownPlayable(href);
@@ -6474,6 +6498,7 @@ function openPvModal(idx) {
   });
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮ 이전', () => nav(-1)), fav, btn('⏭ 다음', () => nav(1)));
+  if (vid) row.append(momentButton(c, () => vid));   // v18.8: ⭐ 명장면 (우리 플레이어일 때)
   // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
   const scenes = Object.assign(document.createElement('div'), { className: 'pvm-scenes' });
   const isEp = /eporner\./.test(emb);
@@ -6567,7 +6592,10 @@ function renderPreview() {
 }
 function renderPreview0() {
   const box = $('pvBox');
-  if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) { box.replaceChildren(); pvSig = ''; return; }
+  if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) {   // 검색 전: 비워 둠 (⭐ 명장면이 있으면 그 버튼만 · v18.8)
+    if (RES_OK && moments.length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }); b.addEventListener('click', () => openMoments()); box.replaceChildren(b); }
+    else box.replaceChildren();
+    pvSig = ''; return; }
   const { cards: allCards, nSites, hidden, notJp, codeMiss } = previewData();
   const hidF = hiddenByFilter();
   const unc = uncPreviewData();
@@ -6579,7 +6607,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -6698,8 +6726,10 @@ function renderPreview0() {
   // v18.6: 📺 자비스 TV — 우리 플레이어로 트는 영상이 있을 때만
   const tvN = RES_OK ? cards.filter(c => ownPlayable(c.href)).length : 0;
   const tvBtn = tvN ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open', textContent: '📺 자비스 TV — 볼만한 곳부터 바로 · 밀어서 다음' }) : null;
-  if (tvBtn) tvBtn.addEventListener('click', () => openTv());
-  const parts = [head, ...(tvBtn ? [tvBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  if (tvBtn) tvBtn.addEventListener('click', () => { tvMode = ''; openTv(); });
+  const momBtn = RES_OK && moments.length ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }) : null;   // v18.8
+  if (momBtn) momBtn.addEventListener('click', () => openMoments());
+  const parts = [head, ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
@@ -6732,7 +6762,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '6.0';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '6.1';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -6741,7 +6771,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
@@ -8269,7 +8299,7 @@ $('glossQ').addEventListener('input', renderGloss);
       · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
    👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
 const TV_SEG = 90;
-let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0;
+let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0, tvMode = '';   // tvMode 'moments' = ⭐ 명장면만
 
 function tvCards() {
   const all = previewData().cards.filter(c => ownPlayable(c.href));
@@ -8297,13 +8327,15 @@ function tvShow(i) {
   v.controls = false; tvVid = v;
   v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
     if (my !== tvTok) return;
+    if (c._t0 != null) { v.currentTime = c._t0; return; }   // ⭐ 명장면: 그 구간만 (끝은 아래 timeupdate)
     if (!(watchPos[c.href] > 15)) v.currentTime = tvStartAt(c, v.duration || 0);
     tvTimer = setTimeout(() => { if (my === tvTok && !tvKeep) tvShow(tvIdx + 1); }, TV_SEG * 1000);
   }, { once: true });
-  v.addEventListener('timeupdate', () => { const p = $('tvProg'); if (p && v.duration) p.style.width = (v.currentTime / v.duration * 100) + '%'; });
+  v.addEventListener('timeupdate', () => { const p = $('tvProg'); if (p && v.duration) p.style.width = (v.currentTime / v.duration * 100) + '%';
+    if (c._t1 != null && !tvKeep && v.currentTime >= c._t1 && my === tvTok) tvShow(tvIdx + 1); });
   v.addEventListener('ended', () => { if (my === tvTok) tvShow(tvIdx + 1); });
   attachGestures(v, {
-    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
+    onTap: () => { tvKeep = !tvKeep; clearTimeout(tvTimer); if (!tvKeep && c._t0 == null) tvTimer = setTimeout(() => my === tvTok && tvShow(tvIdx + 1), TV_SEG * 1000); tvInfo(); tvTip(tvKeep ? '▶ 이 영상 계속 보기 (자동 다음 멈춤)' : `⏭ ${TV_SEG}초 뒤 자동 다음`); },
     onSwipe: dir => tvShow(tvIdx + (dir === 'up' ? 1 : -1)),
   });
   box.replaceChildren(v);
@@ -8318,8 +8350,8 @@ function tvInfo() {
 }
 async function openTv() {
   if (!RES_OK) { alert('자비스 TV는 자비스 서버(홈 화면 자비스)로 열었을 때만 돼요.'); return; }
-  tvList = tvCards();
-  if (!tvList.length) {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
+  tvList = tvMode === 'moments' ? moments.map(m => ({ ...m, sites: [m.label || m.site], _t0: m.t0, _t1: m.t1 })) : tvCards();
+  if (!tvList.length && tvMode !== 'moments') {   // 결과가 없으면 내 취향 조합(없으면 기본 말)으로 검색해서 채움
     const q = (tasteOn && tasteCombos(1)[0]) || '유부녀 질내사정';
     $('keyword').value = q; afterPick(true);
     for (let i = 0; i < 40 && !tvList.length; i++) { await new Promise(r => setTimeout(r, 1000)); tvList = tvCards(); }
@@ -8332,6 +8364,13 @@ async function openTv() {
     const nav = Object.assign(document.createElement('div'), { className: 'tv-nav' });
     const nb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', () => tvShow(tvIdx + d)); return b; };
     nav.append(nb('▲', -1), nb('▼', 1));
+    const star = Object.assign(document.createElement('button'), { type: 'button', id: 'tvStar', textContent: '⭐' });   // v18.8: 명장면 저장 · 명장면 모드에선 🗑 지우기
+    star.addEventListener('click', () => {
+      const c = tvList[tvIdx]; if (!c) return;
+      if (tvMode === 'moments') { moments = moments.filter(m => !(m.href === c.href && m.t0 === c._t0)); store.set('ms.moments', moments); tvList.splice(tvIdx, 1); tvTip('🗑 이 명장면을 지웠어요'); if (tvList.length) tvShow(tvIdx); else closeTv(); return; }
+      tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
+    });
+    nav.append(star);
     m.append(Object.assign(document.createElement('div'), { id: 'tvPlayer', className: 'tv-player' }),
       Object.assign(document.createElement('div'), { id: 'tvInfo', className: 'tv-info' }),
       Object.assign(document.createElement('div'), { className: 'tv-bar' }), x, nav,
@@ -8340,9 +8379,10 @@ async function openTv() {
     document.body.appendChild(m);
   }
   document.body.classList.add('tv-on');
+  $('tvStar').textContent = tvMode === 'moments' ? '🗑' : '⭐';
   ovPush('tv');
   tvShow(0);
-  tvTip('위로 밀면 다음 · 탭하면 계속 보기 · 양옆 두 번 탭 ∓10초 · 꾹 누르면 2배', 3500);
+  tvTip(tvMode === 'moments' ? `⭐ 명장면 ${tvList.length}개 · 위로 밀면 다음 · 🗑 지우기` : '위로 밀면 다음 · 탭하면 계속 보기 · ⭐ 명장면 저장 · 양옆 두 번 탭 ∓10초', 3500);
 }
 function closeTv(fromBack = false) {
   const m = $('tvMode'); if (!m) return;
@@ -8350,7 +8390,7 @@ function closeTv(fromBack = false) {
   tvTok++; clearTimeout(tvTimer); finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid = null; }
   if (ownVideo && !ownVideo.isConnected) ownVideo = null;
-  m.remove(); document.body.classList.remove('tv-on');
+  m.remove(); document.body.classList.remove('tv-on'); tvMode = '';
   pvSig = ''; schedulePreview();
 }
 document.addEventListener('keydown', e => {
@@ -8396,6 +8436,59 @@ function attachGestures(v, opt = {}) {
   v.addEventListener('pointercancel', () => { down = false; clearTimeout(lp); if (lpOn) { lpOn = false; v.playbackRate = lpRate; } });
   v.addEventListener('contextmenu', e => { if (lpOn || down) e.preventDefault(); });   // 꾹 누를 때 메뉴 안 뜨게
 }
+
+/* ───────── v18.8: ⭐ 명장면 모음 ─────────
+   재생 창·TV에서 ⭐ 를 누르면 그 앞 15초 ~ 뒤 15초를 '명장면'으로 기억 (영상 파일은 안 받고 위치만 · 200개까지)
+   미리보기 위 [⭐ 명장면 n개 이어보기] → TV처럼 명장면만 차례로 (끝나면 다음 · 탭하면 그 영상 계속 · 🗑 지우기) */
+var moments = store.get('ms.moments', []);   // var: 미리보기가 먼저 그려져도 안전하게
+function saveMoment(c, v) {
+  if (!v || !(v.duration > 0)) return false;
+  const t = v.currentTime, t0 = Math.max(0, Math.floor(t - 15)), t1 = Math.min(Math.floor(v.duration), Math.floor(t + 15));
+  if (moments.some(m => m.href === c.href && Math.abs(m.t0 - t0) < 10)) return true;   // 거의 같은 곳은 하나만
+  moments = [{ href: c.href, title: c.title, thumb: c.thumb, site: c.site, label: c.label, dur: c.dur, t0, t1, at: Date.now() }, ...moments].slice(0, 200);
+  store.set('ms.moments', moments);
+  return true;
+}
+function momentButton(c, getV) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '⭐ 명장면' });
+  b.addEventListener('click', () => { const ok = saveMoment(c, getV()); b.textContent = ok ? `⭐ 저장 (${moments.length})` : '⭐ 재생 중에만'; setTimeout(() => { b.textContent = '⭐ 명장면'; }, 1500); pvSig = ''; });
+  return b;
+}
+function openMoments() {
+  if (!moments.length) return;
+  tvMode = 'moments';
+  openTv();
+}
+
+/* ───────── v18.8: 🕶 위장 화면 ─────────
+   화면을 세 손가락으로 톡 → 바로 계산기 화면 (보던 영상은 멈추고 소리 끔 · 탭 제목도 '계산기')
+   계산기는 진짜로 계산됨 · 돌아오기: 잠금 PIN이 있으면 PIN을 누르고 = · 없으면 0000 = */
+function showDisguise() {
+  if ($('disguise')) return;
+  document.querySelectorAll('video').forEach(v => { try { v.pause(); v.muted = true; } catch {} });
+  const oldTitle = document.title; document.title = '계산기';
+  const box = Object.assign(document.createElement('div'), { id: 'disguise', className: 'disguise' });
+  const disp = Object.assign(document.createElement('div'), { className: 'calc-disp', textContent: '0' });
+  const keys = Object.assign(document.createElement('div'), { className: 'calc-keys' });
+  let expr = '', typed = '';
+  const show = () => { disp.textContent = expr || '0'; };
+  const calc = () => { if (!/^[\d+\-*/.() ]+$/.test(expr)) return ''; try { const r = Function('"use strict";return (' + expr + ')')(); return Number.isFinite(r) ? String(+r.toFixed(10)) : '오류'; } catch { return '오류'; } };
+  const unlock = () => { const pin = store.get('ms.pin', ''); return pin ? pinHash(typed) === pin : typed === '0000'; };
+  for (const k of ['C', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '⌫', '=']) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: k, className: /[÷×−+=]/.test(k) ? 'op' : '' });
+    b.addEventListener('click', () => {
+      if (k === 'C') { expr = ''; typed = ''; }
+      else if (k === '⌫') { expr = expr.slice(0, -1); typed = typed.slice(0, -1); }
+      else if (k === '=') { if (unlock()) { box.remove(); document.title = oldTitle; return; } expr = calc(); typed = ''; }
+      else { expr += { '÷': '/', '×': '*', '−': '-' }[k] || k; typed = /\d/.test(k) ? typed + k : ''; }
+      show();
+    });
+    keys.appendChild(b);
+  }
+  box.append(disp, keys);
+  document.body.appendChild(box);
+}
+document.addEventListener('touchstart', e => { if (e.touches.length >= 3 && !$('disguise')) { e.preventDefault(); showDisguise(); } }, { passive: false, capture: true });
 /* ───────── v12.0: 🧹 기록 지우기 (누를 때만) · 🔒 잠금 PIN ───────── */
 $('clrGo').addEventListener('click', () => {
   const what = [$('clrHist').checked && '최근 검색어', $('clrSeen').checked && '본 영상', $('clrBad').checked && '뒤로 보낸 사이트', $('clrTaste').checked && '취향 학습'].filter(Boolean);

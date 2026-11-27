@@ -192,6 +192,21 @@ function koSynVariants() {
   }
   return out;
 }
+// v18.8: 🌏 나라 사이트(태국·베트남·중화권·필리핀)는 그 나라 말로 찾음 → 결과가 10개 안 되면 '나라 이름 + 영어'로도 한 번 더 찾아 미리보기 뒤에 붙임
+//   (실측: Pornhub 태국 '첫날밤 신부' 태국어 8개 · 영어였을 땐 35개 — 0개가 아니라서 ✂ 줄여 찾기도 안 돌았음)
+const FEW_PRE = { th: 'thai', vi: 'vietnamese', zh: 'chinese', ph: 'pinay' };
+function fewVariants() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked, out = [];
+  if (!query || findCodes(query).length) return out;
+  for (const s of ALL_SITES.filter(s => FEW_PRE[s.lang] && s.search && !isHidden(s) && !isBroken(s))) {
+    const u = siteHref(s, query, ja, nomo), info = resInfo[u];
+    if (!info || !(info.st === 'yes' || info.st === 'no') || (info.items || []).length >= 10) continue;
+    const pre = FEW_PRE[s.lang], q = new RegExp('\\b' + pre + '\\b', 'i').test(query) ? query : pre + ' ' + query;
+    const v = s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(q));
+    if (v !== u) { HREF_Q.set(v, q); out.push([u, [v]]); }
+  }
+  return out;
+}
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
 function resTargetPairs() {
@@ -242,7 +257,7 @@ async function checkResults() {
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
-  const koSyn = run === resRun ? koSynVariants() : [];   // v18.1: 한국어 사이트 같은 뜻 말
+  const koSyn = run === resRun ? [...koSynVariants(), ...fewVariants()] : [];   // v18.1: 한국어 사이트 같은 뜻 말 · v18.8: 결과 적은 나라 사이트는 영어로도
   if (run === resRun && (hardExtra().length || koSyn.length)) {
     const extra = [];
     if (hardExtra().length) for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
