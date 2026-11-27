@@ -2859,7 +2859,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '19.0', APP_DATE = '2026-11-27';
+const APP_VERSION = '19.1', APP_DATE = '2026-11-27';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5487,6 +5487,7 @@ function fewVariants() {
 }
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
+let resBarT = 0;
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
@@ -5529,7 +5530,7 @@ async function checkResults() {
         if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
       } catch { resInfo[u] = { st: 'unk' }; }
       document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
-      renderResBar();
+      clearTimeout(resBarT); resBarT = setTimeout(renderResBar, 300);   // v19.1: 결과마다 말고 몰아서
       schedulePreview();
     }
   };
@@ -5782,7 +5783,13 @@ function renderResBar() {
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
-function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 250); }
+// v19.1: 결과가 들어오는 중(확인 중)엔 0.8초에 한 번만 다시 그림 (예전: 결과 하나 올 때마다 → 검색 두 번에 56번)
+//   다 들어오면 0.25초 뒤 마지막으로 한 번 더
+function schedulePreview() {
+  const busy = Object.values(resInfo).some(x => x.st === 'wait');
+  if (busy) { if (pvTimer) return; pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 800); return; }
+  clearTimeout(pvTimer); pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 250);
+}
 // v16.0: 🔁 같은 작품 묶기 — 제목이 달라도 같은 품번 + 같은 판(무수정·유출·모자이크 제거·보통)이면 한 카드로
 function sameWorkKey(it) {
   const t = (it.orig || '') + ' ' + it.title, code = findCodes(t)[0];
@@ -6523,7 +6530,8 @@ function openPvModal(idx) {
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮ 이전', () => nav(-1)), fav, btn('⏭ 다음', () => nav(1)));
   if (vid) row.append(momentButton(c, () => vid), sleepButton());   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
-  if (vid && pvSeekOnOpen != null) { const t0 = pvSeekOnOpen; pvSeekOnOpen = null; vid.addEventListener('loadedmetadata', () => { vid.currentTime = t0; }, { once: true }); }   // v18.9: 🎞 장면 6컷에서 고른 곳부터
+  { const t0 = pvSeekOnOpen; pvSeekOnOpen = null;   // v18.9: 🎞 장면 6컷에서 고른 곳부터 · v19.1: 우리 플레이어가 아니어도 바로 지움 (다음 영상에 남지 않게)
+    if (vid && t0 != null) vid.addEventListener('loadedmetadata', () => { vid.currentTime = t0; }, { once: true }); }
   // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
   const scenes = Object.assign(document.createElement('div'), { className: 'pvm-scenes' });
   const isEp = /eporner\./.test(emb);
@@ -7439,17 +7447,30 @@ document.addEventListener('click', e => {
   if (a.classList.contains('pv-card')) learnFromTitle(a.title);
 });
 // 🖼 미리보기에서 실제로 누른 영상의 제목 → 사전 단어로 바꿔 취향에 반영 ('이런 걸 좋아함')
+// v19.1: 제목 속 사전 말 — 예전엔 제목마다 사전 1,669개를 다 훑음(자비스 TV 순서 매기기 0.5초) → '영어 첫 표현 → 한국어' 표를 한 번 만들고
+//   제목의 1~5단어 묶음만 찾아봄 (결과는 예전과 같음: 사전 순서대로 최대 5개)
+let _enIdx = null, _enIdxOf = null;
+function titleDictWords(title, limit = 5) {
+  const d = fullDict();
+  if (_enIdxOf !== d) {
+    _enIdx = new Map(); _enIdxOf = d; let i = 0;
+    for (const [ko, ens] of Object.entries(d)) {
+      const en = (ens[0] || '').toLowerCase(); i++;
+      if (en.length < 4 || /^[A-Z]/.test(ens[0])) continue;
+      const k = en.split(/\s+/).join(' ');
+      if (!_enIdx.has(k)) _enIdx.set(k, []);
+      _enIdx.get(k).push([i, ko]);
+    }
+  }
+  const w = String(title || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), hit = [];
+  for (let a = 0; a < w.length; a++) for (let n = 1; n <= 5 && a + n <= w.length; n++) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g) hit.push(...g); }
+  return [...new Map(hit.sort((x, y) => x[0] - y[0]).map(x => [x[1], x])).keys()].slice(0, limit);
+}
 function learnFromTitle(title) {
   if (!tasteOn || !title) return;
-  const tt = ' ' + title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
-  let n = 0;
-  for (const [ko, ens] of Object.entries(fullDict())) {
-    const en = (ens[0] || '').toLowerCase();
-    if (en.length < 4 || /^[A-Z]/.test(ens[0]) || !tt.includes(' ' + en + ' ')) continue;
-    bump(taste.words, ko);
-    if (++n >= 5) break;
-  }
-  if (n) { store.set('ms.taste', taste); updateTasteInfo(); }
+  const ws = titleDictWords(title);
+  for (const ko of ws) bump(taste.words, ko);
+  if (ws.length) { store.set('ms.taste', taste); updateTasteInfo(); }
 }
 
 /* ───────── 📌 즐겨찾기 ───────── */
@@ -8324,6 +8345,7 @@ $('glossQ').addEventListener('input', renderGloss);
       · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
    👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
 const TV_SEG = 90;
+let tvFails = 0;   // v19.1: 못 트는 영상이 이어지면 멈춤 (끝없이 넘기지 않게)
 let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0, tvMode = '';   // tvMode 'moments' = ⭐ 명장면만
 
 function tvCards() {
@@ -8349,7 +8371,10 @@ function tvShow(i) {
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
   watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
-  const v = makeOwnVideo(c, () => { if (my === tvTok) { tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); } });
+  const v = makeOwnVideo(c, () => { if (my !== tvTok) return;
+    if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
+    tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); });
+  v.addEventListener('playing', () => { tvFails = 0; }, { once: true });
   v.controls = false; tvVid = v;
   v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
     if (my !== tvTok) return;
@@ -8525,15 +8550,7 @@ document.addEventListener('touchstart', e => { if (e.touches.length >= 3 && !$('
    ⑤ 📊 내 취향 리포트 — 많이 찾은 말·사이트·시간대·끝까지 본 영상 (이 폰에만 있는 기록으로) */
 
 /* ① 🧠 — finishWatch(10-preview)가 부름: 70% 넘게 본 영상은 제목 말을 세 번 더 · TV에서 6초 안에 넘긴 영상은 그 말을 조금 덜 */
-function titleWords(title) {   // 제목 속 사전 말 (learnFromTitle과 같은 방식)
-  const tt = ' ' + String(title || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ', out = [];
-  for (const [ko, ens] of Object.entries(fullDict())) {
-    const en = (ens[0] || '').toLowerCase();
-    if (en.length < 4 || /^[A-Z]/.test(ens[0]) || !tt.includes(' ' + en + ' ')) continue;
-    out.push(ko); if (out.length >= 5) break;
-  }
-  return out;
-}
+const titleWords = title => titleDictWords(title);   // 제목 속 사전 말 (12-extras · v19.1 빠른 표)
 function learnByWatch(w, sec) {
   if (!tasteOn || !w || !w.title) return;
   const pct = watchPct[w.href] || 0;

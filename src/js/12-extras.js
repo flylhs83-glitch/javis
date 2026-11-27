@@ -395,17 +395,30 @@ document.addEventListener('click', e => {
   if (a.classList.contains('pv-card')) learnFromTitle(a.title);
 });
 // 🖼 미리보기에서 실제로 누른 영상의 제목 → 사전 단어로 바꿔 취향에 반영 ('이런 걸 좋아함')
+// v19.1: 제목 속 사전 말 — 예전엔 제목마다 사전 1,669개를 다 훑음(자비스 TV 순서 매기기 0.5초) → '영어 첫 표현 → 한국어' 표를 한 번 만들고
+//   제목의 1~5단어 묶음만 찾아봄 (결과는 예전과 같음: 사전 순서대로 최대 5개)
+let _enIdx = null, _enIdxOf = null;
+function titleDictWords(title, limit = 5) {
+  const d = fullDict();
+  if (_enIdxOf !== d) {
+    _enIdx = new Map(); _enIdxOf = d; let i = 0;
+    for (const [ko, ens] of Object.entries(d)) {
+      const en = (ens[0] || '').toLowerCase(); i++;
+      if (en.length < 4 || /^[A-Z]/.test(ens[0])) continue;
+      const k = en.split(/\s+/).join(' ');
+      if (!_enIdx.has(k)) _enIdx.set(k, []);
+      _enIdx.get(k).push([i, ko]);
+    }
+  }
+  const w = String(title || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), hit = [];
+  for (let a = 0; a < w.length; a++) for (let n = 1; n <= 5 && a + n <= w.length; n++) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g) hit.push(...g); }
+  return [...new Map(hit.sort((x, y) => x[0] - y[0]).map(x => [x[1], x])).keys()].slice(0, limit);
+}
 function learnFromTitle(title) {
   if (!tasteOn || !title) return;
-  const tt = ' ' + title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
-  let n = 0;
-  for (const [ko, ens] of Object.entries(fullDict())) {
-    const en = (ens[0] || '').toLowerCase();
-    if (en.length < 4 || /^[A-Z]/.test(ens[0]) || !tt.includes(' ' + en + ' ')) continue;
-    bump(taste.words, ko);
-    if (++n >= 5) break;
-  }
-  if (n) { store.set('ms.taste', taste); updateTasteInfo(); }
+  const ws = titleDictWords(title);
+  for (const ko of ws) bump(taste.words, ko);
+  if (ws.length) { store.set('ms.taste', taste); updateTasteInfo(); }
 }
 
 /* ───────── 📌 즐겨찾기 ───────── */

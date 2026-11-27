@@ -6,15 +6,7 @@
    ⑤ 📊 내 취향 리포트 — 많이 찾은 말·사이트·시간대·끝까지 본 영상 (이 폰에만 있는 기록으로) */
 
 /* ① 🧠 — finishWatch(10-preview)가 부름: 70% 넘게 본 영상은 제목 말을 세 번 더 · TV에서 6초 안에 넘긴 영상은 그 말을 조금 덜 */
-function titleWords(title) {   // 제목 속 사전 말 (learnFromTitle과 같은 방식)
-  const tt = ' ' + String(title || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ', out = [];
-  for (const [ko, ens] of Object.entries(fullDict())) {
-    const en = (ens[0] || '').toLowerCase();
-    if (en.length < 4 || /^[A-Z]/.test(ens[0]) || !tt.includes(' ' + en + ' ')) continue;
-    out.push(ko); if (out.length >= 5) break;
-  }
-  return out;
-}
+const titleWords = title => titleDictWords(title);   // 제목 속 사전 말 (12-extras · v19.1 빠른 표)
 function learnByWatch(w, sec) {
   if (!tasteOn || !w || !w.title) return;
   const pct = watchPct[w.href] || 0;

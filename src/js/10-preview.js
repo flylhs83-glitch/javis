@@ -1,7 +1,13 @@
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
-function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 250); }
+// v19.1: 결과가 들어오는 중(확인 중)엔 0.8초에 한 번만 다시 그림 (예전: 결과 하나 올 때마다 → 검색 두 번에 56번)
+//   다 들어오면 0.25초 뒤 마지막으로 한 번 더
+function schedulePreview() {
+  const busy = Object.values(resInfo).some(x => x.st === 'wait');
+  if (busy) { if (pvTimer) return; pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 800); return; }
+  clearTimeout(pvTimer); pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 250);
+}
 // v16.0: 🔁 같은 작품 묶기 — 제목이 달라도 같은 품번 + 같은 판(무수정·유출·모자이크 제거·보통)이면 한 카드로
 function sameWorkKey(it) {
   const t = (it.orig || '') + ' ' + it.title, code = findCodes(t)[0];

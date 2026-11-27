@@ -5,6 +5,7 @@
       · 안 본 영상 먼저 · 본 영상·이어보기 위치·취향 학습(90초+)은 평소처럼 남음 (빨리 넘겨도 '안 되는 사이트'로 치지 않음)
    👆 손가락: 영상 왼쪽/오른쪽 두 번 탭 = ∓10초 · 꾹 누르는 동안 2배속 (재생 창·TV 둘 다) */
 const TV_SEG = 90;
+let tvFails = 0;   // v19.1: 못 트는 영상이 이어지면 멈춤 (끝없이 넘기지 않게)
 let tvList = [], tvIdx = 0, tvKeep = false, tvTimer = 0, tvVid = null, tvTok = 0, tvMode = '';   // tvMode 'moments' = ⭐ 명장면만
 
 function tvCards() {
@@ -30,7 +31,10 @@ function tvShow(i) {
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
   watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
-  const v = makeOwnVideo(c, () => { if (my === tvTok) { tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); } });
+  const v = makeOwnVideo(c, () => { if (my !== tvTok) return;
+    if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
+    tvTip('⚠️ 이 영상은 못 틀어요 — 다음으로'); setTimeout(() => my === tvTok && tvShow(tvIdx + 1), 900); });
+  v.addEventListener('playing', () => { tvFails = 0; }, { once: true });
   v.controls = false; tvVid = v;
   v.addEventListener('loadedmetadata', () => {   // 이어보기(15초+ 본 곳)가 있으면 그대로, 없으면 볼만한 곳으로
     if (my !== tvTok) return;

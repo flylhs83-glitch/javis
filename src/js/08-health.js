@@ -209,6 +209,7 @@ function fewVariants() {
 }
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
+let resBarT = 0;
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
@@ -251,7 +252,7 @@ async function checkResults() {
         if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
       } catch { resInfo[u] = { st: 'unk' }; }
       document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
-      renderResBar();
+      clearTimeout(resBarT); resBarT = setTimeout(renderResBar, 300);   // v19.1: 결과마다 말고 몰아서
       schedulePreview();
     }
   };
