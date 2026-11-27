@@ -516,13 +516,16 @@ function quickPicks() {
   const group = (label, list) => {
     const items = list.filter(x => x.kw && !seen.has(x.kw)).slice(0, 8);
     if (!items.length) return;
-    out.push(Object.assign(document.createElement('div'), { className: 'qp-label', textContent: label }));
+    // v19.0: 종류마다 한 줄 (옆으로 밀어 보기) — 줄바꿈으로 쌓이면 검색창 아래가 화면 절반을 덮었음
+    const row = Object.assign(document.createElement('div'), { className: 'qp-row' });
+    row.appendChild(Object.assign(document.createElement('span'), { className: 'qp-tag', textContent: label.split(' ')[0], title: label }));
     for (const x of items) {
       seen.add(x.kw);
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: x.name || x.kw });
       b.addEventListener('click', () => { if (x.combo) applyCombo(x.combo); else $('keyword').value = x.kw; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
-      out.push(b);
+      row.appendChild(b);
     }
+    out.push(row);
   };
   group('💾 내 조합', myCombos.map(c => ({ kw: c.kw, name: c.name, combo: c })));
   group('📌 즐겨찾기', favList.map(k => ({ kw: k })));

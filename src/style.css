@@ -676,3 +676,8 @@
   .rep-row { display: grid; grid-template-columns: 6.5em 1fr 3em; gap: 6px; align-items: center; font-size: 13px; margin: 3px 0; }
   .rep-row i { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
   .rep-row .k { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .rep-row .v { text-align: right; color: #aaa; }
+  /* v19.0: 검색창 아래 빠른 선택(내 조합·즐겨찾기·최근)은 종류마다 한 줄 · 옆으로 밀기 · 작은 칩 */
+  .qp-row { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; align-items: center; scrollbar-width: none; padding: 1px 0; }
+  .qp-row::-webkit-scrollbar { display: none; }
+  .qp-row .qp-tag { flex: 0 0 auto; font-size: 15px; }
+  .suggest .qp-row button { flex: 0 0 auto; white-space: nowrap; padding: 6px 12px; font-size: 14px; min-height: 0; }
