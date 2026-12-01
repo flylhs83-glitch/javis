@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.4'
+SERVER_VERSION = '6.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -74,10 +74,12 @@ def thumb_of(a, keys=THUMB_ATTRS):
 
 
 # 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
-PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url')
+PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url',
+           'data-clip')   # 6.5: YouJizz data-clip
 
 
 _PV_SET = frozenset(PV_KEYS)
+_EPO_PV = re.compile(r'^(https://static-[a-z-]+\.eporner\.com/thumbs/[^?#]*/(\d+))/[^/]+\.jpg', re.I)
 
 
 def pv_of(a):
@@ -250,6 +252,10 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         o = {'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d}
         if it['pv']:
             o['pv'] = https(it['pv'])
+        else:   # 6.5: Eporner는 썸네일 폴더에 '<번호>-preview.mp4'가 있음 (사이트가 마우스 올릴 때 쓰는 주소)
+            m = _EPO_PV.search(o['thumb'])
+            if m:
+                o['pv'] = m.group(1).replace('static-key-cdn', 'static-ca-cdn') + '/' + m.group(2) + '-preview.mp4'
         out.append(o)
         if len(out) >= limit:
             break

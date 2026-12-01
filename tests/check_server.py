@@ -56,6 +56,14 @@ if items:
     eq('http → https', items[1]['href'].startswith('https://'), True)
     eq('제목', items[0]['title'].startswith('First sample clip'), True)
 
+# ── 6.5: 움직이는 미리보기 주소 (YouJizz data-clip · Eporner 썸네일 폴더) ──
+pv = S.extract('<a href="/videos/some-clip-123.html" data-clip="//cdne-mobile.youjizz.com/v/1/abc-clip.mp4?validto=9&amp;hash=x">'
+               '<img src="https://img.youjizz.com/a.jpg" alt="Some sample clip"></a>', 'https://www.youjizz.com/search/x-1.html')
+eq('YouJizz 미리보기', pv and pv[0].get('pv'), 'https://cdne-mobile.youjizz.com/v/1/abc-clip.mp4?validto=9&hash=x')
+pv = S.extract('<div class="mb" data-vp="14817150|0|2"><a href="/video-AbC123/some-title/"><img src="https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/11_240.jpg" alt="Some sample title"></a></div>',
+               'https://www.eporner.com/search/x/')
+eq('Eporner 미리보기', pv and pv[0].get('pv'), 'https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/14817150-preview.mp4')
+
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
 shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
                   {'title': 'bestiality thing', 'thumb': 'https://i/2.jpg', 'href': 'h2'}], 'https://www.xvideos.com')
