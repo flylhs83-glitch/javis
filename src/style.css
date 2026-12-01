@@ -722,3 +722,6 @@
   /* v19.6: ▶ 내 플레이어만 */
   .pv-sites .own-only { font-weight: 700; }
   .pv-sites .own-only.on { background: #ff8a3d; color: #111; border-color: #ff8a3d; }
+  /* v19.7: 🔌 서버 꺼짐 안내 */
+  .srv-down { position: sticky; top: 0; z-index: 9500; padding: 10px 12px; background: #7a1c1c; color: #fff; font-size: 14px; line-height: 1.4; }
+  .srv-down button { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 0; background: #fff; color: #7a1c1c; font-weight: 700; }

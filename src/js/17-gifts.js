@@ -118,3 +118,33 @@ function openReport() {
 }
 function closeReport() { const b = $('reportPop'); if (b) b.remove(); }
 { const ti = $('tasteInfo'); if (ti) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '📊 내 취향 리포트' }); b.addEventListener('click', openReport); ti.after(b); } }
+
+/* ───────── v19.7: 🔌 서버 꺼짐 알림 · 다시 켜지면 알아서 이어짐 ─────────
+   Termux가 꺼지면 예전엔 화면이 그냥 안 되거나 'null에 접근할 수 없습니다' 같은 알 수 없는 오류만 떴음
+   → 20초마다(앱을 볼 때만) + 앱으로 돌아올 때 /info 를 물어봄 · 두 번 연속 안 되면 위에 큰 안내 · 다시 되면 안내를 걷고 못 한 확인을 다시 */
+let srvDown = 0, srvBeat = 0;
+async function srvPing() {
+  if (!RES_OK || document.hidden) return;
+  let ok = false;
+  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 4000); const r = await fetch('/info', { cache: 'no-store', signal: c.signal }); clearTimeout(t); ok = r.ok; } catch {}
+  if (ok) {
+    if (srvDown >= 2) {   // 다시 켜짐
+      const bar = $('srvDownBar'); if (bar) bar.remove();
+      const t = Object.assign(document.createElement('div'), { className: 'pip-toast', textContent: '✅ 자비스 서버가 다시 켜졌어요 — 못 한 확인을 이어서 해요' });
+      document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
+      if ($('english').value.trim()) scheduleCheck();
+    }
+    srvDown = 0; return;
+  }
+  if (++srvDown < 2 || $('srvDownBar')) return;
+  const bar = Object.assign(document.createElement('div'), { id: 'srvDownBar', className: 'srv-down' });
+  const again = Object.assign(document.createElement('button'), { type: 'button', textContent: '다시 확인' });
+  again.addEventListener('click', () => { again.textContent = '확인 중…'; srvPing().then(() => { again.textContent = '다시 확인'; }); });
+  bar.append(Object.assign(document.createElement('b'), { textContent: '⚠️ 자비스 서버가 꺼졌어요' }),
+    Object.assign(document.createElement('span'), { textContent: ' Termux 앱을 열어 서버를 다시 켜 주세요 (폰이 배터리 절약으로 끈 경우가 많아요). 켜지면 이 화면이 알아서 다시 이어져요.' }), again);
+  document.body.prepend(bar);
+}
+if (RES_OK) {
+  srvBeat = setInterval(srvPing, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(srvPing, 300); });
+}
