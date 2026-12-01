@@ -2,7 +2,7 @@
    ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기 · v15.0: 9곳을 '오늘' 주소로)
    ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
    노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
-const TREND_PAGES = {"koreanpornmovie.com": "/", "skbj.tv": "/videos?o=mv&t=t", "redvi89.com": "/bjvideos", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
@@ -100,7 +100,7 @@ async function trendRun() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u)).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', t: Date.now() };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', t: Date.now() };
         if (r.st === 'unk' && r.why === 'blocked') blockedHosts[hostOf(u)] = Date.now();
       } catch { if (resInfo[u] && resInfo[u].re === run) delete resInfo[u].re; else resInfo[u] = { st: 'unk' }; }   // 새로 받기 실패하면 지난번 카드 유지
       schedulePreview();
@@ -116,7 +116,7 @@ function saveTrendCache() {
   const data = {};
   for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
     const r = resInfo[u];
-    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, t: r.t || Date.now() };
+    if (r && r.st === 'yes' && (r.items || []).length && Object.keys(data).length < 60) data[u] = { st: 'yes', n: r.n, items: r.items.slice(0, 24), hid: r.hid || 0, hidk: r.hidk || null, t: r.t || Date.now() };
   }
   if (Object.keys(data).length) try { store.set('ms.trendCache', { at: Date.now(), cond: trendCond(), data }); } catch {}
 }
@@ -202,45 +202,4 @@ function renderResBar() {
       : `🌐 VPN 위치에서 막힌 사이트 ${geo}곳 (Pornhub 계열 등). VPN 국가를 바꾸면 보일 수 있어요.` }) : null;
   box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
   schedulePreview();
-}
-/* ───────── v16.2: 🎤 인기 BJ (한국 칸 위) ─────────
-   빨간비디오 인기 목록 제목('BJ이름 날짜')에서 이름을 모아 칩으로 · 누르면 그 이름으로 한글 사이트 검색 · 6시간마다 새로 */
-const BJ_SRC = 'https://redvi89.com/popular-bjvideos', BJ_MS = 6 * 3600e3;
-let bjTop = store.get('ms.bjTop', { at: 0, names: [] }), bjLoading = false, _bjRow = null;
-function bjNames(items) {
-  const n = new Map();
-  for (const it of items || []) {
-    const m = /^BJ\s*([^\s\[(]+(?:\([^)]*\))?)/i.exec((it.title || '').trim()); if (!m) continue;
-    const name = m[1].replace(/\(.*$/, '').trim(); if (name.length < 2 || name.length > 12) continue;
-    n.set(name, (n.get(name) || 0) + 1);
-  }
-  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 24);
-}
-async function loadBjTop(force = false) {
-  if (!RES_OK || bjLoading || (!force && Date.now() - bjTop.at < BJ_MS && bjTop.names.length)) return;
-  bjLoading = true; drawBjRow();
-  try {
-    const r = await fetch('/check?u=' + encodeURIComponent(BJ_SRC)).then(x => x.json());
-    const names = bjNames(r.items);
-    if (names.length) { bjTop = { at: Date.now(), names }; store.set('ms.bjTop', bjTop); }
-  } catch {}
-  bjLoading = false; drawBjRow();
-}
-function drawBjRow() {
-  if (!_bjRow) return;
-  const kids = [Object.assign(document.createElement('span'), { className: 'h', textContent: '🎤 인기 BJ' })];
-  if (!RES_OK) kids.push(' 자비스 서버로 열었을 때만 보여요');
-  else if (bjLoading && !bjTop.names.length) kids.push(' 불러오는 중…');
-  else if (!bjTop.names.length) kids.push(' 목록을 못 가져왔어요');
-  for (const nm of bjTop.names) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'bj-chip', textContent: nm, title: nm + ' — 한글 사이트에서 이 이름으로 검색' });
-    b.addEventListener('click', () => { $('keyword').value = nm; afterPick(); });
-    kids.push(b);
-  }
-  _bjRow.replaceChildren(...kids);
-}
-function bjRow() {
-  if (!_bjRow) _bjRow = Object.assign(document.createElement('div'), { className: 'bj-row' });
-  drawBjRow(); loadBjTop();
-  return _bjRow;
 }

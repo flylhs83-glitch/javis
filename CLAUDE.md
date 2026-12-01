@@ -21,13 +21,15 @@
 ## 코드 구조·검사·전달
 - `index.html`은 **만들어지는 파일**. 직접 고치지 말고 `src/` 조각을 고친 뒤 `python3 build.py`로 다시 만들고, 둘 다 커밋.
   - 조각 순서는 `src/order.txt`, 조각별 내용은 `README.md`의 표.
+  - **사전 단어는 `src/words.tsv` 한 표** (한 줄 = 한국어 · 영어(`|`로 여러 개) · 일본어 · 중국어 · 태국어 · 베트남어, 탭으로 나눔). `build.py`가 `WORD_ROWS`로 바꿔 넣음. 말을 넣거나 고칠 땐 이 파일만.
   - 모든 조각이 한 스크립트로 이어 붙어 실행됨 (전역 함수·변수 공유, 모듈 아님).
 - `server.py`는 한 파일 유지 (폰 서버 업데이트 방식 때문). 파이썬 표준 라이브러리만.
-- 검사: `sh tests/run_all.sh` (브라우저까지는 `SMOKE=1 sh tests/run_all.sh`). 보내기 전에 전부 통과해야 함.
+- 검사: `sh tests/run_all.sh` (브라우저까지는 `SMOKE=1 sh tests/run_all.sh` — 화면 기능 21가지 `tests/check_ui.js` 포함). 보내기 전에 전부 통과해야 함.
   - 번역을 일부러 바꿨으면 `node tests/check_translate.js --update`로 기준값 갱신.
+  - 사전에 말을 넣으면 일본어·중국어도 같이 (패널 말이면 태국어·베트남어까지). `tests/check_gaps.js`가 지킴 · 이름처럼 그대로 찾는 말만 `tests/gaps_ok.json`.
 - 실측: 서버를 띄워 Playwright로 확인 (스크립트는 scratchpad에 작성, 바깥 사이트는 서버가 받음).
   - `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt JARVIS_PORT=8782 HOME=$PWD python3 -I server.py`
   - 시험 중 바뀐 `codes.json`은 원래대로 되돌림 (`codes.json`·`backups/`는 저장소에 안 올림).
-- GitHub: push·PR마다 `.github/workflows/check.yml`이 `run_all.sh`를 돌림. PR은 초안으로 만들고, 머지는 사용자가 말할 때.
+- GitHub: `.github/workflows/check.yml`이 있지만 저장소 Actions가 꺼져 있어 안 돎 → 로컬 검사가 기준. PR은 초안으로 만들고, 머지는 사용자가 말할 때.
 - 전달: 위 표의 이름으로 복사해서 파일로 보냄. 무엇이 바뀌었는지, 폰에서 할 일을 짧게 같이 알려 줌.
 - 외부 AI 검토용 안내는 `docs/REVIEW_GUIDE.md`.

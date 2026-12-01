@@ -2,6 +2,7 @@ head.html
 style.css
 body.html
 js/01-sites.js
+words.tsv
 js/02-dict-ko.js
 js/03-core.js
 js/04-dict-ja-zh.js
@@ -15,5 +16,7 @@ js/11-player.js
 js/12-extras.js
 js/13-codes.js
 js/14-glossary.js
+js/16-tv.js
+js/17-gifts.js
 js/15-privacy-start.js
 tail.html

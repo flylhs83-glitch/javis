@@ -102,6 +102,12 @@ function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카
   const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets();
   return [...new Set([...urls, ...uncTargets().map(x => x[1])])].reduce((a, u) => a + ((resInfo[u] || {}).hid || 0), 0);
 }
+// v17.0: 🔎 숨김 이유 — 종류별 개수만 (미성년·몰카·동물 · 제목·링크는 안 보여줌 · 서버 5.6부터)
+function hiddenKinds() {
+  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0 };
+  for (const u of new Set([...urls, ...uncTargets().map(x => x[1])])) for (const [n, c] of Object.entries((resInfo[u] || {}).hidk || {})) if (n in k) k[n] += c;
+  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
+}
 function openBanList() {
   $('banBox').open = true;
   setTimeout(() => $('banBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
@@ -189,7 +195,9 @@ let moodAdded = store.get('ms.moodAdded', []);   // 프리셋이 검색창에 �
 function renderMoodBar() {
   const ama = Object.assign(document.createElement('button'), { type: 'button', textContent: '📱 아마추어 위주', className: 'ama' + (amaOn ? ' on' : ''), title: '검색어에 amateur·素人를 붙이고 아마추어 영상을 앞으로 (품번 붙은 JAV 작품은 뒤로)' });
   ama.addEventListener('click', () => { amaOn = !amaOn; store.set('ms.amaOn', amaOn); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });
-  $('moodBar').replaceChildren(ama, ...MOODS.map(m => {
+  const jpu = Object.assign(document.createElement('button'), { type: 'button', textContent: '🇯🇵 일본은 노모만', className: 'ama' + (jpUncOnly ? ' on' : ''), title: '여러 나라 영상과 함께, 일본 영상은 무수정으로 찾아서 섞어 줘요 (JAV 사이트를 無修正로 검색 · 모자이크판은 숨김 · 다른 나라는 그대로)' });
+  jpu.addEventListener('click', () => { jpUncOnly = !jpUncOnly; store.set('ms.jpUncOnly', jpUncOnly); renderMoodBar(); render(); scheduleCheck(); pvSig = ''; renderPreview(); });   // v17.8: 검색어가 바뀌어서 다시 확인
+  $('moodBar').replaceChildren(ama, jpu, ...MOODS.map(m => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.label, className: moodOn === m.id ? 'on' : '' });
     b.addEventListener('click', () => applyMood(m));
     return b;
@@ -387,17 +395,30 @@ document.addEventListener('click', e => {
   if (a.classList.contains('pv-card')) learnFromTitle(a.title);
 });
 // 🖼 미리보기에서 실제로 누른 영상의 제목 → 사전 단어로 바꿔 취향에 반영 ('이런 걸 좋아함')
+// v19.1: 제목 속 사전 말 — 예전엔 제목마다 사전 1,669개를 다 훑음(자비스 TV 순서 매기기 0.5초) → '영어 첫 표현 → 한국어' 표를 한 번 만들고
+//   제목의 1~5단어 묶음만 찾아봄 (결과는 예전과 같음: 사전 순서대로 최대 5개)
+let _enIdx = null, _enIdxOf = null;
+function titleDictWords(title, limit = 5) {
+  const d = fullDict();
+  if (_enIdxOf !== d) {
+    _enIdx = new Map(); _enIdxOf = d; let i = 0;
+    for (const [ko, ens] of Object.entries(d)) {
+      const en = (ens[0] || '').toLowerCase(); i++;
+      if (en.length < 4 || /^[A-Z]/.test(ens[0])) continue;
+      const k = en.split(/\s+/).join(' ');
+      if (!_enIdx.has(k)) _enIdx.set(k, []);
+      _enIdx.get(k).push([i, ko]);
+    }
+  }
+  const w = String(title || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), hit = [];
+  for (let a = 0; a < w.length; a++) for (let n = 1; n <= 5 && a + n <= w.length; n++) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g) hit.push(...g); }
+  return [...new Map(hit.sort((x, y) => x[0] - y[0]).map(x => [x[1], x])).keys()].slice(0, limit);
+}
 function learnFromTitle(title) {
   if (!tasteOn || !title) return;
-  const tt = ' ' + title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
-  let n = 0;
-  for (const [ko, ens] of Object.entries(fullDict())) {
-    const en = (ens[0] || '').toLowerCase();
-    if (en.length < 4 || /^[A-Z]/.test(ens[0]) || !tt.includes(' ' + en + ' ')) continue;
-    bump(taste.words, ko);
-    if (++n >= 5) break;
-  }
-  if (n) { store.set('ms.taste', taste); updateTasteInfo(); }
+  const ws = titleDictWords(title);
+  for (const ko of ws) bump(taste.words, ko);
+  if (ws.length) { store.set('ms.taste', taste); updateTasteInfo(); }
 }
 
 /* ───────── 📌 즐겨찾기 ───────── */
@@ -594,3 +615,12 @@ function renderRelated() {
 }
 
 
+
+// v19.4: 🔄 필터 모두 끄기 (🇯🇵 일본은 노모만 · 노모·流出은 취향이라 그대로)
+function resetFilters() {
+  const m = MOODS.find(x => x.id === moodOn); if (m) applyMood(m);   // 분위기 끄기 (넣었던 말도 뺌)
+  if (amaOn) { amaOn = false; store.set('ms.amaOn', false); }
+  $('fSort').value = 'rel'; $('fDur').value = '0'; $('fHd').checked = false; store.set('ms.filter', curFilter());
+  if (!(hardSet.size === 1 && hardSet.has(0))) setHardSet([0]);
+  renderMoodBar(); convert(); render(); scheduleCheck(); pvSig = ''; renderPreview();
+}

@@ -68,7 +68,7 @@ const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czec
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
-const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !secOpen('javLinks'))
+const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck || (s.lazy && !(typeof pvJp !== 'undefined' && pvJp) && !(typeof jpUncOnly !== 'undefined' && jpUncOnly) && !secOpen('javLinks'))
   || (/ 中文$/.test(s.name) && !(typeof pvCn !== 'undefined' && pvCn) && !secOpen('cnLinks'))
   || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
@@ -167,8 +167,49 @@ function renderHealth(partial, total) {
   box.replaceChildren(...kids);
 }
 setTimeout(() => { renderHealth(); runHealth(); }, 15000);
+// v18.1: 🇰🇷 한국어 사이트는 한글 그대로 찾음 → 질내사정을 골라도 '질싸'·'중출'로 쓴 글은 안 나옴
+//   그래서 같은 뜻 묶음(04 SYN_GROUPS)의 다른 말 최대 2개로 한 번씩 더 찾아 미리보기에 합침 (해외 사이트는 이미 같은 말로 찾아서 안 함)
+function koSynVariants() {
+  const alts = parts.filter(p => HANGUL_RE.test(p.src) && synOf(p.src))
+    .map(p => [p.src, synOf(p.src).filter(w => w !== p.src && !w.includes(' '))]).filter(x => x[1].length);
+  if (!alts.length) return [];
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked, out = [];
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const s of ALL_SITES.filter(s => s.lang === 'ko' && s.search && !isHidden(s) && !isBroken(s))) {
+    const u = siteHref(s, query, ja, nomo);
+    if (!resInfo[u]) continue;
+    const vs = [];
+    for (let k = 0; k < 2; k++) {
+      let v = u, q = HREF_Q.get(u) || '';
+      for (const [src, al] of alts) {
+        if (k >= al.length) continue;
+        const re = new RegExp('(^|=|%20|/|\\+)' + esc(encodeURIComponent(src)) + '(?=%20|&|/|\\+|$)');
+        if (re.test(v)) { v = v.replace(re, '$1' + encodeURIComponent(al[k])); q = q.split(' ').map(t => t === src ? al[k] : t).join(' '); }
+      }
+      if (v !== u && !vs.includes(v)) { vs.push(v); if (q) HREF_Q.set(v, q); }
+    }
+    if (vs.length) out.push([u, vs]);
+  }
+  return out;
+}
+// v18.8: 🌏 나라 사이트(태국·베트남·중화권·필리핀)는 그 나라 말로 찾음 → 결과가 10개 안 되면 '나라 이름 + 영어'로도 한 번 더 찾아 미리보기 뒤에 붙임
+//   (실측: Pornhub 태국 '첫날밤 신부' 태국어 8개 · 영어였을 땐 35개 — 0개가 아니라서 ✂ 줄여 찾기도 안 돌았음)
+const FEW_PRE = { th: 'thai', vi: 'vietnamese', zh: 'chinese', ph: 'pinay' };
+function fewVariants() {
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked, out = [];
+  if (!query || findCodes(query).length) return out;
+  for (const s of ALL_SITES.filter(s => FEW_PRE[s.lang] && s.search && !isHidden(s) && !isBroken(s))) {
+    const u = siteHref(s, query, ja, nomo), info = resInfo[u];
+    if (!info || !(info.st === 'yes' || info.st === 'no') || (info.items || []).length >= 10) continue;
+    const pre = FEW_PRE[s.lang], q = new RegExp('\\b' + pre + '\\b', 'i').test(query) ? query : pre + ' ' + query;
+    const v = s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(q));
+    if (v !== u) { HREF_Q.set(v, q); out.push([u, [v]]); }
+  }
+  return out;
+}
 // 대조용 주소: 같은 사이트에 흔한 단어(sex / セックス)로 검색 → '없음' 판정이 진짜인지 서버가 확인
 const resCtl = {};
+let resBarT = 0;
 function resTargetPairs() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koOnlySite(s)))
@@ -207,19 +248,20 @@ async function checkResults() {
       const u = todo[i++];
       try {
         const r = await fetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || '')).then(x => x.json());
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
       } catch { resInfo[u] = { st: 'unk' }; }
       document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
-      renderResBar();
+      clearTimeout(resBarT); resBarT = setTimeout(renderResBar, 300);   // v19.1: 결과마다 말고 몰아서
       schedulePreview();
     }
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
-  if (run === resRun && hardExtra().length) {
+  const koSyn = run === resRun ? [...koSynVariants(), ...fewVariants()] : [];   // v18.1: 한국어 사이트 같은 뜻 말 · v18.8: 결과 적은 나라 사이트는 영어로도
+  if (run === resRun && (hardExtra().length || koSyn.length)) {
     const extra = [];
-    for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
+    if (hardExtra().length) for (const u of [...new Set([...resTargets(), ...regionSources().map(x => x[2])])]) {
       const q = HREF_Q.get(u), info = resInfo[u];
       if (!q || !info || info.st !== 'yes') continue;
       const enc = encodeURIComponent(q), vs = [];
@@ -232,13 +274,14 @@ async function checkResults() {
       }
       if (vs.length) HARD_VARS.set(u, vs);
     }
+    for (const [u, vs] of koSyn) { HARD_VARS.set(u, [...(HARD_VARS.get(u) || []), ...vs]); for (const v of vs) if (!resInfo[v]) extra.push([v, u]); }
     let k = 0;
     const w2 = async () => {
       while (k < extra.length && run === resRun) {
         const [v, base] = extra[k++];
         try {
           const r = await fetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || '')).then(x => x.json());
-          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, why: r.why || '', alt: r.alt || '' };
+          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
         } catch { resInfo[v] = { st: 'unk' }; }
         schedulePreview();
       }

@@ -31,9 +31,10 @@
 |---|---|
 | `src/head.html` · `style.css` · `body.html` · `tail.html` | 머리말 · 화면 꾸밈 · 화면 뼈대 · 끝 |
 | `src/js/01-sites.js` | 사이트 목록·설명·유료/소리 없음 |
-| `src/js/02-dict-ko.js` | 기본 한글 사전 |
+| `src/words.tsv` | 📖 **사전 한 표** — 한 줄 = 한국어 · 영어(`|`로 여러 개) · 일본어 · 중국어 · 태국어 · 베트남어 (탭으로 나눔 · build.py가 `WORD_ROWS`로 바꿔 넣음) |
+| `src/js/02-dict-ko.js` | 표에서 기본 한글 사전(영어) 만들기 |
 | `src/js/03-core.js` | 저장소·버전·배우 사전·한글→영어·명령어·조합 규칙 |
-| `src/js/04-dict-ja-zh.js` | 일본어·중국어 등 나라별 사전 |
+| `src/js/04-dict-ja-zh.js` | 표에서 나라별 사전(일·중·태·베) 만들기 · 현지어(이탈리아·브라질 등) · 같은 뜻 묶음 |
 | `src/js/05-query.js` | 품번 인식·동의어 칩·주소/링크·필터·검색어 만들기·사이트 버튼 |
 | `src/js/06-ui.js` | 주소 점검·임베드 플레이어·상태 표시·내 사전·미러·이벤트·검색 실행 |
 | `src/js/07-panel.js` | 단어 패널·조합·문장·자동완성·음성·최근 검색 |
@@ -44,6 +45,8 @@
 | `src/js/12-extras.js` | 거르는 말 목록·아래 탭·기분·창의 모드·취향·즐겨찾기·내 조합 |
 | `src/js/13-codes.js` | 🗂 품번 모음 |
 | `src/js/14-glossary.js` | 📚 용어 백과사전 |
+| `src/js/16-tv.js` | 📺 자비스 TV (볼만한 곳부터 · 밀어서 다음) · 👆 손가락 조작 (두 번 탭 ∓10초 · 꾹 2배) |
+| `src/js/17-gifts.js` | 🧠 본 만큼 취향 배우기 · 🔔 즐겨찾기 새 영상 · 🎞 장면 6컷(꾹) · 😴 잠자기 타이머 · 📊 내 취향 리포트 |
 | `src/js/15-privacy-start.js` | 기록 지우기·잠금·숨기기·백업·시작 |
 
 순서는 `src/order.txt`. 조각은 그냥 이어 붙이기만 해서 전부 한 스크립트로 돌아가요 (조각끼리 함수·변수를 그대로 같이 씀).
@@ -61,6 +64,8 @@ python3 tests/check_server.py       # 서버: 품번 정리·허용 주소·카�
 node tests/check_syntax.js          # 스크립트 문법 (틀리면 src/ 어느 파일 몇째 줄인지 알려줌)
 node tests/smoke.js                 # 서버를 잠깐 띄워 화면을 열고 오류 없이 그려지는지 (Playwright 필요)
 node tests/check_translate.js      # 번역 회귀 (기존 단어 번역이 바뀌었는지)
+node tests/check_gaps.js           # 사전 구멍 (새 말에 일본어·중국어·태국어·베트남어가 빠졌는지)
+node tests/check_ui.js             # 화면 기능 (브라우저 · 가짜 영상으로 재생·속도·큰 화면·손가락·TV·4분할·내 플레이어만·패널·필터·위장 21가지)
 python3 tests/check_filter.py       # 거르는 말이 합의 목록 그대로인지
 node tests/check_codes.js          # 품번 검색 규칙 (정확한 품번 · 무수정 제작사 예외 · 노모·流出·모자이크 제거 표시)
 ```

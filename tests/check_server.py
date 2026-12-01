@@ -60,6 +60,9 @@ if items:
 shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
                   {'title': 'bestiality thing', 'thumb': 'https://i/2.jpg', 'href': 'h2'}], 'https://www.xvideos.com')
 eq('거르는 말 적용', [x['href'] for x in shown], ['h1'])
+S.screen([{'title': 'a hidden cam b', 'thumb': 'https://i/3.jpg', 'href': 'h3'}, {'title': 'bestiality x', 'thumb': 'https://i/4.jpg', 'href': 'h4'},
+          {'title': 'loli cosplay', 'thumb': 'https://i/5.jpg', 'href': 'h5'}, {'title': 'ok', 'thumb': 'https://i/6.jpg', 'href': 'h6'}], 'kind-test')
+eq('숨김 이유 종류별', S._last_hidkind.get('kind-test'), {'cam': 1, 'animal': 1, 'minor': 1})
 
 # ── 품번 모음: 같은 품번 하나로 합치기 · 거르는 말 걸린 글은 안 보냄 ──
 d = {'accounts': ['a', 'b'], 'at': 0, 'kinds': {}, 'items': [
@@ -105,6 +108,14 @@ try:
     eq('모르는 곳 영상 주소', bool(out.get('src')), False)
 except Exception as e:
     bad.append(f'video_src 예외: {e}')
+
+# ── 5.9: 영상 중계는 정해진 곳 + 서버가 직접 풀어 준 곳만 ──
+eq('중계: 정해진 곳', S.vproxy_ok('ev-ph.ypncdn.com'), True)
+eq('중계: 모르는 곳은 막음', S.vproxy_ok('evil.example.com'), False)
+S._vproxy_dyn['cdn.example-kvs.com'] = S.time.time()
+eq('중계: 서버가 푼 곳은 허락', S.vproxy_ok('cdn.example-kvs.com'), True)
+S._vproxy_dyn['old.example-kvs.com'] = S.time.time() - 11000
+eq('중계: 3시간 지나면 막음', S.vproxy_ok('old.example-kvs.com'), False)
 
 # ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
 import json, tempfile, time as _t

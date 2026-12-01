@@ -388,7 +388,7 @@ let uncBlocked = false;   // MissAV가 서버 확인을 막으면 true (앱을 �
 function uncTargets() {
   if (uncBlocked) return [];
   const ja = jaQuery();
-  if (!$('nomo').checked || !ja) return [];
+  if ((!$('nomo').checked && !jpUncOnly) || !ja) return [];   // v17.8: 일본은 노모만이어도 무수정 제작사 칸까지
   const miss = ALL_SITES.find(s => s.name === 'MissAV');
   if (!miss) return [];
   const studioJa = UNC_STUDIOS.map(x => x[1]);
@@ -497,6 +497,9 @@ function koQuery() {
 
 // 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
 function siteHref(site, query, ja, nomo) {
+  const jpU = jpUncOnly && JAV_SITE_NAMES.has(site.name) && !PAID.has(site.name);   // v17.8: 🇯🇵 일본은 노모만 → JAV 스트리밍은 전부 無修正로 찾기
+  if (jpU) nomo = true;
+  const javLike = site.jav || jpU;
   const base = baseOf(site);
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
   if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
@@ -518,8 +521,8 @@ function siteHref(site, query, ja, nomo) {
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
   else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
-  else if (site.lang === 'ja' && ja) q = site.jav ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
-  else if (site.jav && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
+  else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
+  else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
   if ($('leakOn') && $('leakOn').checked && site.lang === 'ja' && !PAID.has(site.name)) {
     const leakJa = '流出';
     if (q && !q.includes(leakJa)) q = leakJa + ' ' + q;
@@ -608,6 +611,9 @@ function render() {
       `⚙ 필터 적용: 전부 ${nFull}곳 · 일부 ${nPart}곳 · 미적용 ${nNone}곳 (버튼 왼쪽 위 표시)` +
       (F.dur === -3 ? ' · 3분 이하는 XVideos·XXXBunker만 정확, 나머지는 10분 이하로 대체 — 짧은 클립은 숏폼 섹션의 FikFap도 추천' : '');
   } else $('filterNote').textContent = '';
+  // v19.4: 🔄 필터 모두 끄기 — 정렬·길이·HD · 분위기(풀영상 등) · 아마추어 위주 · 강도가 켜져 있으면 한 번에 (결과가 확 줄어드는 원인)
+  try { const on = [F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', !(hardSet.size === 1 && hardSet.has(0)) && '강도'].filter(Boolean);
+    if (on.length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary f-reset', textContent: `🔄 필터 모두 끄기 (${on.join('·')})` }); b.addEventListener('click', resetFilters); $('filterNote').append(' ', b); } } catch {}   // 처음 그릴 땐 강도·분위기 값이 아직 없을 수 있음
   renderFilterTable(F);
   renderTasteBar();
   renderSeqBar();
@@ -678,7 +684,6 @@ function render() {
     } }));
     if (id === 'storyLinks') box.appendChild(storyCatRow());
     if (id === 'javLinks') box.appendChild(javHelpBox(query, ja));
-    if (id === 'krLinks') box.insertBefore(bjRow(), box.children[1] || null);   // v16.2: 🎤 인기 BJ
     sortByRes(box);
   }
   $('trendBtn').hidden = !!$('keyword').value.trim();   // 검색어가 있으면 숨김

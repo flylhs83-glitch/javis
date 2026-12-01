@@ -1,7 +1,13 @@
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
    사이트를 번갈아 섞어서 보여주고, 여러 사이트에 같은 제목이 있으면 하나로 묶음 */
-function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 250); }
+// v19.1: 결과가 들어오는 중(확인 중)엔 0.8초에 한 번만 다시 그림 (예전: 결과 하나 올 때마다 → 검색 두 번에 56번)
+//   다 들어오면 0.25초 뒤 마지막으로 한 번 더
+function schedulePreview() {
+  const busy = Object.values(resInfo).some(x => x.st === 'wait');
+  if (busy) { if (pvTimer) return; pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 800); return; }
+  clearTimeout(pvTimer); pvTimer = setTimeout(() => { pvTimer = 0; renderPreview(); }, 250);
+}
 // v16.0: 🔁 같은 작품 묶기 — 제목이 달라도 같은 품번 + 같은 판(무수정·유출·모자이크 제거·보통)이면 한 카드로
 function sameWorkKey(it) {
   const t = (it.orig || '') + ' ' + it.title, code = findCodes(t)[0];
@@ -42,6 +48,10 @@ const HARD_VARS = new Map();   // 기본 검색 주소 → [하드 주소, 극�
 function hardWrap(q, site) { return hardWrapLv(q, site, hardBase()); }
 // v15.7: 📱 아마추어 위주 — 검색어에 amateur / 素人 를 붙이고, 미리보기는 아마추어 표시·아마추어 칸 사이트 먼저 · 품번 붙은 JAV 작품은 뒤로
 let amaOn = store.get('ms.amaOn', false);
+// v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
+let jpHid = 0;   // jpUncOnly · JAV_SITE_NAMES 는 03-core.js (주소 만들 때 먼저 필요)
+const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
+const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
 const JAV_CODE_TITLE = /\b[A-Z]{2,6}-\d{3,5}\b/;
 const AMA_SITES = new Set((SITES.amateurLinks || []).map(s => s.name));
@@ -285,6 +295,11 @@ function previewData() {
     const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
     const r = cards.map((c, i) => [c, sc(c), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); cards.length = 0; cards.push(...r);
   }
+  jpHid = 0;
+  if (jpUncOnly && !findCodes($('keyword').value).length) {   // 품번 검색은 원래 노모·流出 규칙이 따로 있음
+    const keepC = cards.filter(c => !isJpCard(c) || isUncCard(c)); jpHid = cards.length - keepC.length;
+    cards.length = 0; cards.push(...keepC);
+  }
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
@@ -424,8 +439,9 @@ function pvCard(c, label) {
     th.appendChild(mb);
   }
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
-  if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: '✓ 봄' })); }
-  if (toEmbed(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
+  if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: (watchPct[c.href] >= 95 ? '✓ 다 봄' : watchPct[c.href] >= 3 ? `✓ ${watchPct[c.href]}%` : '✓ 봄') })); }
+  if (watchPct[c.href] >= 3) { const bar = Object.assign(document.createElement('span'), { className: 'pv-prog', title: `${watchPct[c.href]}%까지 봤어요` }); bar.appendChild(Object.assign(document.createElement('i'), { style: `width:${watchPct[c.href]}%` })); th.appendChild(bar); }   // v18.2: 📊 본 만큼 막대
+  if (canPlayIn(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));
   else th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-out', textContent: '↗ 사이트', title: '이 사이트는 앱 안 재생이 안 돼서 사이트로 열려요' }));
   const heart = Object.assign(document.createElement('span'), { className: 'pv-heart' + (window.__watchHas && window.__watchHas(c.href) ? ' on' : ''), textContent: '♥', title: '찜하기 (📼 나중에 볼 목록)' });
   heart.setAttribute('role', 'button');
@@ -486,7 +502,8 @@ function markSeen(href) {
 const ovPush = name => { try { if (!history.state || history.state.jv !== name) history.pushState({ jv: name }, ''); } catch {} };
 const ovPop = name => { try { if (history.state && history.state.jv === name) history.back(); } catch {} };
 window.addEventListener('popstate', () => {
-  if ($('pvModal')) closePvModal(true);
+  if ($('tvMode')) closeTv(true);   // v18.6: 📺 TV
+  else if ($('pvModal')) closePvModal(true);
   else if (!$('wordPanel').hidden) closeSheet(false, true);
 });
 /* ───────── v12.0: 재생 창에서 배우기 ─────────
@@ -503,6 +520,7 @@ function finishWatch() {
   const w = watchNow; watchNow = null;
   if (!w) return;
   const sec = (Date.now() - w.t) / 1000;
+  learnByWatch(w, sec);   // v18.9: 🧠 끝까지 본 영상 · TV에서 바로 넘긴 영상 (17-gifts)
   if (sec >= 90 && tasteOn) {
     learnFromTitle(w.title); learnFromTitle(w.title);
     const h = new Date().getHours(), e = taste.hours = taste.hours || {};
@@ -572,7 +590,7 @@ function renderRecent() {
     const a = Object.assign(document.createElement('a'), { href: r.href, className: 'recent-row', target: '_blank', rel: 'noopener noreferrer' });
     const when = new Date(r.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     a.append(Object.assign(document.createElement('b'), { textContent: r.title }), Object.assign(document.createElement('span'), { textContent: [r.dur && '⏱ ' + r.dur, r.label || r.site, when].filter(Boolean).join(' · ') }));
-    a.addEventListener('click', e => { if (!toEmbed(r.href)) return; e.preventDefault(); pvList = recentWatch.map(x => ({ ...x, sites: [x.label || x.site] })); openPvModal(i); });
+    a.addEventListener('click', e => { if (!canPlayIn(r.href)) return; e.preventDefault(); pvList = recentWatch.map(x => ({ ...x, sites: [x.label || x.site] })); openPvModal(i); });
     return a;
   }));
 }

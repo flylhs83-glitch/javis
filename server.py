@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '5.6'
+SERVER_VERSION = '6.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -296,10 +296,6 @@ def fill_durations(html_text, items):
 
 # 미리보기에 보여주지 않을 제목 — 영상 자체가 범죄일 수 있는 것만
 # 2.7 (사용자와 합의): 몰카·동물은 언어마다 대표 용어 1개 · 미성년은 나이·학년을 콕 집는 말 그대로
-# 필터 해제됨 (사용자 요청)
-HIDE_TITLE = re.compile(r'(?!x)x', re.I)
-
-"""
 HIDE_TITLE = re.compile(
     # 미성년 (영어·일본어·중국어·태국어·베트남어)
     r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
@@ -313,7 +309,6 @@ HIDE_TITLE = re.compile(
     r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
     # 동물: 언어마다 1개
     r'|\bbestiality\b|獣姦|兽交', re.I)
-"""
 LIMIT = int(os.environ.get('JARVIS_LIMIT', '60'))   # 3.0: 사이트마다 미리보기 카드 최대 수 (예전 24)
 _thumbs = {}   # 미리보기로 내보낸 썸네일 주소 → 원래 사이트 (이 목록에 있는 것만 /img 로 대신 받아줌)
 
@@ -356,20 +351,34 @@ def preview_items(html_text, base):
     return screen(items, base)
 
 
+# 5.6: 🔎 숨김 이유 — 걸린 말이 어느 종류인지만 셈 (제목·링크는 화면에 안 보냄 · 거르는 말 목록은 그대로)
+_HID_CAM = re.compile(r'hidden ?cams?|盗撮|偷拍|แอบถ่าย|quay lén|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера', re.I)
+_HID_ANIMAL = re.compile(r'bestiality|獣姦|兽交', re.I)
+_last_hidkind = {}   # 검색 주소 → {'minor': n, 'cam': n, 'animal': n}
+
+
+def hid_kind(m):
+    w = m.group(0)
+    return 'cam' if _HID_CAM.search(w) else 'animal' if _HID_ANIMAL.search(w) else 'minor'
+
+
 def screen(items, base):
     # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
-    out, hidden = [], 0
+    out, hidden, kinds = [], 0, {}
     for it in items:
-        if HIDE_TITLE.search(it['title']):
+        m = HIDE_TITLE.search(it['title'])
+        if m:
             hidden += 1
+            k = hid_kind(m); kinds[k] = kinds.get(k, 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)
     if len(_thumbs) > 30000:
         _thumbs.clear()
     _last_hidden[base] = hidden
+    _last_hidkind[base] = kinds
     if len(_last_hidden) > 2000:
-        _last_hidden.clear()
+        _last_hidden.clear(); _last_hidkind.clear()
     return out[:LIMIT]
 
 
@@ -871,7 +880,7 @@ def judge_txxx(url):
         items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
                       'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
     items = screen(items, url)
-    return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0)}
+    return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
 def judge(url, lang=None):
@@ -898,8 +907,9 @@ def judge(url, lang=None):
         return {'st': 'no', 'why': 'text'}
     items = preview_items(html, final or url)
     hid = _last_hidden.get(final or url, 0)
+    hidk = _last_hidkind.get(final or url, {})
     if len(items) >= 3:
-        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': hid}
+        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': hid, 'hidk': hidk}
     links = {m for m in ITEM.findall(body) if m.split('?')[0] != q.path}
     n = max(len(links), len(items))
     # 앱처럼 화면을 자바스크립트로 그리는 사이트는 HTML에 링크가 없음
@@ -1357,10 +1367,122 @@ def codes_loop():
 SRC_RULES = [
     (re.compile(r'(?:^|\.)(?:xvideos|xnxx)\.[a-z]+$'), [('mp4', re.compile(r"setVideoUrlHigh\('([^']+)'")), ('mp4', re.compile(r"setVideoUrlLow\('([^']+)'")), ('hls', re.compile(r"setVideoHLS\('([^']+)'"))]),
     (re.compile(r'(?:^|\.)xhamster\.[a-z]+$'), [('hls', re.compile(r'"(https?:[^"]+\.m3u8[^"]*)"'))]),
-    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)(?:redtube|youporn|tube8|thumbzilla)\.[a-z]+$'), [('phmp4', re.compile(r'"videoUrl"\s*:\s*"([^"]*/media/mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)eporner\.[a-z]+$'), [('epo', re.compile(r'(/dload/[A-Za-z0-9]+/(\d+)/[^"\'\s<>]+?-\d+p\.mp4)'))]),   # 5.7: 다운로드 주소(→ 영상 서버로 넘겨줌) · av1은 폰에서 안 될 수 있어서 뺌
     (re.compile(r'(?:^|\.)tnaflix\.[a-z]+$'), [('tna', re.compile(r'(https?://[^"\'\s]+-(?:720|480|360)p\.mp4[^"\'\s]*)'))]),
+    # 5.9: YouJizz(화질 목록) · PornOne(<source>) · KVS 계열(get_file → 쿠키가 있어야 진짜 파일 주소로 넘겨줌 → 서버가 풀어 줌)
+    (re.compile(r'(?:^|\.)youjizz\.com$'), [('yj', re.compile(r'"filename"\s*:\s*"(//(?![^"]*/_hls/)[^"]+?-\d+-(\d+)-\d+-h264\.mp4[^"]*)"'))]),   # _hls(조각 방식)는 빼고 mp4만
+    (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
+    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)$'), [('txxx', None)]),
+    # 6.1: 페이지에 파일 주소가 그대로 있는 곳 (pg = 서버 중계 · hls = 바로) · 실측으로 뺀 곳: JavDock(10초 맛보기만) · AV01(조각 막힘)
+    (re.compile(r'(?:^|\.)porndroids\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.porndroids\.com/[^"]+?\.mp4[^"]*)"'))]),   # 6.2
+    (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
+    (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
+    (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+_vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
+
+
+def vproxy_ok(host):
+    t = _vproxy_dyn.get(host)
+    return bool(VPROXY_HOSTS.search(host)) or (t is not None and time.time() - t < 10800)
+
+
+def vp(u, page):   # 우리 서버를 거치는 주소 (같은 곳이라 소리 분석도 됨)
+    sp = urlsplit(page)
+    return '/vproxy?u=' + urllib.parse.quote(u, safe='') + '&r=' + urllib.parse.quote(f'{sp.scheme}://{sp.hostname}/', safe='')
+
+
+_KVS_Q = re.compile(r"video_(?:alt_)?url\d?\s*:\s*'([^']+)'\s*,\s*video_(?:alt_)?url\d?_text\s*:\s*'(\d+)p")
+_KVS_SRC = re.compile(r'<source[^>]+src="([^"]*/get_file/[^"]+)"[^>]*(?:title|label)="(\d+)p')
+_KVS_ANY = re.compile(r"video_url\s*:\s*'(https?://[^']*/get_file/[^']+)'")
+
+
+def kvs_src(url):
+    # 페이지를 쿠키와 함께 받고 → 720p 이하 중 가장 큰 get_file → 쿠키+Referer로 물어서 넘겨주는 진짜 주소(영상 서버)를 받음
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    r = op.open(urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.8'}), timeout=20)
+    h = r.read(3_000_000).decode('utf-8', 'ignore')
+    cands = [(int(q), u) for u, q in _KVS_Q.findall(h) + _KVS_SRC.findall(h) if '/get_file/' in u]
+    if not cands:
+        cands = [(480, u) for u in _KVS_ANY.findall(h)]
+    if not cands:
+        return {'st': 'no'}
+    q = max([x for x, _ in cands if x <= 720] or [min(x for x, _ in cands)])
+    gf = urljoin(url, next(u for x, u in cands if x == q).replace('&amp;', '&'))
+    if not kvs_resolve(gf, cj, url):
+        return {'st': 'no'}
+    # 영상 서버 주소는 몇 번만 쓸 수 있는 곳이 있어서(XGroovy limit=2) → 재생·이동 요청마다 서버가 새로 받아 옴
+    kid = format(abs(hash((url, time.time()))) % (1 << 48), 'x')
+    _kvs_sess[kid] = (gf, cj, url, time.time())
+    while len(_kvs_sess) > 60:
+        _kvs_sess.popitem(last=False)
+    return {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?k=' + kid}
+
+
+_TXXX_ALPHA = 'АВСDЕFGHIJKLМNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,~'   # 앞 몇 글자는 러시아 글자(А·В·С·Е·М)
+_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/='
+
+
+def txxx_dec(s):
+    import base64
+    s = ''.join(_B64[_TXXX_ALPHA.index(c)] if c in _TXXX_ALPHA else c for c in s)
+    return base64.b64decode(s + '=' * (-len(s) % 4)).decode('utf-8', 'ignore')
+
+
+def txxx_src(url):
+    import http.cookiejar
+    sp = urlsplit(url)
+    m = re.search(r'/videos/(\d+)/', sp.path)
+    if not m:
+        return {'st': 'no'}
+    api = f'https://{sp.hostname}/api/videofile.php?video_id={m.group(1)}&lifetime=8640000'
+    r = urllib.request.urlopen(urllib.request.Request(api, headers={'User-Agent': UA, 'Referer': url}), timeout=20)
+    lst = json.loads(r.read(200_000).decode('utf-8', 'ignore'))
+    if not isinstance(lst, list) or not lst:
+        return {'st': 'no'}
+    pick = next((x for x in lst if 'hq' in str(x.get('format'))), lst[0])   # _hq.mp4 = 720p 쪽 (없으면 첫 것)
+    path = txxx_dec(pick.get('video_url', ''))
+    gf = urljoin(url, path)
+    cj = http.cookiejar.CookieJar()
+    if not gf.startswith('https://') or not kvs_resolve(gf, cj, url):
+        return {'st': 'no'}
+    kid = format(abs(hash((url, time.time()))) % (1 << 48), 'x')
+    _kvs_sess[kid] = (gf, cj, url, time.time())
+    while len(_kvs_sess) > 60:
+        _kvs_sess.popitem(last=False)
+    return {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?k=' + kid}
+
+
+_kvs_sess = OrderedDict()   # 5.9: 재생 중인 KVS 영상 → (get_file 주소, 쿠키, 페이지, 시각)
+
+
+class _KvsNoRedir(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠키+Referer가 있어야 넘겨줌)
+    op2 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), _KvsNoRedir)
+    try:
+        r2 = op2.open(urllib.request.Request(gf, headers={'User-Agent': UA, 'Referer': page, 'Range': 'bytes=0-0'}), timeout=20)
+        ok = r2.status in (200, 206) and 'video' in (r2.headers.get('Content-Type') or '') + 'video/mp4' * gf.split('?')[0].rstrip('/').endswith('.mp4')
+        r2.close()
+        # 6.2: 넘겨주지 않고 바로 주는 곳(XAsiat)은 쿠키가 있어야 받음 → 서버가 그 쿠키로 직접 받아 중계
+        return ('cookie', gf) if ok else None
+    except urllib.error.HTTPError as e:
+        loc = e.headers.get('Location')
+        if e.code not in (301, 302, 303, 307) or not loc:
+            return None
+    loc = urljoin(gf, loc)
+    return loc if loc.startswith('https://') else None
+_EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
+_XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
 
@@ -1372,21 +1494,54 @@ def video_src(url):
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
+    if rules[0][0] in ('kvs', 'txxx'):
+        try:
+            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url)
+        except Exception:
+            out = {'st': 'err'}
+        if out.get('st') == 'ok':
+            _src_cache[url] = (time.time(), out)
+        return out
     try:
         code, html_, _ = fetch(url)
     except Exception:
         return {'st': 'err'}
     out = {'st': 'no'}
     for kind, rx in rules:
+        if kind in ('yj', 'src'):   # 5.9: (주소, 화질) 목록 → 720 이하 중 가장 큰 것 → 서버 중계
+            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/'))}
+            if cands:
+                q = max([x for x in cands if x <= 720] or [min(cands)])
+                u2 = cands[q]
+                _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+                out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+                break
+            continue
+        if kind == 'epo':   # 720p 이하 중 가장 큰 것 (없으면 가장 작은 것)
+            cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
+            if cands:
+                q = max([x for x in cands if x <= 720] or [min(cands)])
+                # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
+                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
+                th = [[int(t_), u_] for t_, u_ in _EPO_THUMBS.findall(html_)][:40]   # 6.3: 장면 사진 (시간 · 사진) — 영상을 안 받고 바로
+                if th:
+                    out['thumbs'] = th
+                break
+            continue
         if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
             cands = sorted({x.replace('&amp;', '&') for x in rx.findall(html_)}, key=lambda x: -int(re.search(r'-(\d+)p\.mp4', x).group(1)))
             if cands:
                 out = {'st': 'ok', 'kind': 'mp4', 'src': cands[0]}
                 break
             continue
-        m = rx.search(html_.replace('\\/', '/'))
+        m = rx.search(html_.replace('\\/', '/').replace('\\u0026', '&').replace('&amp;', '&'))
         if not m:
             continue
+        if kind == 'pg':   # 6.1: 그 파일을 서버가 중계 (Referer 필요한 곳 · 같은 곳이라 소리 분석도 됨)
+            u2 = urllib.parse.quote(m.group(1), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도
+            _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+            out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+            break
         if kind == 'phmp4':   # 화질 목록(JSON) → 720p 이하 중 가장 큰 것 → 서버 중계 주소
             try:
                 c2, body, _ = fetch(urljoin(url, m.group(1)))
@@ -1399,6 +1554,9 @@ def video_src(url):
                 out = {'st': 'no'}
             break
         out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        sp_ = _XV_SPRITE.search(html_)   # 6.3: XVideos·XNXX 장면 묶음 사진 (10×10 = 영상 전체를 100장)
+        if sp_:
+            out['sprite'] = {'url': sp_.group(1), 'cols': 10, 'rows': 10}
         break
     _src_cache[url] = (time.time(), out)
     while len(_src_cache) > 200:
@@ -1622,8 +1780,23 @@ class Handler(SimpleHTTPRequestHandler):
 
     def vproxy(self, qs):
         u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
+        kid = (qs.get('k') or [''])[0]
+        if kid:   # 5.9: KVS — 요청마다 새 영상 서버 주소
+            ss = _kvs_sess.get(kid)
+            if not ss or time.time() - ss[3] > 10800:
+                self.send_error(410); return
+            try:
+                u = kvs_resolve(ss[0], ss[1], ss[2])
+            except Exception:
+                u = None
+            if not u:
+                self.send_error(502); return
+            if isinstance(u, tuple):   # 6.2: 쿠키로 바로 받는 곳
+                self.vproxy_cookie(u[1], ss[1], ss[2]); return
+            _vproxy_dyn[(urlsplit(u).hostname or '').lower()] = time.time()
+            sp0 = urlsplit(ss[2]); ref = f'{sp0.scheme}://{sp0.hostname}/'
         sp = urlsplit(u)
-        if sp.scheme != 'https' or not VPROXY_HOSTS.search(sp.hostname or '') or not re.match(r'^https://[a-z0-9.-]+/$', ref):
+        if sp.scheme != 'https' or not vproxy_ok((sp.hostname or '').lower()) or not re.match(r'^https://[a-z0-9.-]+/$', ref):
             self.send_error(403); return
         hdr = {'User-Agent': UA, 'Referer': ref}
         if self.headers.get('Range'):
@@ -1637,7 +1810,39 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(r.status)
         for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
             if r.headers.get(k):
+                v = r.headers[k]
+                if k == 'Content-Type' and 'octet-stream' in v and '.mp4' in urlsplit(r.geturl()).path:
+                    v = 'video/mp4'   # 5.8: Eporner는 파일 받기용 형식으로 줘서 영상으로 바꿔 알려줌
+                self.send_header(k, v)
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except Exception:
+            pass
+        finally:
+            r.close()
+
+    def vproxy_cookie(self, u, cj, page):   # 6.2: 쿠키·Referer를 붙여 그대로 중계 (XAsiat처럼 get_file이 바로 영상을 줌)
+        hdr = {'User-Agent': UA, 'Referer': page}
+        if self.headers.get('Range'):
+            hdr['Range'] = self.headers['Range']
+        try:
+            r = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj)).open(urllib.request.Request(u, headers=hdr), timeout=20)
+        except urllib.error.HTTPError as e:
+            self.send_error(e.code); return
+        except Exception:
+            self.send_error(502); return
+        self.send_response(r.status)
+        for k in ('Content-Length', 'Content-Range', 'Accept-Ranges'):
+            if r.headers.get(k):
                 self.send_header(k, r.headers[k])
+        ct = r.headers.get('Content-Type') or ''
+        self.send_header('Content-Type', ct if ct.startswith('video/') else 'video/mp4')
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         try:

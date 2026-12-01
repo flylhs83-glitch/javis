@@ -1,0 +1,114 @@
+// 화면 기능 검사 (브라우저): 재생 화면 · 속도 · 큰 화면 · 손가락 조작 · 자비스 TV · 4분할 · 내 플레이어만 · 기본 보기 · 필터 모두 끄기 · 위장 화면
+//   node tests/check_ui.js     (Playwright·Chromium 필요 · 약 30초 · SMOKE=1 sh tests/run_all.sh 에 들어 있음)
+//   바깥 사이트에는 접속 안 함: 영상 파일 주소(/src)는 가짜로 답하고, 1분짜리 시험 소리(wav)를 영상 대신 틈
+const { spawn } = require('child_process');
+const path = require('path'), fs = require('fs'), os = require('os');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..');
+const PORT = 8890 + Math.floor(Math.random() * 100);
+
+function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초 조용
+  const n = sec * rate, buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round((i < 40 * rate ? 8000 : 20) * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+  return buf;
+}
+
+(async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-ui-'));
+  fs.copyFileSync(path.join(ROOT, 'server.py'), path.join(tmp, 'server.py'));
+  fs.copyFileSync(path.join(ROOT, 'index.html'), path.join(tmp, 'index.html'));
+  const srv = spawn('python3', ['-I', 'server.py'], { cwd: tmp, env: { ...process.env, JARVIS_PORT: String(PORT), HOME: tmp }, stdio: 'ignore' });
+  const bad = [], ok = [];
+  const check = (name, cond, got) => { (cond ? ok : bad).push(name + (cond ? '' : ` (${JSON.stringify(got)})`)); };
+  let b;
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/info`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
+    b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+    const p = await b.newPage({ viewport: { width: 412, height: 900 }, hasTouch: true });
+    p.on('pageerror', e => bad.push('스크립트 오류: ' + e.message));
+    const W = wav();
+    await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, x => x.abort());
+    await p.route(/\/src\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ st: 'ok', kind: 'mp4', src: '/t.wav' }) }));
+    await p.route(/\/t\.wav/, x => {   // 시간 이동이 되게 Range 지원
+      const m = /bytes=(\d+)-(\d*)/.exec(x.request().headers().range || '');
+      if (!m) return x.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes' }, body: W });
+      const a = +m[1], e = m[2] ? +m[2] : W.length - 1;
+      x.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${W.length}` }, body: W.subarray(a, e + 1) });
+    });
+    await p.addInitScript(() => { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); });
+    await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
+    const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
+    const waitPlay = async sel => { for (let i = 0; i < 30; i++) { if (await p.evaluate(s => { const v = document.querySelector(s); return !!v && v.readyState >= 3 && v.duration > 50; }, sel)) return true; await p.waitForTimeout(300); } return false; };
+
+    // ── 재생 화면 ──
+    await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
+    check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));
+    const order = await p.evaluate(() => [...$('pvModal').children].map(e => e.className.split(' ')[0] || e.tagName).join(' '));
+    check('재생 화면: 조작 줄·장면·더보기 순서', /player pvm-ctl .*pvm-scenes pvm-row pvm-more/.test(order), order);
+    await p.evaluate(() => [...document.querySelectorAll('#pvModal .pvm-ctl .spd-row button')].find(x => x.textContent === '4배').click());
+    check('속도: 4배', await p.evaluate(() => document.querySelector('#pvModal video').playbackRate) === 4);
+    check('속도: ⚡ 표시', await p.evaluate(() => { const s = document.querySelector('#pvModal .spd-badge'); return !!s && !s.hidden && s.textContent; }) === '⚡4배');
+    await p.evaluate(() => [...document.querySelectorAll('#pvModal .pvm-ctl .spd-row button')].find(x => x.textContent === '1배').click());
+    const vb = await (await p.$('#pvModal video')).boundingBox();
+    await p.evaluate(() => { const v = document.querySelector('#pvModal video'); v.currentTime = 10; });
+    await p.waitForTimeout(300);
+    await p.mouse.click(vb.x + vb.width * 0.85, vb.y + vb.height * 0.3); await p.waitForTimeout(80); await p.mouse.click(vb.x + vb.width * 0.85, vb.y + vb.height * 0.3); await p.waitForTimeout(500);
+    const t1 = await p.evaluate(() => document.querySelector('#pvModal video').currentTime);
+    check('손가락: 오른쪽 두 번 탭 +10초', t1 >= 19 && t1 < 25, t1);
+    await p.mouse.move(vb.x + vb.width * 0.2, vb.y + vb.height * 0.3); await p.mouse.down(); await p.mouse.move(vb.x + vb.width * 0.7, vb.y + vb.height * 0.3, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(400);
+    const t2 = await p.evaluate(() => document.querySelector('#pvModal video').currentTime);
+    check('손가락: 좌우로 끌어 시간 이동', t2 > t1 + 3, [t1, t2]);
+    await p.evaluate(() => [...document.querySelectorAll('#pvModal .pvm-ctl button')].find(x => x.textContent.includes('크게')).click()); await p.waitForTimeout(600);
+    check('⛶ 크게: 버튼 칸까지 전체 화면', await p.evaluate(() => !!document.fullscreenElement && document.fullscreenElement.classList.contains('player') && document.querySelectorAll('.fs-ui .spd-row button').length === 4));
+    await p.evaluate(() => document.fullscreenElement && document.exitFullscreen()); await p.waitForTimeout(300);
+    check('⭐ 명장면 저장', await p.evaluate(() => { const n = moments.length; [...document.querySelectorAll('#pvModal button')].find(x => x.textContent.startsWith('⭐')).click(); return moments.length === n + 1; }));
+    await p.evaluate(() => closePvModal());
+
+    // ── 자비스 TV · 4분할 ──
+    await p.evaluate(f => { window.__pd = previewData; previewData = () => ({ cards: f, nSites: 1, hidden: 0, notJp: 0, codeMiss: 0 }); tvMode = ''; openTv(); }, fake);
+    check('TV: 열림 · 볼만한 곳부터', await waitPlay('#tvPlayer video') && await p.evaluate(() => document.querySelector('#tvPlayer video').currentTime > 5));
+    check('TV: 채널 표시', await p.evaluate(() => tvChans.length >= 2 && /📺 1\//.test($('tvChan').textContent)));
+    await p.evaluate(() => tvShow(tvIdx + 1)); await waitPlay('#tvPlayer video');
+    check('TV: 다음 영상', await p.evaluate(() => tvIdx === 1));
+    await p.evaluate(() => [...document.querySelectorAll('.tv-nav button')].find(x => x.textContent === '🔲').click());
+    await p.waitForTimeout(2500);
+    check('4분할: 영상 4개', await p.evaluate(() => document.querySelectorAll('#quadMode video').length === 4));
+    await p.evaluate(() => [...document.querySelectorAll('#quadMode .spd-row button')].find(x => x.textContent === '2배').click());
+    check('4분할: 속도 같이', await p.evaluate(() => [...document.querySelectorAll('#quadMode video')].every(v => v.playbackRate === 2)));
+    await p.evaluate(() => { [...document.querySelectorAll('#quadMode .spd-row button')].find(x => x.textContent === '1배').click(); closeQuad(); });
+    await p.evaluate(() => tvOpenInPlayer()); await p.waitForTimeout(800);
+    check('TV: 누르면 재생 화면으로', await p.evaluate(() => !$('tvMode') && !!$('pvModal')));
+    await p.evaluate(() => { closePvModal(); previewData = window.__pd; });
+
+    // ── 미리보기: 내 플레이어만 ──
+    await p.fill('#keyword', 'test wife'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+    const mixed = [...fake.slice(0, 3), { ...fake[3], href: 'https://www.pornhub.com/view_video.php?viewkey=x1', site: 'Pornhub', label: 'Pornhub' }, { ...fake[4], href: 'https://www.hqporner.com/hdporn/1-x.html', site: 'HQPorner', label: 'HQPorner', alts: [{ lab: 'XVideos', href: 'https://www.xvideos.com/video9999/alt' }] }];
+    await p.evaluate(m => { window.__pd = previewData; previewData = () => ({ cards: m, nSites: 3, hidden: 0, notJp: 0, codeMiss: 0 }); pvOwnOnly = false; pvSig = ''; renderPreview0(); }, mixed);
+    const own0 = await p.evaluate(() => (document.querySelector('.own-only') || {}).textContent || '');
+    await p.evaluate(() => document.querySelector('.own-only').click()); await p.waitForTimeout(300);
+    const own1 = await p.evaluate(() => [...document.querySelectorAll('#pvBox .pv-card')].map(a => a.href));
+    check('내 플레이어만: 버튼 개수', /\(4\)/.test(own0), own0);
+    check('내 플레이어만: 되는 영상만 · 다른 사이트 주소로 살림', own1.length === 4 && own1.every(h => /xvideos/.test(h)) && own1.includes('https://www.xvideos.com/video9999/alt'), own1);
+    await p.evaluate(() => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); previewData = window.__pd; pvSig = ''; });
+
+    // ── 단어 패널 기본 보기 · 필터 모두 끄기 · 위장 화면 ──
+    const pan = await p.evaluate(() => { openSheet(); panelBasic = true; catIdx = TABS.findIndex(t => t.name === '💦 사정'); renderPanel(); const r = [document.querySelectorAll('#catWords .more-btn').length, document.querySelectorAll('#catWords .word:not(.more-btn):not(.basic-toggle):not(.syn-toggle)').length]; closeSheet(); return r; });
+    check('단어 패널: 기본 보기 + 더보기', pan[0] > 0 && pan[1] > 10, pan);
+    await p.evaluate(() => { $('fHd').checked = true; $('fHd').dispatchEvent(new Event('change')); }); await p.waitForTimeout(300);
+    check('필터 모두 끄기: 버튼', await p.evaluate(() => !!document.querySelector('.f-reset')));
+    await p.evaluate(() => document.querySelector('.f-reset').click()); await p.waitForTimeout(300);
+    check('필터 모두 끄기: 꺼짐', await p.evaluate(() => !$('fHd').checked && !document.querySelector('.f-reset')));
+    await p.evaluate(() => showDisguise());
+    const press = async ks => { for (const k of ks) await p.evaluate(k => [...document.querySelectorAll('#disguise button')].find(b => b.textContent === k).click(), k); };
+    await press(['7', '×', '6', '=']);
+    check('위장 화면: 계산됨', await p.evaluate(() => document.querySelector('.calc-disp').textContent) === '42');
+    await press(['C', '0', '0', '0', '0', '=']);
+    check('위장 화면: 0000= 로 돌아옴', !(await p.$('#disguise')));
+  } catch (e) { bad.push('실행 실패: ' + e.message); }
+  finally { if (b) await b.close(); srv.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }
+  console.log(`화면 기능 검사: 맞음 ${ok.length}개` + (bad.length ? '\n  ❌ ' + bad.join('\n  ❌ ') : ''));
+  process.exit(bad.length ? 1 : 0);
+})();
