@@ -12,5 +12,6 @@ run node tests/check_codes.js
 run node tests/check_translate.js
 run node tests/check_gaps.js
 [ "$SMOKE" = 1 ] && run node tests/smoke.js   # SMOKE=1 sh tests/run_all.sh → 브라우저 검사까지
+[ "$SMOKE" = 1 ] && run node tests/check_ui.js   # 화면 기능 (재생·속도·TV·4분할·내 플레이어만·패널·필터·위장)
 [ $fail = 0 ] && echo "✅ 전부 통과" || echo "❌ 실패한 검사가 있어요"
 exit $fail
