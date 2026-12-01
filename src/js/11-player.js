@@ -179,7 +179,7 @@ function openPvModal(idx) {
         b.dataset.t = t; b.dataset.t2 = Math.floor(len * (i + 1) / n);   // v17.2: 소리 큰 구간이 이 장면 안에 있으면 🔊
         b.addEventListener('click', () => go(t)); kids.push(b);
       }
-      if (vid && vid._srcInfo && vid.duration > 0) captureScenes(vid, shots);
+      if (vid && vid._srcInfo && vid.duration > 0) paintScenes(vid, shots);
       if (vid) setTimeout(() => sndMarkScenes(c.href), 0);
     }
     if (!can) kids.push(Object.assign(document.createElement('span'), { className: 'hint', textContent: '이 사이트 플레이어는 장면 이동이 안 돼요 (XVideos·XNXX·XHamster·RedTube·YouPorn·Tube8·TNAFlix·Eporner만 돼요)' }));
@@ -429,7 +429,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '6.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '6.3';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -763,3 +763,32 @@ document.addEventListener('enterpictureinpicture', () => {
   const t = Object.assign(document.createElement('div'), { className: 'pip-toast', textContent: '📺 작은 화면에선: ⏭ 한 단계 빠르게 · ⏮ 한 단계 느리게 · ⏪⏩ 10초 (지금 속도는 알림창 제목에)' });
   document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
 }, true);
+
+/* v19.7: 🖼 장면 사진 빨리 — 사이트가 주는 장면 사진을 먼저 씀 (서버 6.3)
+   XVideos·XNXX: 영상 전체를 100장으로 나눈 묶음 사진(10×10) 한 장 · Eporner: 시간마다 장면 사진
+   없는 곳만 예전처럼 영상을 받아 한 장씩 그림 (폰 서버를 거쳐서 느렸음) */
+const _spriteImg = new Map();
+function paintScenes(vid, shots) {
+  const info = vid._srcInfo || {}, d = vid.duration;
+  const draw = (img, cv, sx, sy, sw, sh) => { try { cv.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height); cv.classList.add('on'); } catch {} };
+  if (info.sprite && info.sprite.url) {
+    const sp = info.sprite, n = sp.cols * sp.rows;
+    let img = _spriteImg.get(sp.url);
+    if (!img) { img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = sp.url; _spriteImg.set(sp.url, img); if (_spriteImg.size > 20) _spriteImg.delete(_spriteImg.keys().next().value); }
+    const go = () => { const w = img.naturalWidth / sp.cols, h = img.naturalHeight / sp.rows;
+      for (const [t, cv] of shots) { const k = Math.min(n - 1, Math.max(0, Math.floor((t + 3) / d * n))); draw(img, cv, (k % sp.cols) * w, Math.floor(k / sp.cols) * h, w, h); } };
+    if (img.complete && img.naturalWidth) go(); else { img.addEventListener('load', go, { once: true }); img.addEventListener('error', () => captureScenes(vid, shots), { once: true }); }
+    return;
+  }
+  if (Array.isArray(info.thumbs) && info.thumbs.length) {
+    const th = info.thumbs;
+    for (const [t, cv] of shots) {
+      const best = th.reduce((a, x) => Math.abs(x[0] - t) < Math.abs(a[0] - t) ? x : a, th[0]);
+      const img = new Image(); img.referrerPolicy = 'no-referrer';
+      img.addEventListener('load', () => draw(img, cv, 0, 0, img.naturalWidth, img.naturalHeight), { once: true });
+      img.src = best[1];
+    }
+    return;
+  }
+  captureScenes(vid, shots);
+}

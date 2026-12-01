@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.2'
+SERVER_VERSION = '6.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1480,6 +1480,8 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
             return None
     loc = urljoin(gf, loc)
     return loc if loc.startswith('https://') else None
+_EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
+_XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
 VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
@@ -1521,6 +1523,9 @@ def video_src(url):
                 q = max([x for x in cands if x <= 720] or [min(cands)])
                 # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
                 out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
+                th = [[int(t_), u_] for t_, u_ in _EPO_THUMBS.findall(html_)][:40]   # 6.3: 장면 사진 (시간 · 사진) — 영상을 안 받고 바로
+                if th:
+                    out['thumbs'] = th
                 break
             continue
         if kind == 'tna':   # 720p → 480p → 360p 중 있는 것
@@ -1549,6 +1554,9 @@ def video_src(url):
                 out = {'st': 'no'}
             break
         out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        sp_ = _XV_SPRITE.search(html_)   # 6.3: XVideos·XNXX 장면 묶음 사진 (10×10 = 영상 전체를 100장)
+        if sp_:
+            out['sprite'] = {'url': sp_.group(1), 'cols': 10, 'rows': 10}
         break
     _src_cache[url] = (time.time(), out)
     while len(_src_cache) > 200:
