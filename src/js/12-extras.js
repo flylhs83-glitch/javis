@@ -615,3 +615,12 @@ function renderRelated() {
 }
 
 
+
+// v19.4: 🔄 필터 모두 끄기 (🇯🇵 일본은 노모만 · 노모·流出은 취향이라 그대로)
+function resetFilters() {
+  const m = MOODS.find(x => x.id === moodOn); if (m) applyMood(m);   // 분위기 끄기 (넣었던 말도 뺌)
+  if (amaOn) { amaOn = false; store.set('ms.amaOn', false); }
+  $('fSort').value = 'rel'; $('fDur').value = '0'; $('fHd').checked = false; store.set('ms.filter', curFilter());
+  if (!(hardSet.size === 1 && hardSet.has(0))) setHardSet([0]);
+  renderMoodBar(); convert(); render(); scheduleCheck(); pvSig = ''; renderPreview();
+}

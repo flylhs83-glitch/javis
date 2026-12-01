@@ -611,6 +611,9 @@ function render() {
       `⚙ 필터 적용: 전부 ${nFull}곳 · 일부 ${nPart}곳 · 미적용 ${nNone}곳 (버튼 왼쪽 위 표시)` +
       (F.dur === -3 ? ' · 3분 이하는 XVideos·XXXBunker만 정확, 나머지는 10분 이하로 대체 — 짧은 클립은 숏폼 섹션의 FikFap도 추천' : '');
   } else $('filterNote').textContent = '';
+  // v19.4: 🔄 필터 모두 끄기 — 정렬·길이·HD · 분위기(풀영상 등) · 아마추어 위주 · 강도가 켜져 있으면 한 번에 (결과가 확 줄어드는 원인)
+  try { const on = [F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', !(hardSet.size === 1 && hardSet.has(0)) && '강도'].filter(Boolean);
+    if (on.length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary f-reset', textContent: `🔄 필터 모두 끄기 (${on.join('·')})` }); b.addEventListener('click', resetFilters); $('filterNote').append(' ', b); } } catch {}   // 처음 그릴 땐 강도·분위기 값이 아직 없을 수 있음
   renderFilterTable(F);
   renderTasteBar();
   renderSeqBar();

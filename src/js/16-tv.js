@@ -248,14 +248,25 @@ function attachGestures(v, opt = {}) {
     t.textContent = text; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 700);
   };
   const inBar = y => v.controls && y > v.getBoundingClientRect().bottom - 56;
+  let scrub = null;   // v19.4: 좌우로 끌어서 시간 이동 (opt.scrub · 재생 화면)
   v.addEventListener('pointerdown', e => {
     if (inBar(e.clientY)) return;
-    down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); lpOn = false;
+    down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); lpOn = false; scrub = null;
     clearTimeout(lp);
     lp = setTimeout(() => { if (!down) return; lpOn = true; lpRate = v.playbackRate; v.playbackRate = 2; tip('⏩ 2배 (떼면 원래대로)'); }, 450);
   });
+  v.addEventListener('pointermove', e => {
+    if (!down || !opt.scrub || lpOn || !(v.duration > 0)) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!scrub && Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.5) { clearTimeout(lp); scrub = { t0: v.currentTime }; }
+    if (!scrub) return;
+    const w = v.getBoundingClientRect().width || 300, d = Math.round(dx / w * Math.min(180, v.duration / 3));   // 화면 너비 = 최대 3분
+    scrub.to = Math.max(0, Math.min(v.duration - 1, scrub.t0 + d));
+    tip(`${d >= 0 ? '⏩ +' : '⏪ '}${d}초 → ${fmtSec(scrub.to)}`);
+  });
   const end = e => {
     if (!down) return; down = false; clearTimeout(lp);
+    if (scrub) { if (scrub.to != null) v.currentTime = scrub.to; scrub = null; return; }
     if (lpOn) { lpOn = false; v.playbackRate = lpRate; tip(`▶ ${lpRate}배`); return; }
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;
     if (opt.onSwipe && Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx) * 1.5 && dt < 700) { opt.onSwipe(dy < 0 ? 'up' : 'down'); return; }
@@ -263,6 +274,9 @@ function attachGestures(v, opt = {}) {
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12 || dt > 350) return;
     const r = v.getBoundingClientRect(), x = e.clientX - r.left, side = x < r.width / 3 ? -1 : x > r.width * 2 / 3 ? 1 : 0;
     const now = Date.now();
+    if (now - lastTap < 300 && Math.abs(e.clientX - lastX) < 60 && !side) {   // v19.4: 가운데 두 번 탭 = 재생/멈춤
+      clearTimeout(tapT); lastTap = 0; v.paused ? v.play().catch(() => {}) : v.pause(); tip(v.paused ? '⏸ 멈춤' : '▶ 재생'); return;
+    }
     if (now - lastTap < 300 && Math.abs(e.clientX - lastX) < 60 && side) {   // 두 번 탭
       clearTimeout(tapT); lastTap = 0;
       v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 1, v.currentTime + side * 10));
