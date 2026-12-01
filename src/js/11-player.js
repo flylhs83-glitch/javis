@@ -142,7 +142,10 @@ function openPvModal(idx) {
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
   if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
-      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+      else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
+        const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
+        again.addEventListener('click', () => openPvModal(idx));
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';

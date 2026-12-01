@@ -116,6 +116,9 @@ S._vproxy_dyn['cdn.example-kvs.com'] = S.time.time()
 eq('중계: 서버가 푼 곳은 허락', S.vproxy_ok('cdn.example-kvs.com'), True)
 S._vproxy_dyn['old.example-kvs.com'] = S.time.time() - 11000
 eq('중계: 3시간 지나면 막음', S.vproxy_ok('old.example-kvs.com'), False)
+for h in ('192.168.0.1', '127.0.0.1', 'localhost', 'router.local', '[::1]', '10.0.0.5'):
+    S._vproxy_dyn[h] = S.time.time()
+    eq(f'중계: 내부 주소 막음 ({h})', S.vproxy_ok(h), False)
 
 # ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
 import json, tempfile, time as _t

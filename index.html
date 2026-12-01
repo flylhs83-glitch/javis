@@ -2904,7 +2904,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '19.7', APP_DATE = '2026-12-01';
+const APP_VERSION = '19.8', APP_DATE = '2026-12-01';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6568,7 +6568,10 @@ function openPvModal(idx) {
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
   if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
-      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+      else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
+        const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
+        again.addEventListener('click', () => openPvModal(idx));
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -7901,7 +7904,7 @@ function codeSkipWhy(it) {
   return it.ko_skip ? '설명 안 함' : '';
 }
 // v13.6: 걸린 말의 뜻 (왜 직접 입력인지 바로 알게)
-const SKIP_MEAN = { 'Student': '학생', 'student': '학생', 'Students': '학생', 'School': '학교', 'school': '학교', 'Schoolgirl': '여학생', 'schoolgirl': '여학생', 'High School': '고등학교', 'Teacher and student': '교사와 학생', 'classroom': '교실', 'Classroom': '교실', 'Little girl': '어린 여자아이', 'Rape': '강간', 'rape': '강간', 'raped': '강간', 'Forced': '강제', 'forced': '강제', 'Molest': '추행', 'molest': '추행', 'Hypno': '최면', 'hypno': '최면', 'Drugged': '약물', 'drugged': '약물', 'Asleep': '잠든', 'asleep': '잠든', 'Unconscious': '의식 없는', 'Blackmail': '협박', 'blackmail': '협박', 'Kidnap': '납치', 'Abduct': '납치', 'Step Mom': '의붓엄마', 'Stepmom': '의붓엄마', 'stepmom': '의붓엄마', 'Step Sister': '의붓누나·동생', 'Stepsister': '의붓누나·동생', 'Step Daughter': '의붓딸', 'Stepdaughter': '의붓딸', 'Stepdad': '의붓아빠', 'Step Dad': '의붓아빠', 'Mother': '엄마', 'mother': '엄마', 'Daughter': '딸', 'daughter': '딸', 'Sister': '자매', 'sister': '자매', 'Brother': '형제', 'Father': '아빠', 'Aunt': '이모·고모', 'Uncle': '삼촌', 'Cousin': '사촌', 'In-law': '인척', 'in-law': '인척', 'Incest': '근친', '女子校': '여학교', '小○生': '초등학생', '中○生': '중학생', '制服': '교복', 'J系': '여고생 풍', '娘': '여자아이·딸', 'メスガキ': '건방진 어린 여자애(속어)', 'ロリ': '로리', '少女': '소녀', '女子校': '여학교', '学園': '학교', '教室': '교실', '放課後': '방과 후', '部活': '동아리 활동', '保健室': '보건실', '担任': '담임', '教え子': '제자', '学生': '학생', '生徒': '학생', '女子校生': '여고생', '女子高生': '여고생',
+const SKIP_MEAN = { 'Student': '학생', 'student': '학생', 'Students': '학생', 'School': '학교', 'school': '학교', 'Schoolgirl': '여학생', 'schoolgirl': '여학생', 'High School': '고등학교', 'Teacher and student': '교사와 학생', 'classroom': '교실', 'Classroom': '교실', 'Little girl': '어린 여자아이', 'Rape': '강간', 'rape': '강간', 'raped': '강간', 'Forced': '강제', 'forced': '강제', 'Molest': '추행', 'molest': '추행', 'Hypno': '최면', 'hypno': '최면', 'Drugged': '약물', 'drugged': '약물', 'Asleep': '잠든', 'asleep': '잠든', 'Unconscious': '의식 없는', 'Blackmail': '협박', 'blackmail': '협박', 'Kidnap': '납치', 'Abduct': '납치', 'Step Mom': '의붓엄마', 'Stepmom': '의붓엄마', 'stepmom': '의붓엄마', 'Step Sister': '의붓누나·동생', 'Stepsister': '의붓누나·동생', 'Step Daughter': '의붓딸', 'Stepdaughter': '의붓딸', 'Stepdad': '의붓아빠', 'Step Dad': '의붓아빠', 'Mother': '엄마', 'mother': '엄마', 'Daughter': '딸', 'daughter': '딸', 'Sister': '자매', 'sister': '자매', 'Brother': '형제', 'Father': '아빠', 'Aunt': '이모·고모', 'Uncle': '삼촌', 'Cousin': '사촌', 'In-law': '인척', 'in-law': '인척', 'Incest': '근친', '女子校': '여학교', '小○生': '초등학생', '中○生': '중학생', '制服': '교복', 'J系': '여고생 풍', '娘': '여자아이·딸', 'メスガキ': '건방진 어린 여자애(속어)', 'ロリ': '로리', '少女': '소녀', '学園': '학교', '教室': '교실', '放課後': '방과 후', '部活': '동아리 활동', '保健室': '보건실', '担任': '담임', '教え子': '제자', '学生': '학생', '生徒': '학생', '女子校生': '여고생', '女子高生': '여고생',
   '義母': '의붓엄마·시어머니', '義父': '의붓아빠·시아버지', '義姉': '의붓누나·시누이', '義妹': '의붓여동생', '連れ子': '재혼으로 데려온 자식', '近親': '근친', '息子': '아들', '母親': '엄마', '姉妹': '자매', '叔母': '이모·고모', '伯母': '이모·고모',
   '監禁': '감금', '拉致': '납치', '痴漢': '치한', '睡眠': '수면', '昏睡': '혼수', '泥酔': '만취', '催眠': '최면', '洗脳': '세뇌', '脅迫': '협박', 'レイプ': '강간', '強姦': '강간', '輪姦': '윤간', '凌辱': '능욕', '鬼畜': '귀축' };
 // v14.0: 🗂 카테고리 — 제목(일본어·영어)·한글 설명·내 설명에서 자동으로 (한 작품이 여러 칸에 들어갈 수 있음)
@@ -8883,8 +8886,11 @@ const titleTaste = title => titleWords(title).reduce((a, k) => a + wordScore(k),
 const NEW_SITES = ['XVideos', 'Eporner', 'XHamster'];   // 우리 플레이어로 바로 트는 큰 곳
 let newFound = [];
 function favEnglish(q) { try { const r = translate(q); return r.parts.map(p => p.opts[0]).join(' ').trim(); } catch { return ''; } }
-async function checkFavNew() {
+// v19.8: 이름을 checkFavNew → checkFavTv 로 (12-extras의 📌 NEW 칩 기능과 이름이 같아서 18.9부터 그쪽을 덮어 쓰고 있었음)
+async function checkFavTv() {
   if (!RES_OK || !favList.length) return;
+  if (Date.now() - store.get('ms.favTvAt', 0) < 30 * 60 * 1000) return;   // 30분에 한 번까지 (데이터·배터리)
+  store.set('ms.favTvAt', Date.now());
   const seen = store.get('ms.favSeen', {}), found = [];
   for (const q of favList.slice(0, 4)) {
     const en = favEnglish(q); if (!en) continue;
@@ -8918,7 +8924,7 @@ function renderNewBar() {
   x.addEventListener('click', () => { newFound = []; renderNewBar(); });
   bar.replaceChildren(go, x);
 }
-if (RES_OK) setTimeout(checkFavNew, 20000);
+if (RES_OK) setTimeout(checkFavTv, 20000);
 
 /* ③ (v19.3 뺌 — 사용자 요청: 꾹 누를 때 장면 6장이 자꾸 떠서 방해 · 재생 화면에 장면이 이미 있음) */
 let pvSeekOnOpen = null;   // 재생 화면을 그 시간부터 (TV → 재생 화면에서 씀 · 11-player 가 읽고 지움)

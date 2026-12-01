@@ -22,8 +22,11 @@ const titleTaste = title => titleWords(title).reduce((a, k) => a + wordScore(k),
 const NEW_SITES = ['XVideos', 'Eporner', 'XHamster'];   // 우리 플레이어로 바로 트는 큰 곳
 let newFound = [];
 function favEnglish(q) { try { const r = translate(q); return r.parts.map(p => p.opts[0]).join(' ').trim(); } catch { return ''; } }
-async function checkFavNew() {
+// v19.8: 이름을 checkFavNew → checkFavTv 로 (12-extras의 📌 NEW 칩 기능과 이름이 같아서 18.9부터 그쪽을 덮어 쓰고 있었음)
+async function checkFavTv() {
   if (!RES_OK || !favList.length) return;
+  if (Date.now() - store.get('ms.favTvAt', 0) < 30 * 60 * 1000) return;   // 30분에 한 번까지 (데이터·배터리)
+  store.set('ms.favTvAt', Date.now());
   const seen = store.get('ms.favSeen', {}), found = [];
   for (const q of favList.slice(0, 4)) {
     const en = favEnglish(q); if (!en) continue;
@@ -57,7 +60,7 @@ function renderNewBar() {
   x.addEventListener('click', () => { newFound = []; renderNewBar(); });
   bar.replaceChildren(go, x);
 }
-if (RES_OK) setTimeout(checkFavNew, 20000);
+if (RES_OK) setTimeout(checkFavTv, 20000);
 
 /* ③ (v19.3 뺌 — 사용자 요청: 꾹 누를 때 장면 6장이 자꾸 떠서 방해 · 재생 화면에 장면이 이미 있음) */
 let pvSeekOnOpen = null;   // 재생 화면을 그 시간부터 (TV → 재생 화면에서 씀 · 11-player 가 읽고 지움)

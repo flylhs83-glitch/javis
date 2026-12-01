@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.3'
+SERVER_VERSION = '6.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1385,8 +1385,18 @@ SRC_RULES = [
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
 
+_PRIVATE_HOST = re.compile(r'^(?:localhost|[\d.]+|\[[0-9a-f:.]+\]|.*\.(?:local|lan|home|internal|localdomain))$', re.I)
+
+
 def vproxy_ok(host):
+    # 6.4: IP 숫자 주소·localhost·내부망 이름은 절대 중계 안 함 (사이트 페이지가 집 공유기 같은 내부 주소를 적어 두는 경우 막기)
+    if not host or _PRIVATE_HOST.match(host):
+        return False
     t = _vproxy_dyn.get(host)
+    if len(_vproxy_dyn) > 300:   # 오래된 허락은 정리 (끝없이 쌓이지 않게)
+        now = time.time()
+        for k in [k for k, v in _vproxy_dyn.items() if now - v > 10800]:
+            _vproxy_dyn.pop(k, None)
     return bool(VPROXY_HOSTS.search(host)) or (t is not None and time.time() - t < 10800)
 
 
