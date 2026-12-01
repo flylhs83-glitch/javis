@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.1'
+SERVER_VERSION = '6.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1375,11 +1375,12 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
     (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)$'), [('txxx', None)]),
     # 6.1: 페이지에 파일 주소가 그대로 있는 곳 (pg = 서버 중계 · hls = 바로) · 실측으로 뺀 곳: JavDock(10초 맛보기만) · AV01(조각 막힘)
+    (re.compile(r'(?:^|\.)porndroids\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.porndroids\.com/[^"]+?\.mp4[^"]*)"'))]),   # 6.2
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
@@ -1469,8 +1470,10 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
     op2 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), _KvsNoRedir)
     try:
         r2 = op2.open(urllib.request.Request(gf, headers={'User-Agent': UA, 'Referer': page, 'Range': 'bytes=0-0'}), timeout=20)
+        ok = r2.status in (200, 206) and 'video' in (r2.headers.get('Content-Type') or '') + 'video/mp4' * gf.split('?')[0].rstrip('/').endswith('.mp4')
         r2.close()
-        return None   # 넘겨주지 않고 바로 주면 쿠키가 있어야 받을 수 있어서 못 씀
+        # 6.2: 넘겨주지 않고 바로 주는 곳(XAsiat)은 쿠키가 있어야 받음 → 서버가 그 쿠키로 직접 받아 중계
+        return ('cookie', gf) if ok else None
     except urllib.error.HTTPError as e:
         loc = e.headers.get('Location')
         if e.code not in (301, 302, 303, 307) or not loc:
@@ -1780,6 +1783,8 @@ class Handler(SimpleHTTPRequestHandler):
                 u = None
             if not u:
                 self.send_error(502); return
+            if isinstance(u, tuple):   # 6.2: 쿠키로 바로 받는 곳
+                self.vproxy_cookie(u[1], ss[1], ss[2]); return
             _vproxy_dyn[(urlsplit(u).hostname or '').lower()] = time.time()
             sp0 = urlsplit(ss[2]); ref = f'{sp0.scheme}://{sp0.hostname}/'
         sp = urlsplit(u)
@@ -1801,6 +1806,35 @@ class Handler(SimpleHTTPRequestHandler):
                 if k == 'Content-Type' and 'octet-stream' in v and '.mp4' in urlsplit(r.geturl()).path:
                     v = 'video/mp4'   # 5.8: Eporner는 파일 받기용 형식으로 줘서 영상으로 바꿔 알려줌
                 self.send_header(k, v)
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        except Exception:
+            pass
+        finally:
+            r.close()
+
+    def vproxy_cookie(self, u, cj, page):   # 6.2: 쿠키·Referer를 붙여 그대로 중계 (XAsiat처럼 get_file이 바로 영상을 줌)
+        hdr = {'User-Agent': UA, 'Referer': page}
+        if self.headers.get('Range'):
+            hdr['Range'] = self.headers['Range']
+        try:
+            r = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj)).open(urllib.request.Request(u, headers=hdr), timeout=20)
+        except urllib.error.HTTPError as e:
+            self.send_error(e.code); return
+        except Exception:
+            self.send_error(502); return
+        self.send_response(r.status)
+        for k in ('Content-Length', 'Content-Range', 'Accept-Ranges'):
+            if r.headers.get(k):
+                self.send_header(k, r.headers[k])
+        ct = r.headers.get('Content-Type') or ''
+        self.send_header('Content-Type', ct if ct.startswith('video/') else 'video/mp4')
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         try:
