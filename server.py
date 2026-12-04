@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.2'
+SERVER_VERSION = '7.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -159,7 +159,8 @@ class P(HTMLParser):
                 if v:
                     it['thumb'] = urljoin(self.base, v)
             alt = a.get('alt') or a.get('title') or ''
-            if alt and len(alt) > len(it['title']):
+            icon = (a.get('src') or '').lower().split('?')[0].endswith('.svg') or any(str(a.get(k) or '').isdigit() and int(a[k]) <= 40 for k in ('width', 'height'))
+            if alt and not icon and len(alt) > len(it['title']):   # 7.3: HD·담기 같은 작은 아이콘 그림 설명은 제목 아님 (PornOne)
                 it['title'] = alt
         elif self.stack and self.stack[-1]:
             for k in ('data-duration', 'data-time'):
@@ -378,10 +379,17 @@ def hid_kind(m):
     return 'cam' if _HID_CAM.search(w) else 'animal' if _HID_ANIMAL.search(w) else 'minor'
 
 
+# 7.3: 사이트가 제목 앞뒤에 붙이는 군더더기 (그림 설명 · 올린 사람 표시)
+_TITLE_JUNK = re.compile(r'^(?:Thumbnail for|Anteprima del video:|Preview (?:of|for)|Watch)\s+|\s+-\s+Owner LuxureTV$', re.I)
+
+
 def screen(items, base):
     # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
     out, hidden, kinds = [], 0, {}
     for it in items:
+        t = _TITLE_JUNK.sub('', it['title']).strip()
+        if len(t) >= 4:
+            it['title'] = t
         m = HIDE_TITLE.search(it['title'])
         if m:
             hidden += 1

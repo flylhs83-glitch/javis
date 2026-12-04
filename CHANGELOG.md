@@ -1,5 +1,10 @@
 # 변경 기록
 
+## 서버 7.3 (2026-12-04)
+- 카드 제목 정리: 앞뒤 군더더기 뗌 — Javtiful "Thumbnail for …" · Amaporn "Anteprima del video: …" · LuxureTV "… - Owner LuxureTV".
+- PornOne: HD·담기 아이콘 그림 설명("HD Video", "Add to")을 제목으로 잘못 읽던 것 고침 (작은 아이콘·svg 그림은 제목 후보에서 뺌).
+- 전체 점검 (107곳, milf·熟女): 105곳 정상 · FPO는 사이트 자체 502 오류(일시) · PornDroids는 응답이 20초 넘게 느림.
+
 ## 서버 7.2 (2026-12-04)
 - 91Porn 움직이는 미리보기: 사이트 스크립트(/js/rotator.js)에 적힌 미리보기 주소 규칙을 하루 한 번 읽어 카드마다 붙임 → 24개 중 24개.
 - 실제 브라우저로 마우스를 올려 확인한 결과: HQPorner · PornTrex는 사진 넘김뿐 영상 미리보기 없음 · 4tube는 접속 검사(Cloudflare)라 못 받음 · PornDroids · 肉視頻 · KissJAV는 광고 영상만 나옴. TaiAV는 제목에 품번이 있는 카드만 화면 21.8의 품번 미리보기로 움직임.

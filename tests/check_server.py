@@ -120,6 +120,9 @@ try:
 finally:
     S.fetch = _f; S._91pv.update(pre='', at=0)
 eq('91Porn 미리보기 규칙 읽기', [i.get('pv') for i in it91], ['https://vthumb.example.com/thumb/123.mp4', None])
+eq('제목 군더더기 정리', [x['title'] for x in S.screen([{'title': 'Thumbnail for ABC-123 sample', 'thumb': 't1', 'href': 'j1'}, {'title': 'Anteprima del video: Milf italiana', 'thumb': 't2', 'href': 'j2'}, {'title': 'Sample clip - Owner LuxureTV', 'thumb': 't3', 'href': 'j3'}], 'https://x')], ['ABC-123 sample', 'Milf italiana', 'Sample clip'])
+ICON = '<div><a href="/v/1/"><img alt="HD Video" width="18" height="10" src="/hd.svg"><img src="/t/1.jpg" alt="milf"></a></div>' * 6
+eq('아이콘 그림 설명은 제목 아님', {x['title'] for x in S.extract(ICON, 'https://pornone.example/')}, {'milf'})
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
