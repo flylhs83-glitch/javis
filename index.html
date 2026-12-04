@@ -2957,7 +2957,48 @@ const WORD_ROWS = [
 ["AV배우","jav actress|av idol","AV女優","AV女优","ดาราเอวี","diễn viên av"],
 ["모자이크","censored","モザイク","有码","เซ็นเซอร์","che"],
 ["홍콩","hong kong","香港","香港","ฮ่องกง","hồng kông"],
-["떡방","korean bj sex|korean couple webcam","韓国 BJ セックス","韩国主播 做爱","บีเจเกาหลีเย็ดสด","bj hàn làm tình"]
+["떡방","korean bj sex|korean couple webcam","韓国 BJ セックス","韩国主播 做爱","บีเจเกาหลีเย็ดสด","bj hàn làm tình"],
+["생삽","bareback|raw","生ハメ","无套","เย็ดสด","không bao"],
+["떡","sex|fuck","セックス","做爱","เย็ด","địt"],
+["떡치기","fucking|sex","セックス","做爱","เย็ด","địt nhau"],
+["앞치기","missionary","正常位","传教士","ท่ามิชชันนารี","truyền thống"],
+["들박","standing carry|lift and carry","駅弁","火车便当","อุ้มเย็ด","bế địt"],
+["들어박기","standing carry|lift and carry","駅弁","火车便当","อุ้มเย็ด","bế địt"],
+["무릎꿇고","kneeling","跪いて","跪着","คุกเข่า","quỳ gối"],
+["쑤시기","pounding","激ピストン","猛插","กระแทก","dập mạnh"],
+["쿤닐링구스","cunnilingus|pussy licking","クンニ","舔阴","เลียหี","liếm lồn"],
+["자빨","blowjob|cock sucking","フェラ","口交","อมควย","bú cu"],
+["얼굴위","facesitting","顔面騎乗","坐脸","นั่งหน้า","ngồi mặt"],
+["스쿼트","squatting cowgirl|squat","スクワット騎乗位","深蹲","สควอท","squat"],
+["배꼽","belly button","へそ","肚脐","สะดือ","rốn"],
+["쇄골","collarbone","鎖骨","锁骨","ไหปลาร้า","xương quai xanh"],
+["프렌치키스","french kiss|deep kiss","ディープキス","舌吻","จูบดูดลิ้น","hôn sâu"],
+["후희","aftercare|cuddling","後戯","事后温存","กอดหลังเสร็จ","âu yếm sau"],
+["부들부들","trembling orgasm|shaking","痙攣","颤抖","สั่น","run rẩy"],
+["풀발기","rock hard|full erection","フル勃起","勃起","แข็งโป๊ก","cương cứng"],
+["하루종일","all day sex","一日中","一整天","ทั้งวัน","cả ngày"],
+["밤새","all night","一晩中","整晚","ทั้งคืน","cả đêm"],
+["아침섹","morning sex","朝エッチ","晨炮","เย็ดตอนเช้า","làm tình buổi sáng"],
+["모닝섹","morning sex","朝エッチ","晨炮","เย็ดตอนเช้า","làm tình buổi sáng"],
+["밀프","milf","熟女","熟女","milf","milf"],
+["야한","sexy|erotic","エロい","色情","เซ็กซี่","gợi cảm"],
+["꼴리는","horny|hot","エロ","骚","เงี่ยน","nứng"],
+["개꼴","horny|super hot","エロ","骚","เงี่ยน","nứng"],
+["존예","gorgeous|very pretty","超美人","超美","สวยมาก","siêu xinh"],
+["존잘","handsome guy","イケメン","帅哥","หล่อ","đẹp trai"],
+["슬림","slim","スレンダー","苗条","ผอม","mảnh mai"],
+["복근","abs","腹筋","腹肌","ซิกแพค","cơ bụng"],
+["까무잡잡","tanned","日焼け","小麦肤色","ผิวแทน","da ngăm"],
+["생얼","no makeup","すっぴん","素颜","หน้าสด","mặt mộc"],
+["진한화장","heavy makeup","濃いメイク","浓妆","แต่งหน้าจัด","trang điểm đậm"],
+["배꼽피어싱","belly piercing","へそピアス","脐环","เจาะสะดือ","xỏ khuyên rốn"],
+["보털","hairy pussy","剛毛","阴毛浓密","หีขนดก","lồn nhiều lông"],
+["왁싱녀","shaved pussy","パイパン","白虎","หีโกน","lồn cạo"],
+["레이싱모델","race queen","レースクイーン","赛车女郎","เรซควีน","người mẫu đua xe"],
+["폴댄스","pole dance","ポールダンス","钢管舞","โพลแดนซ์","múa cột"],
+["에어비앤비","airbnb","Airbnb","民宿","airbnb","airbnb"],
+["피티","personal trainer","パーソナルトレーナー","私教","เทรนเนอร์","pt"],
+["네일샵","nail salon","ネイルサロン","美甲店","ร้านทำเล็บ","tiệm nail"]
 ];
 /* ───────── 기본 사전 (값이 배열이면 동의어, 첫 번째가 기본) ─────────
    v18.7: 사전은 src/words.tsv 한 표에 있음 (한 줄 = 한국어 · 영어 · 일본어 · 중국어 · 태국어 · 베트남어)
@@ -2984,7 +3025,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '21.3', APP_DATE = '2026-12-04';
+const APP_VERSION = '21.4', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
