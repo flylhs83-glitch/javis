@@ -1152,7 +1152,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
-    { name: 'Jable 中文', lang: 'zh', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
     { name: 'XHamster 中文', lang: 'zh', zhPre: 'chinese', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.6 실측: 'chinese + 중국어' 136 (중국어만 10)
@@ -2941,7 +2941,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '20.7', APP_DATE = '2026-12-04';
+const APP_VERSION = '20.8', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5733,8 +5733,8 @@ function buildTrend() {
     else if (reg !== 'all') push(s, siteHref(s, word, null, false), 'pop');   // 나라 칸의 큰 사이트: 나라 말로
   }
   // v20.4: 검색은 막혀 있고 첫 화면(새 작품)만 열린 사이트 → 첫 화면을 인기 목록처럼 (일본·전체 · 노모·流出 아닐 때)
-  if ((reg === 'all' || reg === 'jp') && !nomo && !leak)
-    for (const s of ALL_SITES.filter(s => (s.trendHome && s.home || s.feed) && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + (s.feed || s.home), 'pop');   // v20.7: Jable 새 영상 알림(RSS)
+  if (!nomo && !leak)   // v20.8: 그 지역 칸에 있는 사이트만 (Jable 中文 → 중화권)
+    for (const s of (reg === 'all' ? ALL_SITES : SITES[REGION_SEC[reg]] || []).filter(s => (s.trendHome && s.home || s.feed) && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + (s.feed || s.home), 'pop');   // v20.7: Jable 새 영상 알림(RSS)
   // ⭐ 따라가는 배우 (최대 3명): 일본 배우는 JAV 사이트 3곳 · 서양 배우는 큰 사이트 3곳에서 이름으로
   if (!ACT_RE) actressHits([]);
   for (const ko of followActs.slice(0, 3)) {

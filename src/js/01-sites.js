@@ -110,7 +110,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
-    { name: 'Jable 中文', lang: 'zh', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
     { name: 'XHamster 中文', lang: 'zh', zhPre: 'chinese', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.6 실측: 'chinese + 중국어' 136 (중국어만 10)
