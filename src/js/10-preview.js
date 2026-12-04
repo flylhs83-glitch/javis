@@ -275,7 +275,7 @@ function previewData() {
     if (!it) continue;
     const k = (!codeQ && sameWorkKey(it)) || pvKey(it.title);
     const lab = s.label || s.name;
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
     const c = { ...it, site: s.name, label: lab, sites: [lab], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
@@ -396,7 +396,7 @@ function uncPreviewData() {
     const it = items[i];
     if (!it) continue;
     const k = pvKey(it.title);
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
     const c = { ...it, site: 'MissAV', studio: ko, sites: [ko], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
@@ -404,13 +404,13 @@ function uncPreviewData() {
   const waiting = uncTargets().some(([, u]) => (resInfo[u] || {}).st === 'wait');
   return { cards, nStudios: lists.length, waiting, total: uncTargets().length };
 }
-/* v21.7: 일본 작품 품번이 보이면 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
+/* v21.7: 일본 작품 품번이 보이면 (v21.8: 다른 사이트는 제목에 대문자 품번이 있을 때만) 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
 const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
 const _javSite = new Map();
 function javFill(c) {
   if (c.pv && c.thumb) return c;
   if (!_javSite.has(c.site)) { const s = ALL_SITES.find(x => x.name === c.site); _javSite.set(c.site, !!s && (s.lang === 'ja' || JAV_FILL_SITE.test(s.name))); }
-  if (!_javSite.get(c.site)) return c;
+  if (!_javSite.get(c.site) && !/(?:^|[^A-Za-z0-9])[A-Z]{2,6}-\d{3,5}(?![A-Za-z0-9])/.test(c.title || '')) return c;   // v21.8: 다른 사이트도 제목에 SSIS-001처럼 대문자 품번이 보이면
   let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
   const txt = `${c.title || ''} ${path.replace(/[\/]/g, ' ')}`.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // 259LUXU-1567 → LUXU-1567
   let code = findCodes(txt).find(k => !/^fc2-/.test(k) && !classifyCode(k, c.title || '').cn);

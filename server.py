@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.0'
+SERVER_VERSION = '7.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -895,6 +895,9 @@ def judge_txxx(url):
             continue
         items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
                       'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
+        pv = (v.get('pv') or '').strip()   # 7.1: 목록이 주는 짧은 미리보기 (…_tr.mp4)
+        if pv and _VID_MP4.search(pv) and ' ' not in pv:
+            items[-1]['pv'] = pv if pv.startswith('https://') else 'https://' + pv.lstrip('/')
     items = screen(items, url)
     return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 

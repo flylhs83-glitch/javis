@@ -104,6 +104,13 @@ try:
 finally:
     S.judge_html = _jh
 eq('SunPorno 검색 막히면 태그 주소', sp.get('items'), [{'href': 'https://www.sunporno.com/tags/big-tits/v1', 'title': 'Sample clip', 'thumb': 't', 'dur': ''}])
+TX = json.dumps({'total_count': 1, 'videos': [{'video_id': '9', 'dir': 'clip', 'scr': 'https://tn.example/1.jpg', 'title': 'Sample', 'duration': '1:00', 'pv': 'vp1.txxx.com/c3/videos/0/9/9_tr.mp4'}]})
+S.fetch = lambda u, *a: (200, TX, u)
+try:
+    tx = S.judge('https://txxx.com/search/?s=milf')
+finally:
+    S.fetch = _f
+eq('TXXX 목록 미리보기', [i.get('pv') for i in tx.get('items') or []], ['https://vp1.txxx.com/c3/videos/0/9/9_tr.mp4'])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

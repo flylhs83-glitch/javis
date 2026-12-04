@@ -117,8 +117,10 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       javFill({ site: 'JavHDPorn', href: 'https://x/v/1', title: '259LUXU-1567 Luxury TV 1554', thumb: '' }).thumb,
       javFill({ site: 'JavTrailers', href: 'https://x/v/1', title: 'JJBK-00095', thumb: 't' }).pv,
       javFill({ site: 'XVideos', href: 'https://x/v/1', title: 'SSIS-001', thumb: 't' }).pv || '',
-      javFill({ site: '麻豆社', href: 'https://x/v/1', title: 'MD-0100', thumb: 't' }).pv || '']);
-    check('일본 품번 미리보기 채우기', jf[0] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[1] === 'https://fourhoi.com/luxu-1567/cover-t.jpg' && jf[2] === 'https://d.surrit.com/jjbk-095/preview.mp4' && jf[3] === '' && jf[4] === '', jf);
+      javFill({ site: '麻豆社', href: 'https://x/v/1', title: 'MD-0100', thumb: 't' }).pv || '',
+      javFill({ site: 'HQPorner', href: 'https://x/v/1', title: 'IPX-100 office', thumb: 't' }).pv || '',
+      javFill({ site: 'HQPorner', href: 'https://x/v/1', title: 'ipx 100 office', thumb: 't' }).pv || '']);
+    check('일본 품번 미리보기 채우기', jf[0] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[1] === 'https://fourhoi.com/luxu-1567/cover-t.jpg' && jf[2] === 'https://d.surrit.com/jjbk-095/preview.mp4' && jf[3] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[4] === '' && jf[5] === 'https://d.surrit.com/ipx-100/preview.mp4' && jf[6] === '', jf);
 
     // ── 단어 패널 기본 보기 · 필터 모두 끄기 · 위장 화면 ──
     const pan = await p.evaluate(() => { openSheet(); panelBasic = true; catIdx = TABS.findIndex(t => t.name === '💦 사정'); renderPanel(); const r = [document.querySelectorAll('#catWords .more-btn').length, document.querySelectorAll('#catWords .word:not(.more-btn):not(.basic-toggle):not(.syn-toggle)').length]; closeSheet(); return r; });
