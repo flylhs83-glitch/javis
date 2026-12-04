@@ -268,6 +268,11 @@
   .pvm-sim-note:empty { display: none; }
   .pvm-sim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 600px) { .pvm-sim-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .pvm-sim-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 2px; }
+  .pvm-sim-pager:empty { display: none; }
+  .sim-pg { padding: 7px 14px; border-radius: 16px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; }
+  .sim-pg:disabled { opacity: .4; }
+  .sim-pg-n { font-size: 12px; opacity: .7; }
   .pvm-sim-card { display: block; color: var(--text); text-decoration: none; min-width: 0; }
   .pvm-sim-card.seen { opacity: .6; }
   .pvm-sim-th { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #0d1016; }

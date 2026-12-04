@@ -295,22 +295,44 @@ function similarBox(idx) {
       const t = cur; t.load().catch(() => []).then(list => { t.busy = false; t.list = list || []; show(); }); return; }
     if (cur.busy) { note.textContent = '🔎 찾는 중…'; grid.replaceChildren(); return; }
     note.textContent = cur.list.length ? (cur.note || '') : (cur.empty || '찾은 게 없어요');
-    grid.replaceChildren(...cur.list.map((x, j) => simCard(x, (e, x) => {
+    const pages = Math.max(1, Math.ceil(cur.list.length / SIM_N));
+    cur.pg = Math.min(cur.pg || 0, pages - 1);
+    grid.replaceChildren(...cur.list.slice(cur.pg * SIM_N, cur.pg * SIM_N + SIM_N).map((x, j) => simCard(x, (e, x) => {
       if (x.code) { e.preventDefault(); closePvModal(); codeClick(x.code); return; }   // 🗂 내 품번 모음 → 그 품번으로 검색
       if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로
       e.preventDefault(); learnFromTitle(x.title);
       if (cur.local) openPvModal(x._j); else { pvList = cur.list.filter(y => !y.code); openPvModal(pvList.indexOf(x)); }
       $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
     })));
+    // v22.1: 밑에 [다음 ▶] — 비슷한 영상 다음 묶음 · '이 결과'는 끝나면 다음 쪽을 불러와 이어서
+    const more = cur.local && cur.pg === pages - 1 && RES_OK && pageSources().length > 0;
+    pager.replaceChildren();
+    if (pages > 1 || more) {
+      const btn = (t, k, on, f) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sim-pg ' + k, textContent: t, disabled: !on }); b.addEventListener('click', f); return b; };
+      const top = () => { const y = box.getBoundingClientRect().top, m = $('pvModal'); if (m && y < 0) m.scrollBy({ top: y - 8, behavior: 'smooth' }); };
+      pager.append(btn('◀ 이전', 'prev', cur.pg > 0, () => { cur.pg--; show(); top(); }),
+        Object.assign(document.createElement('span'), { className: 'sim-pg-n', textContent: `${cur.pg + 1} / ${pages}${more ? '+' : ''}` }),
+        btn(cur.pg < pages - 1 ? '다음 ▶' : more ? '다음 ▶ (더 불러오기)' : '다음 ▶', 'next', cur.pg < pages - 1 || more, async e => {
+          if (cur.pg < pages - 1) { cur.pg++; show(); top(); return; }
+          const t = cur, b = e.currentTarget; b.disabled = true; b.textContent = '⏭ 불러오는 중…';
+          const n0 = pvList.length; try { await loadMorePages(); } catch {}
+          if (!box.isConnected) return;
+          if (pvList.length > n0) { t.list = null; t.pg = (t.pg || 0) + 1; }
+          else { b.textContent = '더 없어요'; return; }
+          show(); top();
+        }));
+    }
   };
-  box.append(head, note, grid);
+  const pager = Object.assign(document.createElement('div'), { className: 'pvm-sim-pager' });
+  box.append(head, note, grid, pager);
   show();
   return box;
 }
 /* v20.2: 🔁 비슷한 영상 묶음 — 품번·배우가 있는 영상이면 탭으로 (👩 같은 배우 · 🎬 같은 시리즈 · 🏷 비슷한 장르 · 🗂 내 품번 모음)
    지금 결과에서 고르는 '🔁 이 결과'는 그대로 · 바깥은 탭을 누를 때만 받음 (첫 탭만 바로) · 서버 /check (거르는 말은 서버가 적용) */
 const _simCache = new Map();
-const SIM_PLAY = ['Eporner', 'XHamster', 'XVideos'];   // 앱 안에서 바로 재생 · 영어 이름으로
+const SIM_PLAY = ['Eporner', 'XHamster', 'XVideos'];
+const SIM_N = 8;   // v22.1: 한 묶음 카드 수 · 밑의 [다음 ▶]로 다음 묶음   // 앱 안에서 바로 재생 · 영어 이름으로
 function simFetch(name, q) {
   const s = ALL_SITES.find(x => x.name === name); if (!s || !s.search || isHidden(s) || !q) return Promise.resolve([]);
   const k = name + '|' + q; if (_simCache.has(k)) return _simCache.get(k);
@@ -319,7 +341,7 @@ function simFetch(name, q) {
   _simCache.set(k, pr); if (_simCache.size > 80) _simCache.delete(_simCache.keys().next().value);
   return pr;
 }
-function simMerge(lists, c, keep = () => true, n = 12) {
+function simMerge(lists, c, keep = () => true, n = 48) {
   const out = [], seen = new Set([c.href]);
   for (const l of lists) for (const x of l) if (!seen.has(x.href) && keep(x)) { seen.add(x.href); out.push(x); }
   return out.map((x, i) => [x, i]).sort((a, b) => (canPlayIn(b[0].href) - canPlayIn(a[0].href)) || (!seenMap[b[0].href] - !seenMap[a[0].href]) || a[1] - b[1]).map(x => x[0]).slice(0, n);
@@ -341,7 +363,7 @@ function simTabs(c, idx) {
     });
     scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
     here.note = scored.length && scored[0][0] > 0 ? '' : '닮은 게 없어 다른 결과를 보여 드려요';
-    return scored.slice(0, 8).map(r => ({ ...pvList[r[4]], _j: r[4] }));
+    return scored.slice(0, 96).map(r => ({ ...pvList[r[4]], _j: r[4] }));
   } };
   const kw = $('keyword').value || '';
   const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
@@ -359,10 +381,10 @@ function simTabs(c, idx) {
     load: async () => {
       const re = new RegExp('\\b' + m[1] + '[-_ ]?(\\d{2,5})\\b', 'i'), n0 = +m[2];
       const ls = await Promise.all(['123AV', 'Javtiful', 'JavGG', 'BestJavPorn', 'JavXXX', 'Eporner'].map(n => simFetch(n, m[1])));
-      const all = simMerge(ls, c, x => { const k = re.exec(x.title + ' ' + x.href); return !!k && +k[1] !== n0; }, 60);
+      const all = simMerge(ls, c, x => { const k = re.exec(x.title + ' ' + x.href); return !!k && +k[1] !== n0; }, 120);
       const num = x => +re.exec(x.title + ' ' + x.href)[1];
       const byNum = new Map(); for (const x of all) if (!byNum.has(num(x)) || canPlayIn(x.href)) byNum.set(num(x), x);   // 같은 작품은 하나만 (앱 안 재생 되는 것)
-      return [...byNum.values()].sort((a, b) => Math.abs(num(a) - n0) - Math.abs(num(b) - n0)).slice(0, 12);
+      return [...byNum.values()].sort((a, b) => Math.abs(num(a) - n0) - Math.abs(num(b) - n0)).slice(0, 48);
     } });
   { const actKo = new Set(actsAll.map(a => a[0]));   // 배우 이름은 장르가 아님 (👩 탭에서)
     const ws = [...new Set([...titleDictWords(c.title, 4), ...jaKeywords(c.title)])].filter(ko => !actKo.has(ko)).map(ko => [ko, (fullDict()[ko] || [])[0]]).filter(([, en]) => en && !/japanese|asian/i.test(en)).slice(0, 2);
@@ -384,7 +406,7 @@ function simTabs(c, idx) {
         for (const k of codeCats(it)) if (myCats.has(k)) s += 1;
         if (s > 0) out.push([s, it]);
       }
-      return out.sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, it]) => ({ href: '#code-' + it.codes[0], code: it.codes[0], title: it.ko || it.title, thumb: it.thumb || '' }));
+      return out.sort((a, b) => b[0] - a[0]).slice(0, 48).map(([, it]) => ({ href: '#code-' + it.codes[0], code: it.codes[0], title: it.ko || it.title, thumb: it.thumb || '' }));
     } });
   tabs.push(here);
   const want = store.get('ms.simTab', '');

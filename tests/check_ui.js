@@ -53,6 +53,15 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('비슷한 영상: 누르면 그 영상 재생 화면', await p.evaluate(() => pvNow !== 0 && document.querySelector('.pvm-title').textContent === pvList[pvNow].title));
     { const t = await p.evaluate(f => { pvList = [{ ...f[1], title: 'Mana Sakura STARS-185 test' }, ...f.slice(2)]; openPvModal(0); return [...document.querySelectorAll('#pvModal .sim-tab')].map(b => b.textContent).join('|'); }, fake);
       check('비슷한 영상: 품번·배우 영상이면 탭 (배우·시리즈·내 모음·이 결과)', /👩 사쿠라 마나.*🎬 STARS.*🗂 내 모음.*🔁 이 결과/.test(t), t); }
+    { const r = await p.evaluate(async f => { const many = Array.from({ length: 20 }, (_, i) => ({ ...f[0], href: `https://www.xvideos.com/video${2000 + i}/many_${i}`, title: `Test wife creampie many ${i}` }));
+        pvList = many; openPvModal(0);
+        for (let i = 0; i < 20 && !document.querySelector('#pvModal .sim-pg.next'); i++) await new Promise(ok => setTimeout(ok, 50));
+        const cards = () => [...document.querySelectorAll('#pvModal .pvm-sim-card')].map(a => a.href);
+        const a = cards(), n = (document.querySelector('#pvModal .sim-pg-n') || {}).textContent;
+        document.querySelector('#pvModal .sim-pg.next').click();
+        const b = cards(), n2 = (document.querySelector('#pvModal .sim-pg-n') || {}).textContent;
+        return { a: a.length, b: b.length, same: a.some(h => b.includes(h)), n, n2 }; }, fake);
+      check('비슷한 영상: 밑의 [다음 ▶] → 다음 묶음 8개', r.a === 8 && r.b === 8 && !r.same && /^1 \/ 3/.test(r.n) && /^2 \/ 3/.test(r.n2), JSON.stringify(r)); }
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     // v20.1: 📌 위에 붙기 · 📱 가로로 돌리면 크게 (브라우저가 전체 화면을 거절하는 폰 → 꽉 채우기) · 세로로 돌리면 작게 · ▶ 이어보기 줄
     await waitPlay('#pvModal video');
