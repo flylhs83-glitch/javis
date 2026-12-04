@@ -7,7 +7,8 @@
 품번 모음 합치기 · 한글 설명 건너뛰는 제목 · 🔧 검색 주소 고치기(가짜 성공 거르기) · 영상 주소 요청 제한.
 거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
 """
-import importlib.util
+import urllib.parse, importlib.util
+import json
 import os
 import sys
 
@@ -55,6 +56,95 @@ if items:
     eq('카드 주소', items[0]['href'], 'https://www.xvideos.com/videos/12345/first-clip')
     eq('http → https', items[1]['href'].startswith('https://'), True)
     eq('제목', items[0]['title'].startswith('First sample clip'), True)
+
+# ── 6.5: 움직이는 미리보기 주소 (YouJizz data-clip · Eporner 썸네일 폴더) ──
+pv = S.extract('<a href="/videos/some-clip-123.html" data-clip="//cdne-mobile.youjizz.com/v/1/abc-clip.mp4?validto=9&amp;hash=x">'
+               '<img src="https://img.youjizz.com/a.jpg" alt="Some sample clip"></a>', 'https://www.youjizz.com/search/x-1.html')
+eq('YouJizz 미리보기', pv and pv[0].get('pv'), 'https://cdne-mobile.youjizz.com/v/1/abc-clip.mp4?validto=9&hash=x')
+pv = S.extract('<div class="mb" data-vp="14817150|0|2"><a href="/video-AbC123/some-title/"><img src="https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/11_240.jpg" alt="Some sample title"></a></div>',
+               'https://www.eporner.com/search/x/')
+eq('Eporner 미리보기', pv and pv[0].get('pv'), 'https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/14817150-preview.mp4')
+
+# ── 6.7: RedGIFs 공식 목록 · WordPress 공개 글 목록 ──
+rg = S.rg_items({'gifs': [{'id': 'happyfoxy', 'duration': 75, 'tags': ['Asian', 'Solo'], 'description': '',
+                           'urls': {'poster': 'https://media.redgifs.com/A-poster.jpg', 'sd': 'https://media.redgifs.com/A-mobile.mp4'}},
+                          {'id': 'nothumb', 'urls': {}}]})
+eq('RedGIFs 카드', rg, [{'href': 'https://www.redgifs.com/watch/happyfoxy', 'title': 'Asian · Solo', 'thumb': 'https://media.redgifs.com/A-poster.jpg',
+                       'dur': '1:15', 'pv': 'https://media.redgifs.com/A-mobile.mp4'}])
+_f = S.fetch
+S.fetch = lambda u, *a: (200, json.dumps([{'link': 'https://wp.example/post-1/', 'title': {'rendered': 'Sample &amp; post'},
+                                         '_embedded': {'wp:featuredmedia': [{'source_url': 'https://wp.example/a.jpg'}]}}]), u)
+try:
+    w = S.judge_wp('https://wp.example/?s=sample')
+finally:
+    S.fetch = _f
+eq('WordPress 카드', w and w['items'], [{'href': 'https://wp.example/post-1/', 'title': 'Sample & post', 'thumb': 'https://wp.example/a.jpg', 'dur': ''}])
+MH = ('<article><a class="thumbnail" href="https://madou.club/mdhg0010-x.html"><img data-src="https://madou.club/covers/a.jpg"></a>'
+      '<h2><a href="https://madou.club/mdhg0010-x.html">MDHG0010 sample title</a></h2></article>'
+      '<article><a class="thumbnail" href="https://madou.club/mdhs0010-y.html"><img data-src="https://madou.club/covers/b.jpg"></a>'
+      '<h2><a href="https://madou.club/mdhs0010-y.html">MDHS0010 麻豆高校 sample</a></h2></article>')
+S.fetch = lambda u, *a: (200, MH, u)
+try:
+    mr = S.judge_madou('https://madou.club/?s=x')
+finally:
+    S.fetch = _f
+eq('마두사 카드 (학교 설정 시리즈 빼고)', [x['href'] for x in mr['items']], ['https://madou.club/mdhg0010-x.html'])
+RSS = ('<?xml version="1.0"?><rss version="2.0"><channel><item><title><![CDATA[ ABC-123 sample title ]]></title>'
+       '<link>https://jable.tv/videos/abc-123/</link><description><![CDATA[<a href="x"><img src="https://assets-cdn.jable.tv/1.jpg"></a>]]></description></item></channel></rss>')
+S.fetch = lambda u, *a: (200, RSS, u)
+try:
+    rr = S.judge('https://jable.tv/rss/')
+finally:
+    S.fetch = _f
+eq('새 영상 알림(RSS) 카드', rr.get('items'), [{'href': 'https://jable.tv/videos/abc-123/', 'title': 'ABC-123 sample title', 'thumb': 'https://assets-cdn.jable.tv/1.jpg', 'dur': ''}])
+_jh = S.judge_html
+S.judge_html = lambda u, lang=None: ({'st': 'unk', 'why': 'blocked'} if '/s/' in u else {'st': 'yes', 'n': 1, 'items': [{'href': u + 'v1', 'title': 'Porn VideosSample clip', 'thumb': 't', 'dur': ''}]} if u.endswith('/tags/big-tits/') else {'st': 'no'})
+try:
+    sp = S.judge('https://www.sunporno.com/s/big%20tits')
+finally:
+    S.judge_html = _jh
+eq('SunPorno 검색 막히면 태그 주소', sp.get('items'), [{'href': 'https://www.sunporno.com/tags/big-tits/v1', 'title': 'Sample clip', 'thumb': 't', 'dur': ''}])
+TX = json.dumps({'total_count': 1, 'videos': [{'video_id': '9', 'dir': 'clip', 'scr': 'https://tn.example/1.jpg', 'title': 'Sample', 'duration': '1:00', 'pv': 'vp1.txxx.com/c3/videos/0/9/9_tr.mp4'}]})
+S.fetch = lambda u, *a: (200, TX, u)
+try:
+    tx = S.judge('https://txxx.com/search/?s=milf')
+finally:
+    S.fetch = _f
+eq('TXXX 목록 미리보기', [i.get('pv') for i in tx.get('items') or []], ['https://vp1.txxx.com/c3/videos/0/9/9_tr.mp4'])
+R91 = "var content = '<source type=\"video/mp4\" src=\"https://vthumb.example.com/thumb/'+video_id+'.mp4\"></source>';"
+S.fetch = lambda u, *a: (200, R91, u)
+try:
+    S._91pv.update(pre='', at=0)
+    it91 = [{'href': 'h', 'title': 't', 'thumb': 'https://x.cdn77.org/thumb/123.jpg'}, {'href': 'h2', 'title': 't2', 'thumb': 'https://x/other.jpg'}]
+    S.add_91pv(it91, 'https://91porn.com')
+finally:
+    S.fetch = _f; S._91pv.update(pre='', at=0)
+eq('91Porn 미리보기 규칙 읽기', [i.get('pv') for i in it91], ['https://vthumb.example.com/thumb/123.mp4', None])
+eq('제목 군더더기 정리', [x['title'] for x in S.screen([{'title': 'Thumbnail for ABC-123 sample', 'thumb': 't1', 'href': 'j1'}, {'title': 'Anteprima del video: Milf italiana', 'thumb': 't2', 'href': 'j2'}, {'title': 'Sample clip - Owner LuxureTV', 'thumb': 't3', 'href': 'j3'}], 'https://x')], ['ABC-123 sample', 'Milf italiana', 'Sample clip'])
+ICON = '<div><a href="/v/1/"><img alt="HD Video" width="18" height="10" src="/hd.svg"><img src="/t/1.jpg" alt="milf"></a></div>' * 6
+eq('아이콘 그림 설명은 제목 아님', {x['title'] for x in S.extract(ICON, 'https://pornone.example/')}, {'milf'})
+JM = ''.join(f'<div><a href="/ABC-12{i}/"><img src="/i/ABC-12{i}.jpg" alt="ABC-12{i}"></a><a href="/ABC-12{i}/"><h2>ABC-12{i} Long English Title</h2></a></div>' for i in range(6))
+eq('제목이 품번뿐이면 설명 글 붙임', [x['title'] for x in S.extract(JM, 'https://jm.example/')][:2], ['ABC-120 Long English Title', 'ABC-121 Long English Title'])
+eq('느린 사이트는 30초 기다림', (S._tmo('www.porndroids.com'), S._tmo('www.xvideos.com')), (30, 15))
+eq('사진 주소 안의 쉼표 살림 · srcset은 첫 주소', [S.thumb_of({'src': 'https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp'}), S.thumb_of({'srcset': '/a.jpg 1x, /b.jpg 2x'}), S.thumb_of({'data-srcset': 'https://x/a.jpg,https://x/b.jpg'})],
+   ['https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp', '/a.jpg', 'https://x/a.jpg'])
+XHP = '<link rel="preload" href="https://video.example.com/k/_TPL_.av1.mp4.m3u8" as="fetch">'
+S.fetch = lambda u, *a: (200, '#EXTM3U\n' if '.h264.' in u else XHP, u)
+try:
+    S._src_cache.clear()
+    xs = S.video_src('https://xhamster.com/videos/test-1')
+finally:
+    S.fetch = _f; S._src_cache.clear()
+eq('XHamster: AV1 대신 H.264판', xs.get('src'), 'https://video.example.com/k/_TPL_.h264.mp4.m3u8')
+KPM = '<video><source src="https://koreanporn.stream/Mom&#039;s Friend 10 (2026).mp4"></video>'
+S.fetch = lambda u, *a: (200, KPM, u)
+try:
+    S._src_cache.clear()
+    ks = S.video_src('https://koreanpornmovie.com/moms-friend-10-2026/')
+finally:
+    S.fetch = _f; S._src_cache.clear()
+eq("KoreanPornMovie: 제목의 ' (&#039;) 풀어서", urllib.parse.parse_qs(urllib.parse.urlsplit(ks.get('src', '')).query).get('u'), ["https://koreanporn.stream/Mom%27s%20Friend%2010%20(2026).mp4"])
+eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
 shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
@@ -116,9 +206,12 @@ S._vproxy_dyn['cdn.example-kvs.com'] = S.time.time()
 eq('중계: 서버가 푼 곳은 허락', S.vproxy_ok('cdn.example-kvs.com'), True)
 S._vproxy_dyn['old.example-kvs.com'] = S.time.time() - 11000
 eq('중계: 3시간 지나면 막음', S.vproxy_ok('old.example-kvs.com'), False)
+for h in ('192.168.0.1', '127.0.0.1', 'localhost', 'router.local', '[::1]', '10.0.0.5'):
+    S._vproxy_dyn[h] = S.time.time()
+    eq(f'중계: 내부 주소 막음 ({h})', S.vproxy_ok(h), False)
 
 # ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
-import json, tempfile, time as _t
+import tempfile, time as _t
 with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(os.path.join(tmp, 'Download'))
     S.SHARED = tmp

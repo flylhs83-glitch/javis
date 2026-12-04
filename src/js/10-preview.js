@@ -187,6 +187,9 @@ const PAGE_RULES = {
   for (const k of ['CNNAmador', 'ZBPorn', 'SexVid']) PAGE_RULES[k] = qfrom;
   for (const k of ['XAsiat', 'Yaeby', 'FPO', 'Amaporn', 'SoloPornoItaliani', 'Segavideo', 'ItPornIt']) PAGE_RULES[k] = fromV;
   for (const k of ['BestJavPorn', 'JavHDPorn', 'JavDock']) PAGE_RULES[k] = wpSearch;
+  PAGE_RULES.Nuvid = (u, n) => u.replace(/\/?$/, '') + '/' + n;   // v21.9: /search/videos/말/2
+  PAGE_RULES.AnyPorn = fromV;
+  PAGE_RULES.AnySex = (u, n) => { const x = new URL(u); x.pathname = x.pathname.replace(/\/?$/, '/') + n + '/'; return x.toString(); };   // /search/2/?q=
   PAGE_RULES.XXXBunker = (u, n) => u.replace(/\/?$/, '') + '/page-' + n;
   PAGE_RULES.LuxureTV = (u, n) => { const x = new URL(u); const q = (x.searchParams.get('q') || '').trim().toLowerCase().split(/\s+/).map(encodeURIComponent).join('-'); return `${x.origin}/searchgate/videos/${q}/page${n}.html`; };
 }
@@ -275,7 +278,7 @@ function previewData() {
     if (!it) continue;
     const k = (!codeQ && sameWorkKey(it)) || pvKey(it.title);
     const lab = s.label || s.name;
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
     const c = { ...it, site: s.name, label: lab, sites: [lab], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
@@ -396,7 +399,7 @@ function uncPreviewData() {
     const it = items[i];
     if (!it) continue;
     const k = pvKey(it.title);
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
     const c = { ...it, site: 'MissAV', studio: ko, sites: [ko], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
@@ -404,7 +407,22 @@ function uncPreviewData() {
   const waiting = uncTargets().some(([, u]) => (resInfo[u] || {}).st === 'wait');
   return { cards, nStudios: lists.length, waiting, total: uncTargets().length };
 }
+/* v21.7: 일본 작품 품번이 보이면 (v21.8: 다른 사이트는 제목에 대문자 품번이 있을 때만) 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
+const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
+const _javSite = new Map();
+function javFill(c) {
+  if (c.pv && c.thumb) return c;
+  if (!_javSite.has(c.site)) { const s = ALL_SITES.find(x => x.name === c.site); _javSite.set(c.site, !!s && (s.lang === 'ja' || JAV_FILL_SITE.test(s.name))); }
+  if (!_javSite.get(c.site) && !/(?:^|[^A-Za-z0-9])[A-Z]{2,6}-\d{3,5}(?![A-Za-z0-9])/.test(c.title || '')) return c;   // v21.8: 다른 사이트도 제목에 SSIS-001처럼 대문자 품번이 보이면
+  let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
+  const txt = `${c.title || ''} ${path.replace(/[\/]/g, ' ')}`.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // 259LUXU-1567 → LUXU-1567
+  let code = findCodes(txt).find(k => !/^fc2-/.test(k) && !classifyCode(k, c.title || '').cn);
+  if (!code) return c;
+  code = code.replace(/-0+(\d{3,})$/, '-$1');   // jjbk-00095 → jjbk-095
+  return { ...c, pv: c.pv || `https://d.surrit.com/${code}/preview.mp4`, thumb: c.thumb || `https://fourhoi.com/${code}/cover-t.jpg` };
+}
 function pvCard(c, label) {
+  c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
   a.dataset.site = c.site;
   const th = document.createElement('div');
@@ -461,6 +479,7 @@ function pvCard(c, label) {
    임베드를 지원하는 사이트(Pornhub·XVideos·XNXX·XHamster·Eporner·SpankBang·YouPorn·RedTube·Tube8)는
    카드를 누르면 사이트로 넘어가지 않고 자비스 안에서 재생. 나머지는 지금처럼 새 탭 */
 let pvList = [];          // 지금 화면에 보이는 카드 순서 (이전/다음용)
+let pvListMain = null;    // v22.0: 검색 결과에서 만든 목록일 때만 (끝에서 ▶ → 다음 쪽 불러오기)
 let pvNow = -1;
 /* ───────── 🎞 움직이는 미리보기 (v12.0) ─────────
    사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 카드 하나만 소리 없이 반복 재생 */

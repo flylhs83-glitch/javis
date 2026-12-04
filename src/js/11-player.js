@@ -91,6 +91,8 @@ function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처�
 function closePvModal(fromBack = false) {
   const m = $('pvModal');
   if (!m) return;
+  if (fromBack && m.querySelector('.player.fs-pseudo')) { exitBig(); ovPush('modal'); return; }   // v20.1: 크게 볼 때 뒤로 = 작게만
+  if (m.querySelector('.player.fs-pseudo')) exitBig();
   if (!fromBack) ovPop('modal');
   finishWatch();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
@@ -100,6 +102,23 @@ function closePvModal(fromBack = false) {
   m.remove();
   document.body.style.overflow = '';
   pvSig = ''; renderPreview();     // 본 영상 표시 반영
+}
+// v22.0: 재생 창에서 다음 쪽 불러와 이어 보기 — 불러오는 동안 영상 위에 안내, 새 영상이 생기면 바로 그 영상으로
+let pvMoreWait = null;
+async function navMore(href) {
+  if (pvMoreWait) return;
+  const pl = document.querySelector('#pvModal > .player');
+  const tip = Object.assign(document.createElement('div'), { className: 'pv-more-tip', textContent: '⏭ 다음 쪽 불러오는 중…' });
+  if (pl) pl.append(tip);
+  const token = pvMoreWait = {};
+  try { await loadMorePages(); } catch {}
+  tip.remove();
+  if (pvMoreWait !== token) return;
+  pvMoreWait = null;
+  if (!$('pvModal') || $('pvModal').hidden) return;
+  const k = pvList.findIndex(x => x.href === href);
+  for (let j = k + 1; j < pvList.length; j++) if (canPlayIn(pvList[j].href)) return openPvModal(j);
+  for (let j = 0; j < pvList.length; j++) if (canPlayIn(pvList[j].href) && pvList[j].href !== href) return openPvModal(j);   // 새로 나온 게 없으면 처음으로
 }
 function openPvModal(idx) {
   const c = pvList[idx];
@@ -142,13 +161,30 @@ function openPvModal(idx) {
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
   if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
-      else { pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 — 아래 🔗 사이트에서 열기를 눌러 주세요' })); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+      else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
+        const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
+        again.addEventListener('click', () => openPvModal(idx));
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
+    // v22.0: 검색 결과 끝에서 ▶ → 처음으로 돌아가지 않고 다음 쪽을 불러와서 이어서 (불러올 곳이 없으면 예전처럼 처음으로)
+    if (d > 0 && pvList === pvListMain && !pvList.slice(idx + 1).some(x => canPlayIn(x.href)) && RES_OK && pageSources().length) return navMore(c.href);
     for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (canPlayIn(pvList[j].href)) return openPvModal(j); }
   };
+  // v21.1: ◀ ▶ 영상 위 양쪽 — 아래로 내려 비슷한 영상을 보면서도 (영상이 위에 붙어 있을 때) 바로 이전·다음으로
+  if (pvList.length > 1) {
+    const ov = [[-1, '◀', 'prev'], [1, '▶', 'next']].map(([d, t, k]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-nav ' + k, textContent: t, title: d < 0 ? '이전 영상' : '다음 영상' });
+      b.addEventListener('pointerdown', e => e.stopPropagation());
+      b.addEventListener('click', e => { e.stopPropagation(); nav(d); });
+      return b;
+    });
+    const rc = pl.replaceChildren.bind(pl);
+    pl.replaceChildren = (...k) => { rc(...k); pl.append(...ov); };   // 영상이 임베드로 바뀌어도 버튼은 남게
+    pl.append(...ov);
+  }
   const btn = (txt, fn, cls = 'secondary') => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: txt }); b.addEventListener('click', fn); return b; };
   const fav = btn(window.__watchHas && window.__watchHas(c.href) ? '♥ 찜' : '♡ 찜', () => {
     const on = window.__watchToggle({ url: c.href, title: c.title, thumb: c.thumb });
@@ -193,13 +229,189 @@ function openPvModal(idx) {
   renderScenes();
   if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
   // v19.3: 단순하게 — 영상 · 조작 한 줄(±10초·속도·⛶) · 장면 · 이전/찜/다음 · 나머지는 [⋯ 더보기] 안에
-  const ctl = vid ? playerControls([vid], pl, () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : []) : null;
+  const stFn = () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : [];
+  const ctl = vid ? playerControls([vid], pl, stFn) : null;
+  m._big = vid ? () => toggleBig(pl, vid, stFn, true) : null;   // v20.1: 📱 가로로 돌리면 크게
+  m.classList.toggle('stick', pvStick);   // v20.1: 📌 내려도 영상이 위에
   const more = Object.assign(document.createElement('details'), { className: 'pvm-more' });
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
   more.append(Object.assign(document.createElement('summary'), { textContent: '⋯ 더보기 (작은 화면 · 소리로 찾기 · 태그 · 비슷한 거 · 사이트)' }), pipBox, sndRow, playerExtras(c, nav), site);
-  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, more,
+  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, ...[cosmosLink(c.title)].filter(Boolean), similarBox(idx), more,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
+}
+/* v19.9: 🔁 비슷한 영상 — 재생 화면 아래에 지금 결과 중 닮은 영상 카드 (배우 같음 3 · 사전 말 2 · 일본어 말 2 · 태그 1점)
+   바로 뜨게 이미 받은 결과에서만 고름 · 앱 안에서 재생되는 것 먼저 · 누르면 그 영상으로 · 닮은 게 적으면 나머지 결과로 채움 */
+const _simKeys = new Map();
+function simKeys(c) {
+  let k = _simKeys.get(c.href);
+  if (!k) {
+    const t = c.title || '';
+    k = { act: new Set(titleActs(t).map(x => x[0])), w: new Set([...titleDictWords(t, 8), ...jaKeywords(t).slice(0, 6)]) };
+    if (_simKeys.size > 3000) _simKeys.clear();
+    _simKeys.set(c.href, k);
+  }
+  return k;
+}
+// v20.4: 🌌 JavCosmos 바로 열기 — 검색은 사이트 자동 접속 검사로 서버가 못 읽어서, 품번이 보이면 폰 브라우저로 바로 여는 버튼
+function cosmosHref(code) {
+  const s = ALL_SITES.find(x => x.name === 'JavCosmos');
+  if (!s || isHidden(s) || !code || /^fc2|^\d|^[nk]\d/i.test(code)) return '';   // FC2·날짜형 무수정은 이 사이트 목록에 없음
+  return s.code.replace('{base}', baseOf(s)).replace('{code}', encodeURIComponent(code.toUpperCase()));
+}
+function cosmosLink(text) {
+  const code = findCodes(String(text || '')).find(cosmosHref), h = code && cosmosHref(code);
+  return h ? Object.assign(document.createElement('a'), { href: h, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link cosmos-link',
+    textContent: `🌌 JavCosmos에서 ${code.toUpperCase()} 보기 (중국어 자막)` }) : null;
+}
+function simCard(x, onClick) {
+  const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });
+  const th = Object.assign(document.createElement('div'), { className: 'pvm-sim-th' });
+  const img = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
+  img.addEventListener('error', () => { if (!img.dataset.proxied) { img.dataset.proxied = 1; img.src = '/img?u=' + encodeURIComponent(x.thumb); } else img.remove(); });
+  if (x.thumb) { img.src = x.thumb; th.append(img); }
+  if (x.dur) th.append(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: x.dur }));
+  if (x.code) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '🗂 ' + x.code }));
+  else if (!canPlayIn(x.href)) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '↗ ' + (x.label || x.site || '') }));
+  a.append(th, Object.assign(document.createElement('div'), { className: 'pvm-sim-t', textContent: x.title }));
+  a.addEventListener('click', e => onClick(e, x));
+  return a;
+}
+function similarBox(idx) {
+  const c = pvList[idx], box = Object.assign(document.createElement('div'), { className: 'pvm-sim' });
+  if (!c) return box;
+  const tabs = simTabs(c, idx);
+  if (!tabs.length) return box;
+  const head = Object.assign(document.createElement('div'), { className: 'pvm-sim-tabs' });
+  const grid = Object.assign(document.createElement('div'), { className: 'pvm-sim-grid' });
+  const note = Object.assign(document.createElement('div'), { className: 'hint pvm-sim-note' });
+  let cur = tabs.find(t => t.first) || tabs[0];
+  const paint = () => {
+    head.replaceChildren(...tabs.map(t => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sim-tab' + (t === cur ? ' on' : ''), textContent: t.label + (t.list ? ' ' + t.list.length : t.busy ? ' …' : '') }); b.addEventListener('click', () => { cur = t; if (t.id !== 'here') store.set('ms.simTab', t.id); show(); }); return b; }));
+  };
+  const show = () => {
+    paint();
+    if (!cur.list && !cur.busy) { cur.busy = true; grid.replaceChildren(); note.textContent = '🔎 찾는 중…';
+      const t = cur; t.load().catch(() => []).then(list => { t.busy = false; t.list = list || []; show(); }); return; }
+    if (cur.busy) { note.textContent = '🔎 찾는 중…'; grid.replaceChildren(); return; }
+    note.textContent = cur.list.length ? (cur.note || '') : (cur.empty || '찾은 게 없어요');
+    const pages = Math.max(1, Math.ceil(cur.list.length / SIM_N));
+    cur.pg = Math.min(cur.pg || 0, pages - 1);
+    grid.replaceChildren(...cur.list.slice(cur.pg * SIM_N, cur.pg * SIM_N + SIM_N).map((x, j) => simCard(x, (e, x) => {
+      if (x.code) { e.preventDefault(); closePvModal(); codeClick(x.code); return; }   // 🗂 내 품번 모음 → 그 품번으로 검색
+      if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로
+      e.preventDefault(); learnFromTitle(x.title);
+      if (cur.local) openPvModal(x._j); else { pvList = cur.list.filter(y => !y.code); openPvModal(pvList.indexOf(x)); }
+      $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
+    })));
+    // v22.1: 밑에 [다음 ▶] — 비슷한 영상 다음 묶음 · '이 결과'는 끝나면 다음 쪽을 불러와 이어서
+    const more = cur.local && cur.pg === pages - 1 && RES_OK && pageSources().length > 0;
+    pager.replaceChildren();
+    if (pages > 1 || more) {
+      const btn = (t, k, on, f) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sim-pg ' + k, textContent: t, disabled: !on }); b.addEventListener('click', f); return b; };
+      const top = () => { const y = box.getBoundingClientRect().top, m = $('pvModal'); if (m && y < 0) m.scrollBy({ top: y - 8, behavior: 'smooth' }); };
+      pager.append(btn('◀ 이전', 'prev', cur.pg > 0, () => { cur.pg--; show(); top(); }),
+        Object.assign(document.createElement('span'), { className: 'sim-pg-n', textContent: `${cur.pg + 1} / ${pages}${more ? '+' : ''}` }),
+        btn(cur.pg < pages - 1 ? '다음 ▶' : more ? '다음 ▶ (더 불러오기)' : '다음 ▶', 'next', cur.pg < pages - 1 || more, async e => {
+          if (cur.pg < pages - 1) { cur.pg++; show(); top(); return; }
+          const t = cur, b = e.currentTarget; b.disabled = true; b.textContent = '⏭ 불러오는 중…';
+          const n0 = pvList.length; try { await loadMorePages(); } catch {}
+          if (!box.isConnected) return;
+          if (pvList.length > n0) { t.list = null; t.pg = (t.pg || 0) + 1; }
+          else { b.textContent = '더 없어요'; return; }
+          show(); top();
+        }));
+    }
+  };
+  const pager = Object.assign(document.createElement('div'), { className: 'pvm-sim-pager' });
+  box.append(head, note, grid, pager);
+  show();
+  return box;
+}
+/* v20.2: 🔁 비슷한 영상 묶음 — 품번·배우가 있는 영상이면 탭으로 (👩 같은 배우 · 🎬 같은 시리즈 · 🏷 비슷한 장르 · 🗂 내 품번 모음)
+   지금 결과에서 고르는 '🔁 이 결과'는 그대로 · 바깥은 탭을 누를 때만 받음 (첫 탭만 바로) · 서버 /check (거르는 말은 서버가 적용) */
+const _simCache = new Map();
+const SIM_PLAY = ['Eporner', 'XHamster', 'XVideos'];
+const SIM_N = 8;   // v22.1: 한 묶음 카드 수 · 밑의 [다음 ▶]로 다음 묶음   // 앱 안에서 바로 재생 · 영어 이름으로
+function simFetch(name, q) {
+  const s = ALL_SITES.find(x => x.name === name); if (!s || !s.search || isHidden(s) || !q) return Promise.resolve([]);
+  const k = name + '|' + q; if (_simCache.has(k)) return _simCache.get(k);
+  const pr = fetch('/check?u=' + encodeURIComponent(s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(q)))).then(r => r.json())
+    .then(r => (r.items || []).filter(it => it.href && it.title).map(it => ({ ...it, site: name, label: name, sites: [name] }))).catch(() => []);
+  _simCache.set(k, pr); if (_simCache.size > 80) _simCache.delete(_simCache.keys().next().value);
+  return pr;
+}
+function simMerge(lists, c, keep = () => true, n = 48) {
+  const out = [], seen = new Set([c.href]);
+  for (const l of lists) for (const x of l) if (!seen.has(x.href) && keep(x)) { seen.add(x.href); out.push(x); }
+  return out.map((x, i) => [x, i]).sort((a, b) => (canPlayIn(b[0].href) - canPlayIn(a[0].href)) || (!seenMap[b[0].href] - !seenMap[a[0].href]) || a[1] - b[1]).map(x => x[0]).slice(0, n);
+}
+function simTabs(c, idx) {
+  const tabs = [];
+  // 🔁 이 결과: 지금 검색 결과 안에서 닮은 것 (예전 그대로)
+  const here = { id: 'here', label: '🔁 이 결과', local: true, load: async () => {
+    if (pvList.length < 2) return [];
+    const me = simKeys(c), myTags = new Set(tagsOf(c.href)), scored = [];
+    pvList.forEach((x, j) => {
+      if (j === idx || !x || x.href === c.href) return;
+      const play = canPlayIn(x.href); if (pvOwnOnly && !play) return;
+      const k = simKeys(x); let s = 0;
+      for (const a of k.act) if (me.act.has(a)) s += 3;
+      for (const w of k.w) if (me.w.has(w)) s += 2;
+      for (const t of tagsOf(x.href)) if (myTags.has(t)) s += 1;
+      scored.push([s, play ? 1 : 0, seenMap[x.href] ? 0 : 1, -j, j]);
+    });
+    scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
+    here.note = scored.length && scored[0][0] > 0 ? '' : '닮은 게 없어 다른 결과를 보여 드려요';
+    return scored.slice(0, 96).map(r => ({ ...pvList[r[4]], _j: r[4] }));
+  } };
+  const kw = $('keyword').value || '';
+  const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
+  const actsAll = [...ACTRESSES_JP, ...ACTRESSES_WEST];
+  const acts = titleActs(c.title + ' ' + tagsOf(c.href).join(' ') + ' ' + kw).map(a => actsAll.find(x => x[0] === a[0])).filter(Boolean).slice(0, 2);
+  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
+  if (acts.length) tabs.push({ id: 'act', label: '👩 ' + acts[0][0], note: `${acts.map(a => a[0]).join(' · ')}의 다른 영상 (앱 안 재생 먼저)`, empty: '이 배우의 다른 영상을 못 찾았어요',
+    load: async () => {
+      const [ko, en, jp] = acts[0], re = new RegExp([en, jp, en.split(' ').reverse().join(' ')].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
+      const ls = await Promise.all([...SIM_PLAY.map(n => simFetch(n, en)), simFetch('123AV', jp || en), simFetch('nJAV', jp || en)]);
+      return simMerge(ls, c, x => (!code || !x.title.toUpperCase().includes(code)) && (!SIM_PLAY.includes(x.site) || re.test(x.title + ' ' + x.href)));
+    } });
+  const m = /^([A-Z]{2,6})-(\d{2,5})$/.exec(code);
+  if (m) tabs.push({ id: 'ser', label: '🎬 ' + m[1], note: `${m[1]} 시리즈·제작사 — 가까운 번호 먼저 (${code} 앞뒤)`, empty: `${m[1]} 시리즈를 못 찾았어요`,
+    load: async () => {
+      const re = new RegExp('\\b' + m[1] + '[-_ ]?(\\d{2,5})\\b', 'i'), n0 = +m[2];
+      const ls = await Promise.all(['123AV', 'Javtiful', 'JavGG', 'BestJavPorn', 'JavXXX', 'Eporner'].map(n => simFetch(n, m[1])));
+      const all = simMerge(ls, c, x => { const k = re.exec(x.title + ' ' + x.href); return !!k && +k[1] !== n0; }, 120);
+      const num = x => +re.exec(x.title + ' ' + x.href)[1];
+      const byNum = new Map(); for (const x of all) if (!byNum.has(num(x)) || canPlayIn(x.href)) byNum.set(num(x), x);   // 같은 작품은 하나만 (앱 안 재생 되는 것)
+      return [...byNum.values()].sort((a, b) => Math.abs(num(a) - n0) - Math.abs(num(b) - n0)).slice(0, 48);
+    } });
+  { const actKo = new Set(actsAll.map(a => a[0]));   // 배우 이름은 장르가 아님 (👩 탭에서)
+    const ws = [...new Set([...titleDictWords(c.title, 4), ...jaKeywords(c.title)])].filter(ko => !actKo.has(ko)).map(ko => [ko, (fullDict()[ko] || [])[0]]).filter(([, en]) => en && !/japanese|asian/i.test(en)).slice(0, 2);
+    const tg = ws.length ? [] : tagsOf(c.href).filter(t => !/japan|asian|jav\b/i.test(t) && !actsAll.some(a => new RegExp(a[1], 'i').test(t))).slice(0, 2);
+    const q = ['japanese', ...ws.map(w => w[1]), ...tg, ...($('nomo') && $('nomo').checked ? ['uncensored'] : [])].join(' ');
+    if (ws.length || tg.length) tabs.push({ id: 'gen', label: '🏷 ' + (ws.length ? ws.map(w => w[0]).join('·') : '장르'), note: `일본 · ${ws.length ? ws.map(w => w[0]).join(' · ') : tg.join(' · ')}`, empty: '비슷한 장르를 못 찾았어요',
+      load: async () => simMerge(await Promise.all(SIM_PLAY.map(n => simFetch(n, q))), c, x => !code || !x.title.toUpperCase().includes(code)) }); }
+  tabs.push({ id: 'mine', label: '🗂 내 모음', note: '품번 탭에 모아 둔 것 중 닮은 것 — 누르면 그 품번으로 검색', empty: '내 품번 모음에서 닮은 걸 못 찾았어요',
+    load: async () => {
+      if (!codesData) try { codesData = await fetch('/codes').then(r => r.json()); } catch { return []; }
+      const items = (codesData && codesData.items) || [], mine = items.find(it => (it.codes || []).includes(code));
+      const myCats = new Set(mine ? codeCats(mine) : []), pre = m ? m[1] : '';
+      const out = [];
+      for (const it of items) {
+        const cc = (it.codes || [])[0]; if (!cc || cc === code || !it.title || skipKind(it)) continue;
+        let s = 0;
+        if (pre && codePrefix(cc) === pre) s += 2;
+        for (const a of acts) if ((a[2] && it.title.includes(a[2])) || (it.ko || '').includes(a[0])) s += 3;
+        for (const k of codeCats(it)) if (myCats.has(k)) s += 1;
+        if (s > 0) out.push([s, it]);
+      }
+      return out.sort((a, b) => b[0] - a[0]).slice(0, 48).map(([, it]) => ({ href: '#code-' + it.codes[0], code: it.codes[0], title: it.ko || it.title, thumb: it.thumb || '' }));
+    } });
+  tabs.push(here);
+  const want = store.get('ms.simTab', '');
+  (tabs.find(t => t.id === want) || tabs[0]).first = true;
+  return tabs;
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pvModal')) { e.preventDefault(); e.stopImmediatePropagation(); closePvModal(); } });
@@ -281,7 +493,11 @@ function renderPreview0() {
     const row = Object.assign(document.createElement('div'), { className: 'acts' });
     const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `모자이크판 ${codeCensored}개 보기` });
     sb.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); });
-    row.append(sb); p.append(row); box.replaceChildren(p); return;
+    row.append(sb); p.append(row);
+    // v20.9: 노모를 켜도 ⏰ 나오면 알려줘 · 🎯 같은 시리즈 · 💡 같은 내용 추천은 그대로 (전에는 안내 하나만 떠서 '0개'처럼 보였음)
+    const ex = noCodeView(0), wb = ex[0].querySelector('.acts > button');
+    if (wb) row.append(wb);
+    box.replaceChildren(p, ...ex.slice(1, -1)); return;
   }
   if (!allCards.length && (codeMiss || codeTrailers.length)) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
@@ -306,6 +522,8 @@ function renderPreview0() {
   frow.append(
     ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
     ftog('🎞 움직이는 미리보기', pvMotion, v => { pvMotion = v; store.set('ms.pvMotion', v); if (!v) stopMotion(); }),
+    ftog('📱 가로로 돌리면 크게', pvRotate, v => { pvRotate = v; store.set('ms.pvRotate', v); }),
+    ftog('📌 내려도 영상 위에', pvStick, v => { pvStick = v; store.set('ms.pvStick', v); const m = $('pvModal'); if (m) m.classList.toggle('stick', v); }),
     ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),
     ...($('nomo').checked || $('leakOn').checked ? [ftog('🔓 무수정·流出 표시만', pvMarkOnly, v => { pvMarkOnly = v; store.set('ms.pvMarkOnly', v); })] : []),
     ftog('자동 확인', resAuto, v => { resAuto = v; store.set('ms.resAuto', v); if (v) scheduleCheck(); }),
@@ -376,7 +594,7 @@ function renderPreview0() {
   if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
   for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
-  pvList = [...unc.cards.slice(0, pvLimit), ...cards];
+  pvList = pvListMain = [...unc.cards.slice(0, pvLimit), ...cards];
   const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
     textContent: '🇯🇵 일본 작품이 적어요. "유부녀 질내사정"처럼 더 흔한 단어로 검색하거나, 일본만을 끄고 전체에서 보세요.' }) : null;
   const dq = pvJp && cards.length < 24 && pvJpAltKey === $('english').value.trim() ? jpDropQuery(pvJpDrop + 1) : null;
@@ -717,35 +935,59 @@ function playerControls(vids, fsHost, sceneTimes) {
   return row;
 }
 // ⛶ 크게: 영상만 전체 화면이 아니라 영상+버튼 칸을 통째로 (속도·±10초·장면 이동이 그대로 보임) · 가로로 돌림
-function toggleBig(host, v, sceneTimes) {
+// v20.1: 가로로 돌려서 들어온 경우(auto)는 화면 방향을 잠그지 않음 (세로로 돌리면 다시 작게) · 브라우저가 전체 화면을 안 해 주면 화면 꽉 채우기로 대신
+var pvRotate = store.get('ms.pvRotate', true), pvStick = store.get('ms.pvStick', true), fsBright = store.get('ms.fsBright', 1);
+function isBig(host) { return !!host && (document.fullscreenElement === host || host.classList.contains('fs-pseudo')); }
+function exitBig() {
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  document.querySelectorAll('.player.fs-pseudo').forEach(h => { h.classList.remove('fs-pseudo'); bigOff(h); });
+}
+function bigOn(host, v) { v._ctl = v.controls; v.controls = false; host._fsVid = v; v.style.filter = fsBright < 1 ? `brightness(${fsBright})` : ''; }
+function bigOff(h) { const v = h._fsVid; if (v) { v.controls = v._ctl !== false; v.style.filter = ''; h._fsVid = null; } h.classList.remove('fs-hide'); h._auto = false; }
+function toggleBig(host, v, sceneTimes, auto = false) {
+  if (document.fullscreenElement || document.querySelector('.player.fs-pseudo')) { if (!auto) exitBig(); return; }
   let ui = host.querySelector(':scope > .fs-ui');
   if (!ui) {
     ui = Object.assign(document.createElement('div'), { className: 'fs-ui' });
     const top = Object.assign(document.createElement('div'), { className: 'fs-top' });
     const jb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', e => { e.stopPropagation(); v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 1, v.currentTime + d)); }); return b; };
     const pp = Object.assign(document.createElement('button'), { type: 'button', textContent: '⏯' }); pp.addEventListener('click', e => { e.stopPropagation(); v.paused ? v.play().catch(() => {}) : v.pause(); });
-    const out = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕ 작게' }); out.addEventListener('click', e => { e.stopPropagation(); document.exitFullscreen().catch(() => {}); });
+    const out = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕ 작게' }); out.addEventListener('click', e => { e.stopPropagation(); exitBig(); });
     const tm = Object.assign(document.createElement('span'), { className: 'fs-time' });
-    v.addEventListener('timeupdate', () => { if (document.fullscreenElement === host) tm.textContent = `${fmtSec(v.currentTime)} / ${fmtSec(v.duration || 0)}`; });
+    v.addEventListener('timeupdate', () => { if (isBig(host)) tm.textContent = `${fmtSec(v.currentTime)} / ${fmtSec(v.duration || 0)}`; });
     top.append(jb('⏪ 30', -30), jb('⏪ 10', -10), pp, jb('10 ⏩', 10), jb('30 ⏩', 30), speedRow(() => [v]), tm, out);
     const sc = Object.assign(document.createElement('div'), { className: 'fs-scenes' });
     const seek = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, value: 0, className: 'fs-seek' });   // 진행 막대 (원래 조작 막대는 큰 화면에서 숨김)
     seek.addEventListener('input', e => { e.stopPropagation(); if (v.duration > 0) v.currentTime = v.duration * seek.value / 1000; });
-    v.addEventListener('timeupdate', () => { if (document.fullscreenElement === host && v.duration > 0 && document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); });
+    v.addEventListener('timeupdate', () => { if (isBig(host) && v.duration > 0 && document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); });
     ui.append(top, seek, sc); host.appendChild(ui);
     ui._sc = sc;
   }
   const ts = sceneTimes() || [];
   ui._sc.replaceChildren(...ts.map(t => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: fmtSec(t) }); b.addEventListener('click', e => { e.stopPropagation(); v.currentTime = t; v.play().catch(() => {}); }); return b; }));
   ui.querySelectorAll('.spd-row').forEach(r => r._paint && r._paint());
-  host.requestFullscreen({ navigationUI: 'hide' }).then(() => { v._ctl = v.controls; v.controls = false; host._fsVid = v; if (v.videoWidth > v.videoHeight && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {});
+  host._auto = auto;
+  const pseudo = () => { host.classList.add('fs-pseudo'); bigOn(host, v); };
+  if (!host.requestFullscreen) return pseudo();
+  host.requestFullscreen({ navigationUI: 'hide' }).then(() => { bigOn(host, v); if (!auto && v.videoWidth > v.videoHeight && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); })
+    .catch(() => { if (auto) pseudo(); });
 }
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) return;
-  document.querySelectorAll('.player').forEach(h => { const v = h._fsVid; if (v) { v.controls = v._ctl !== false; h._fsVid = null; h.classList.remove('fs-hide'); } });   // 작게 오면 원래 조작 막대 다시
+  document.querySelectorAll('.player').forEach(h => { if (h._fsVid && !h.classList.contains('fs-pseudo')) bigOff(h); });   // 작게 오면 원래 조작 막대 다시
   if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
 });
+// v20.1: 📱 폰을 가로로 돌리면 재생 화면이 바로 크게 · 세로로 돌리면 다시 작게 (⛶로 들어간 건 화면이 가로로 잠겨서 그대로)
+try {
+  const land = matchMedia('(orientation: landscape)');
+  const onRot = () => {
+    const m = $('pvModal'); if (!pvRotate || !m) return;
+    const host = m.querySelector(':scope > .player');
+    if (land.matches) { const v = ownVideo; if (m._big && v && !(v.videoHeight > v.videoWidth) && !isBig(host)) m._big(); }
+    else if (isBig(host)) exitBig();
+  };
+  land.addEventListener('change', onRot);
+} catch {}
 
 /* ───────── v19.4: 쓰기 편하게 ─────────
    ⚡ 속도 표시: 1배가 아니면 영상 왼쪽 위에 늘 (재생 화면 · TV) — 지금 몇 배인지 몰랐음

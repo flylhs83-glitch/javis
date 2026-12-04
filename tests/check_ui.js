@@ -47,7 +47,33 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));
     const order = await p.evaluate(() => [...$('pvModal').children].map(e => e.className.split(' ')[0] || e.tagName).join(' '));
-    check('재생 화면: 조작 줄·장면·더보기 순서', /player pvm-ctl .*pvm-scenes pvm-row pvm-more/.test(order), order);
+    check('재생 화면: 조작 줄·장면·비슷한 영상·더보기 순서', /player pvm-ctl .*pvm-scenes pvm-row pvm-sim pvm-more/.test(order), order);
+    check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
+    await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click()); await p.waitForTimeout(300);
+    check('비슷한 영상: 누르면 그 영상 재생 화면', await p.evaluate(() => pvNow !== 0 && document.querySelector('.pvm-title').textContent === pvList[pvNow].title));
+    { const t = await p.evaluate(f => { pvList = [{ ...f[1], title: 'Mana Sakura STARS-185 test' }, ...f.slice(2)]; openPvModal(0); return [...document.querySelectorAll('#pvModal .sim-tab')].map(b => b.textContent).join('|'); }, fake);
+      check('비슷한 영상: 품번·배우 영상이면 탭 (배우·시리즈·내 모음·이 결과)', /👩 사쿠라 마나.*🎬 STARS.*🗂 내 모음.*🔁 이 결과/.test(t), t); }
+    { const r = await p.evaluate(async f => { const many = Array.from({ length: 20 }, (_, i) => ({ ...f[0], href: `https://www.xvideos.com/video${2000 + i}/many_${i}`, title: `Test wife creampie many ${i}` }));
+        pvList = many; openPvModal(0);
+        for (let i = 0; i < 20 && !document.querySelector('#pvModal .sim-pg.next'); i++) await new Promise(ok => setTimeout(ok, 50));
+        const cards = () => [...document.querySelectorAll('#pvModal .pvm-sim-card')].map(a => a.href);
+        const a = cards(), n = (document.querySelector('#pvModal .sim-pg-n') || {}).textContent;
+        document.querySelector('#pvModal .sim-pg.next').click();
+        const b = cards(), n2 = (document.querySelector('#pvModal .sim-pg-n') || {}).textContent;
+        return { a: a.length, b: b.length, same: a.some(h => b.includes(h)), n, n2 }; }, fake);
+      check('비슷한 영상: 밑의 [다음 ▶] → 다음 묶음 8개', r.a === 8 && r.b === 8 && !r.same && /^1 \/ 3/.test(r.n) && /^2 \/ 3/.test(r.n2), JSON.stringify(r)); }
+    await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
+    // v20.1: 📌 위에 붙기 · 📱 가로로 돌리면 크게 (브라우저가 전체 화면을 거절하는 폰 → 꽉 채우기) · 세로로 돌리면 작게 · ▶ 이어보기 줄
+    await waitPlay('#pvModal video');
+    check('📌 내려도 영상 위 (stick)', await p.evaluate(() => $('pvModal').classList.contains('stick') && getComputedStyle(document.querySelector('#pvModal > .player')).position === 'sticky'));
+    await p.evaluate(() => { window.__rf = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function () { return Promise.reject(new Error('x')); }; });
+    await p.setViewportSize({ width: 900, height: 412 }); await p.waitForTimeout(800);
+    check('📱 가로로 돌리면 크게', await p.evaluate(() => { const h = document.querySelector('#pvModal > .player'); return isBig(h) && Math.round(h.getBoundingClientRect().top) === 0 && !document.querySelector('#pvModal video').controls; }));
+    await p.setViewportSize({ width: 412, height: 900 }); await p.waitForTimeout(800);
+    check('📱 세로로 돌리면 작게', await p.evaluate(() => !isBig(document.querySelector('#pvModal > .player')) && document.querySelector('#pvModal video').controls));
+    await p.evaluate(() => { Element.prototype.requestFullscreen = window.__rf; });
+    check('▶ 앱 열 때 이어보기 줄', await p.evaluate(f => { recentWatch = [{ ...f[2], t: Date.now() }]; watchPos[f[2].href] = 42; watchPct[f[2].href] = 30; renderResume(); const b = $('resumeBar'); return !!b && b.textContent.includes('0:42부터'); }, fake));
+    await p.evaluate(f => { const b = $('resumeBar'); if (b) b.remove(); delete watchPos[f[2].href]; delete watchPct[f[2].href]; recentWatch = []; }, fake);
     await p.evaluate(() => [...document.querySelectorAll('#pvModal .pvm-ctl .spd-row button')].find(x => x.textContent === '4배').click());
     check('속도: 4배', await p.evaluate(() => document.querySelector('#pvModal video').playbackRate) === 4);
     check('속도: ⚡ 표시', await p.evaluate(() => { const s = document.querySelector('#pvModal .spd-badge'); return !!s && !s.hidden && s.textContent; }) === '⚡4배');
@@ -93,6 +119,32 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('내 플레이어만: 버튼 개수', /\(4\)/.test(own0), own0);
     check('내 플레이어만: 되는 영상만 · 다른 사이트 주소로 살림', own1.length === 4 && own1.every(h => /xvideos/.test(h)) && own1.includes('https://www.xvideos.com/video9999/alt'), own1);
     await p.evaluate(() => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); previewData = window.__pd; pvSig = ''; });
+
+    // ── v22.0 재생 창: 검색 결과 끝에서 ▶ → 다음 쪽 불러와 이어서 ──
+    const more = await p.evaluate(async f => {
+      const lp = loadMorePages, ps = pageSources, rp = renderPreview;
+      pageSources = () => [['XVideos', 'x']]; renderPreview = () => {};
+      loadMorePages = async () => { await new Promise(r => setTimeout(r, 200)); pvList.push({ ...f[0], href: 'https://www.xvideos.com/video9998/next_page', title: 'Next page clip' }); };
+      pvList = pvListMain = f.slice(0, 3); openPvModal(2);
+      const tipShown = await new Promise(r => setTimeout(() => { document.querySelector('#pvModal .pv-nav.next').click(); setTimeout(() => r(!!document.querySelector('#pvModal .pv-more-tip')), 50); }, 300));
+      await new Promise(r => setTimeout(r, 600));
+      const t = document.querySelector('.pvm-title').textContent;
+      loadMorePages = lp; pageSources = ps; renderPreview = rp;
+      return [tipShown, t];
+    }, fake);
+    check('재생 창 끝에서 ▶ → 다음 쪽 이어서', more[0] && more[1] === 'Next page clip', more);
+    await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
+
+    // ── v21.7 일본 품번 미리보기 채우기 ──
+    const jf = await p.evaluate(() => [
+      javFill({ site: 'AV01', href: 'https://www.av01.media/jp/video/1/ssis-001', title: '熟女', thumb: 'x.jpg' }).pv,
+      javFill({ site: 'JavHDPorn', href: 'https://x/v/1', title: '259LUXU-1567 Luxury TV 1554', thumb: '' }).thumb,
+      javFill({ site: 'JavTrailers', href: 'https://x/v/1', title: 'JJBK-00095', thumb: 't' }).pv,
+      javFill({ site: 'XVideos', href: 'https://x/v/1', title: 'SSIS-001', thumb: 't' }).pv || '',
+      javFill({ site: '麻豆社', href: 'https://x/v/1', title: 'MD-0100', thumb: 't' }).pv || '',
+      javFill({ site: 'HQPorner', href: 'https://x/v/1', title: 'IPX-100 office', thumb: 't' }).pv || '',
+      javFill({ site: 'HQPorner', href: 'https://x/v/1', title: 'ipx 100 office', thumb: 't' }).pv || '']);
+    check('일본 품번 미리보기 채우기', jf[0] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[1] === 'https://fourhoi.com/luxu-1567/cover-t.jpg' && jf[2] === 'https://d.surrit.com/jjbk-095/preview.mp4' && jf[3] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[4] === '' && jf[5] === 'https://d.surrit.com/ipx-100/preview.mp4' && jf[6] === '', jf);
 
     // ── 단어 패널 기본 보기 · 필터 모두 끄기 · 위장 화면 ──
     const pan = await p.evaluate(() => { openSheet(); panelBasic = true; catIdx = TABS.findIndex(t => t.name === '💦 사정'); renderPanel(); const r = [document.querySelectorAll('#catWords .more-btn').length, document.querySelectorAll('#catWords .word:not(.more-btn):not(.basic-toggle):not(.syn-toggle)').length]; closeSheet(); return r; });
