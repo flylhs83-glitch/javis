@@ -201,8 +201,60 @@ function openPvModal(idx) {
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
   more.append(Object.assign(document.createElement('summary'), { textContent: '⋯ 더보기 (작은 화면 · 소리로 찾기 · 태그 · 비슷한 거 · 사이트)' }), pipBox, sndRow, playerExtras(c, nav), site);
-  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, more,
+  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, similarBox(idx), more,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
+}
+/* v19.9: 🔁 비슷한 영상 — 재생 화면 아래에 지금 결과 중 닮은 영상 카드 (배우 같음 3 · 사전 말 2 · 일본어 말 2 · 태그 1점)
+   바로 뜨게 이미 받은 결과에서만 고름 · 앱 안에서 재생되는 것 먼저 · 누르면 그 영상으로 · 닮은 게 적으면 나머지 결과로 채움 */
+const _simKeys = new Map();
+function simKeys(c) {
+  let k = _simKeys.get(c.href);
+  if (!k) {
+    const t = c.title || '';
+    k = { act: new Set(titleActs(t).map(x => x[0])), w: new Set([...titleDictWords(t, 8), ...jaKeywords(t).slice(0, 6)]) };
+    if (_simKeys.size > 3000) _simKeys.clear();
+    _simKeys.set(c.href, k);
+  }
+  return k;
+}
+function similarBox(idx) {
+  const c = pvList[idx], box = Object.assign(document.createElement('div'), { className: 'pvm-sim' });
+  if (!c || pvList.length < 2) return box;
+  const me = simKeys(c), myTags = new Set(tagsOf(c.href));
+  const scored = [];
+  pvList.forEach((x, j) => {
+    if (j === idx || !x || x.href === c.href) return;
+    const play = canPlayIn(x.href);
+    if (pvOwnOnly && !play) return;
+    const k = simKeys(x); let s = 0;
+    for (const a of k.act) if (me.act.has(a)) s += 3;
+    for (const w of k.w) if (me.w.has(w)) s += 2;
+    for (const t of tagsOf(x.href)) if (myTags.has(t)) s += 1;
+    scored.push([s, play ? 1 : 0, seenMap[x.href] ? 0 : 1, -j, j]);
+  });
+  scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
+  const pick = scored.slice(0, 8);
+  if (!pick.length) return box;
+  box.append(Object.assign(document.createElement('div'), { className: 'pvm-sim-h', textContent: pick[0][0] > 0 ? '🔁 비슷한 영상' : '🔁 다른 영상' }));
+  const grid = Object.assign(document.createElement('div'), { className: 'pvm-sim-grid' });
+  for (const [s, , , , j] of pick) {
+    const x = pvList[j];
+    const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });
+    const th = Object.assign(document.createElement('div'), { className: 'pvm-sim-th' });
+    const img = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
+    img.addEventListener('error', () => { if (!img.dataset.proxied) { img.dataset.proxied = 1; img.src = '/img?u=' + encodeURIComponent(x.thumb); } else img.remove(); });
+    if (x.thumb) { img.src = x.thumb; th.append(img); }
+    if (x.dur) th.append(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: x.dur }));
+    if (!canPlayIn(x.href)) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '↗' }));
+    a.append(th, Object.assign(document.createElement('div'), { className: 'pvm-sim-t', textContent: x.title }));
+    a.addEventListener('click', e => {
+      if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로
+      e.preventDefault(); learnFromTitle(x.title); openPvModal(j); $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    grid.append(a);
+  }
+  box.append(grid);
+  return box;
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pvModal')) { e.preventDefault(); e.stopImmediatePropagation(); closePvModal(); } });
