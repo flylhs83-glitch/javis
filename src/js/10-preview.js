@@ -404,7 +404,22 @@ function uncPreviewData() {
   const waiting = uncTargets().some(([, u]) => (resInfo[u] || {}).st === 'wait');
   return { cards, nStudios: lists.length, waiting, total: uncTargets().length };
 }
+/* v21.7: 일본 작품 품번이 보이면 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
+const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
+const _javSite = new Map();
+function javFill(c) {
+  if (c.pv && c.thumb) return c;
+  if (!_javSite.has(c.site)) { const s = ALL_SITES.find(x => x.name === c.site); _javSite.set(c.site, !!s && (s.lang === 'ja' || JAV_FILL_SITE.test(s.name))); }
+  if (!_javSite.get(c.site)) return c;
+  let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
+  const txt = `${c.title || ''} ${path.replace(/[\/]/g, ' ')}`.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // 259LUXU-1567 → LUXU-1567
+  let code = findCodes(txt).find(k => !/^fc2-/.test(k) && !classifyCode(k, c.title || '').cn);
+  if (!code) return c;
+  code = code.replace(/-0+(\d{3,})$/, '-$1');   // jjbk-00095 → jjbk-095
+  return { ...c, pv: c.pv || `https://d.surrit.com/${code}/preview.mp4`, thumb: c.thumb || `https://fourhoi.com/${code}/cover-t.jpg` };
+}
 function pvCard(c, label) {
+  c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
   a.dataset.site = c.site;
   const th = document.createElement('div');

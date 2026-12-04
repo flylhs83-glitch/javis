@@ -111,6 +111,15 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('내 플레이어만: 되는 영상만 · 다른 사이트 주소로 살림', own1.length === 4 && own1.every(h => /xvideos/.test(h)) && own1.includes('https://www.xvideos.com/video9999/alt'), own1);
     await p.evaluate(() => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); previewData = window.__pd; pvSig = ''; });
 
+    // ── v21.7 일본 품번 미리보기 채우기 ──
+    const jf = await p.evaluate(() => [
+      javFill({ site: 'AV01', href: 'https://www.av01.media/jp/video/1/ssis-001', title: '熟女', thumb: 'x.jpg' }).pv,
+      javFill({ site: 'JavHDPorn', href: 'https://x/v/1', title: '259LUXU-1567 Luxury TV 1554', thumb: '' }).thumb,
+      javFill({ site: 'JavTrailers', href: 'https://x/v/1', title: 'JJBK-00095', thumb: 't' }).pv,
+      javFill({ site: 'XVideos', href: 'https://x/v/1', title: 'SSIS-001', thumb: 't' }).pv || '',
+      javFill({ site: '麻豆社', href: 'https://x/v/1', title: 'MD-0100', thumb: 't' }).pv || '']);
+    check('일본 품번 미리보기 채우기', jf[0] === 'https://d.surrit.com/ssis-001/preview.mp4' && jf[1] === 'https://fourhoi.com/luxu-1567/cover-t.jpg' && jf[2] === 'https://d.surrit.com/jjbk-095/preview.mp4' && jf[3] === '' && jf[4] === '', jf);
+
     // ── 단어 패널 기본 보기 · 필터 모두 끄기 · 위장 화면 ──
     const pan = await p.evaluate(() => { openSheet(); panelBasic = true; catIdx = TABS.findIndex(t => t.name === '💦 사정'); renderPanel(); const r = [document.querySelectorAll('#catWords .more-btn').length, document.querySelectorAll('#catWords .word:not(.more-btn):not(.basic-toggle):not(.syn-toggle)').length]; closeSheet(); return r; });
     check('단어 패널: 기본 보기 + 더보기', pan[0] > 0 && pan[1] > 10, pan);

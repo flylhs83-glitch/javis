@@ -1,5 +1,11 @@
 # 변경 기록
 
+## 화면 21.7 (2026-12-04)
+- 일본 사이트 움직이는 미리보기 크게 늘림: 카드 제목·주소에 품번(SSIS-001 등)이 있는데 사이트가 미리보기를 안 주면, 공개 예고 영상(d.surrit.com)과 표지로 채움.
+  - 실측 (熟女·milf 검색): AV01 0→36 · Roshy 0→25 · JavGiga 0→25 · JavGuru 0→22 · TKTube 0→18 · BestJavPorn 8→21 · JavDock 3→18 · JavHDPorn 6→19 · JavXXX 4→15 · Javmost 0→13 · JavGG 0→12 · 123AV 0→12 · WatchFree 0→4 — 찾은 품번 250개 중 221개 재생됨.
+  - 예고 영상이 없는 신작은 영상이 안 떠서 사진만 그대로 남음. FC2·중화권 품번은 건너뜀.
+  - 259LUXU-1567 같은 앞 숫자는 떼고, JJBK-00095처럼 0이 많은 번호는 3자리로 맞춤.
+
 ## 서버 7.0 (2026-12-04)
 - SunPorno: 검색 주소(/s/)가 막히면 태그 주소(/tags/…)로 다시 받아 카드 60개까지.
 - 움직이는 미리보기 늘림: `<video>`·`<source>` 안의 mp4·webm, data-front-video-preview-src도 읽음 → Javtiful · nJAV · TwistedAsian · AsianSexDiary · TukTukPatrol · Pornuj 카드가 움직임 (107곳 중 73 → 79곳).
