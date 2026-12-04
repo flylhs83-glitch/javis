@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.5'
+SERVER_VERSION = '7.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1820,7 +1820,16 @@ def video_src(url):
             except Exception:
                 out = {'st': 'no'}
             break
-        out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        src_ = m.group(1)
+        if kind == 'hls' and '.av1.' in src_:   # 7.6: XHamster가 AV1만 적어 둠 → 같은 열쇠로 H.264판이 있으면 그쪽 (AV1은 폰에 따라 안 나옴)
+            h264 = src_.replace('.av1.', '.h264.')
+            try:
+                c3, b3, _ = fetch(h264)
+                if c3 == 200 and b3.lstrip().startswith('#EXTM3U'):
+                    src_ = h264
+            except Exception:
+                pass
+        out = {'st': 'ok', 'kind': kind, 'src': src_}
         sp_ = _XV_SPRITE.search(html_)   # 6.3: XVideos·XNXX 장면 묶음 사진 (10×10 = 영상 전체를 100장)
         if sp_:
             out['sprite'] = {'url': sp_.group(1), 'cols': 10, 'rows': 10}

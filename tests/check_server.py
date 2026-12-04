@@ -128,6 +128,14 @@ eq('제목이 품번뿐이면 설명 글 붙임', [x['title'] for x in S.extract
 eq('느린 사이트는 30초 기다림', (S._tmo('www.porndroids.com'), S._tmo('www.xvideos.com')), (30, 15))
 eq('사진 주소 안의 쉼표 살림 · srcset은 첫 주소', [S.thumb_of({'src': 'https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp'}), S.thumb_of({'srcset': '/a.jpg 1x, /b.jpg 2x'}), S.thumb_of({'data-srcset': 'https://x/a.jpg,https://x/b.jpg'})],
    ['https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp', '/a.jpg', 'https://x/a.jpg'])
+XHP = '<link rel="preload" href="https://video.example.com/k/_TPL_.av1.mp4.m3u8" as="fetch">'
+S.fetch = lambda u, *a: (200, '#EXTM3U\n' if '.h264.' in u else XHP, u)
+try:
+    S._src_cache.clear()
+    xs = S.video_src('https://xhamster.com/videos/test-1')
+finally:
+    S.fetch = _f; S._src_cache.clear()
+eq('XHamster: AV1 대신 H.264판', xs.get('src'), 'https://video.example.com/k/_TPL_.h264.mp4.m3u8')
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

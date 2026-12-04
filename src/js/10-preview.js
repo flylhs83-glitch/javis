@@ -187,6 +187,9 @@ const PAGE_RULES = {
   for (const k of ['CNNAmador', 'ZBPorn', 'SexVid']) PAGE_RULES[k] = qfrom;
   for (const k of ['XAsiat', 'Yaeby', 'FPO', 'Amaporn', 'SoloPornoItaliani', 'Segavideo', 'ItPornIt']) PAGE_RULES[k] = fromV;
   for (const k of ['BestJavPorn', 'JavHDPorn', 'JavDock']) PAGE_RULES[k] = wpSearch;
+  PAGE_RULES.Nuvid = (u, n) => u.replace(/\/?$/, '') + '/' + n;   // v21.9: /search/videos/말/2
+  PAGE_RULES.AnyPorn = fromV;
+  PAGE_RULES.AnySex = (u, n) => { const x = new URL(u); x.pathname = x.pathname.replace(/\/?$/, '/') + n + '/'; return x.toString(); };   // /search/2/?q=
   PAGE_RULES.XXXBunker = (u, n) => u.replace(/\/?$/, '') + '/page-' + n;
   PAGE_RULES.LuxureTV = (u, n) => { const x = new URL(u); const q = (x.searchParams.get('q') || '').trim().toLowerCase().split(/\s+/).map(encodeURIComponent).join('-'); return `${x.origin}/searchgate/videos/${q}/page${n}.html`; };
 }

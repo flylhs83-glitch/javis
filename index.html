@@ -1249,6 +1249,10 @@ const SITES = {
     { name: 'TubeOrigin', mirrors: ['https://www.tubeorigin.com'], search: '{base}/search?q={q}' },
     { name: 'AnalVids',   mirrors: ['https://www.analvids.com'],  search: '{base}/search?query={q}' },
     { name: 'FapIndex',   mirrors: ['https://fapindex.com'] },
+    // v21.9: 공개 저장소 scrappex(검색·다운로드 앱)가 쓰는 사이트 중 우리에게 없던 곳 — 서버로 검색 실측 (milf 40·40·50 · 움직이는 미리보기 전부)
+    { name: 'Nuvid',      mirrors: ['https://www.nuvid.club', 'https://www.nuvid.com'], search: '{base}/search/videos/{q}' },
+    { name: 'AnyPorn',    mirrors: ['https://anyporn.com'],       search: '{base}/search/{q}/' },
+    { name: 'AnySex',     mirrors: ['https://www.anysex.com'],    search: '{base}/search/?q={q}' },
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -1273,7 +1277,7 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'PornTrex': '고화질 풀영상',
   'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'Beeg': '깔끔한 UI · 프로 작품',
@@ -3036,7 +3040,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '21.8', APP_DATE = '2026-12-04';
+const APP_VERSION = '21.9', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5763,7 +5767,7 @@ async function checkResults() {
    ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기 · v15.0: 9곳을 '오늘' 주소로)
    ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
    노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
-const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/", "www.nuvid.club": "/", "anyporn.com": "/popular/", "www.anysex.com": "/most-popular/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
 let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
@@ -6156,6 +6160,9 @@ const PAGE_RULES = {
   for (const k of ['CNNAmador', 'ZBPorn', 'SexVid']) PAGE_RULES[k] = qfrom;
   for (const k of ['XAsiat', 'Yaeby', 'FPO', 'Amaporn', 'SoloPornoItaliani', 'Segavideo', 'ItPornIt']) PAGE_RULES[k] = fromV;
   for (const k of ['BestJavPorn', 'JavHDPorn', 'JavDock']) PAGE_RULES[k] = wpSearch;
+  PAGE_RULES.Nuvid = (u, n) => u.replace(/\/?$/, '') + '/' + n;   // v21.9: /search/videos/말/2
+  PAGE_RULES.AnyPorn = fromV;
+  PAGE_RULES.AnySex = (u, n) => { const x = new URL(u); x.pathname = x.pathname.replace(/\/?$/, '/') + n + '/'; return x.toString(); };   // /search/2/?q=
   PAGE_RULES.XXXBunker = (u, n) => u.replace(/\/?$/, '') + '/page-' + n;
   PAGE_RULES.LuxureTV = (u, n) => { const x = new URL(u); const q = (x.searchParams.get('q') || '').trim().toLowerCase().split(/\s+/).map(encodeURIComponent).join('-'); return `${x.origin}/searchgate/videos/${q}/page${n}.html`; };
 }
