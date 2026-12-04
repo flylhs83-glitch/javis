@@ -79,6 +79,7 @@ const SITES = {
     { name: 'JavTrailers', lang: 'ja', lazy: true, code: '{base}/search/{code}', mirrors: ['https://javtrailers.com'], search: '{base}/search/{q}' },   // 공식 예고편
     { name: 'JavGG', lazy: true, code: '{base}/?s={code}', mirrors: ['https://javgg.net'], search: '{base}/?s={q}' },   // 영어 제목 · 영어 자막
     { name: 'SexTB', code: '{base}/search/{code}', mirrors: ['https://sextb.net'] },   // 품번 전용
+    { name: 'JavCosmos', lang: 'ja', noCheck: true, code: '{base}/en/search?q={code}', home: '/en', mirrors: ['https://javcosmos.com'], search: '{base}/en/search?q={q}' },   // v20.3 사용자 요청 · 작품 목록+재생·중국어 자막 · 품번 검색 정확 · 일본어 배우 이름 → 배우 페이지 (영어 이름은 안 됨) · 자동 접속 확인(Cloudflare)이 있어 서버가 결과를 못 읽음 → 결과 확인·미리보기 없이 버튼만 (noCheck)
     { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },
     { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
@@ -214,7 +215,7 @@ const SITE_DESC = {
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',
-  'Javtiful': 'JAV 스트리밍 · 무료', 'JavGiga': 'JAV 스트리밍 · 무료', 'KissJAV': 'JAV 스트리밍 · 무료', 'JavTrailers': '공식 예고편', 'JavGG': '영어 자막 JAV', 'SexTB': '품번 전용 (🎬 품번 버튼)',
+  'Javtiful': 'JAV 스트리밍 · 무료', 'JavGiga': 'JAV 스트리밍 · 무료', 'KissJAV': 'JAV 스트리밍 · 무료', 'JavTrailers': '공식 예고편', 'JavGG': '영어 자막 JAV', 'SexTB': '품번 전용 (🎬 품번 버튼)', 'JavCosmos': 'JAV 작품 목록·재생 · 중국어 자막 · 품번·일본어 배우 이름 (결과 확인 없이 버튼만)',
   'XVideos 🇧🇷': 'XVideos · brazilian', 'Eporner 🇧🇷': 'Eporner · brazilian', 'XVideos 🇨🇴': 'XVideos · colombian', 'Eporner 🇨🇴': 'Eporner · colombian', 'XVideos 🇲🇽': 'XVideos · mexican', 'Pornhub 🇲🇽': 'Pornhub · mexican', 'XVideos 🇨🇿': 'XVideos · czech', 'Eporner 🇨🇿': 'Eporner · czech', 'XVideos 🇷🇺': 'XVideos · russian', 'Eporner 🇷🇺': 'Eporner · russian', 'XVideos 🇺🇦': 'XVideos · ukrainian', 'Pornhub 🇺🇦': 'Pornhub · ukrainian', '123AV': 'JAV 스트리밍 · 무료', 'TKTube': '일본 방문 3위 · JAV · 짧은 검색어가 잘 됨', 'JavDB': '작품 정보 · 품번 전용 (🎬 품번 버튼)',
   'XVideos 🇹🇭': 'XVideos를 태국어로', 'XNXX 🇹🇭': 'XNXX를 태국어로', 'Pornhub 🇹🇭': 'Pornhub을 태국어로', 'XVideos 🇵🇭': 'XVideos에서 pinay', 'Pornhub 🇵🇭': 'Pornhub에서 pinay', 'Eporner 🇵🇭': 'Eporner에서 pinay', 'XVideos 🇻🇳': 'XVideos를 베트남어로', 'XNXX 🇻🇳': 'XNXX를 베트남어로', 'Eporner 🇻🇳': 'Eporner에서 vietnamese',
   '麻豆社': '중화권 제작사 드라마형 작품 모음', '91Porn': '중화권 개인 업로드 · 커플 셀프', '肉視頻': '중국어 AV 모음 · 국산·JAV', 'Jable 中文': '대만 · 중국어 자막 일본 AV (모자이크 · 중화권만 보기에선 뺌)', 'XVideos 中文': 'XVideos를 중국어로 검색', 'XNXX 中文': 'XNXX를 중국어로 검색', 'Eporner 中文': 'Eporner를 중국어로 검색',

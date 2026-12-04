@@ -33,7 +33,7 @@ function comboQueries(combo) {
   return [en.join(' '), ja || null];
 }
 function trendSites(ids) {
-  return ids.flatMap(id => SITES[id] || []).filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !STORY_SITES.has(s.name));
+  return ids.flatMap(id => SITES[id] || []).filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !STORY_SITES.has(s.name) && !s.noCheck);
 }
 function buildTrend() {
   const reg = curRegionKey(), nomo = $('nomo').checked, leak = $('leakOn').checked, word = TREND_WORD[reg] || '';

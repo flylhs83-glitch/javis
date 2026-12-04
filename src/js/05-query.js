@@ -311,7 +311,7 @@ function regionQueryLine() {
   const query = $('english').value.trim();
   if (!pvSea || !query || !MREG[pvSeaR]) { el.hidden = true; return; }
   const ja = jaQuery(), nomo = $('nomo').checked, by = new Map();
-  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
+  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !s.noCheck && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
     const q = HREF_Q.get(siteHref(s, query, ja, nomo)) || query;
     if (!by.has(q)) by.set(q, []);
     by.get(q).push(s.name.replace(/\s*(?:[\u{1F1E6}-\u{1F1FF}]{2}|中文|한글)\s*/gu, ' ').trim());

@@ -86,7 +86,7 @@ let searchFix = store.get('ms.searchFix', {}), repairLog = store.get('ms.repairL
 for (const s of ALL_SITES) if (searchFix[s.name] && s.search) { s._search0 = s._search0 || s.search; s.search = searchFix[s.name]; }
 const HEALTH_MS = 24 * 3600e3;
 const isBroken = s => /^(broken|app)$/.test((health[s.name] || {}).st || '');   // 깨짐·앱 방식은 결과 확인에서 건너뜀
-function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly); }
+function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly && !s.noCheck); }
 const healthUrl = s => s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
   : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false);
 async function runHealth(force = false) {
