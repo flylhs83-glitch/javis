@@ -123,6 +123,9 @@ eq('91Porn 미리보기 규칙 읽기', [i.get('pv') for i in it91], ['https://v
 eq('제목 군더더기 정리', [x['title'] for x in S.screen([{'title': 'Thumbnail for ABC-123 sample', 'thumb': 't1', 'href': 'j1'}, {'title': 'Anteprima del video: Milf italiana', 'thumb': 't2', 'href': 'j2'}, {'title': 'Sample clip - Owner LuxureTV', 'thumb': 't3', 'href': 'j3'}], 'https://x')], ['ABC-123 sample', 'Milf italiana', 'Sample clip'])
 ICON = '<div><a href="/v/1/"><img alt="HD Video" width="18" height="10" src="/hd.svg"><img src="/t/1.jpg" alt="milf"></a></div>' * 6
 eq('아이콘 그림 설명은 제목 아님', {x['title'] for x in S.extract(ICON, 'https://pornone.example/')}, {'milf'})
+JM = ''.join(f'<div><a href="/ABC-12{i}/"><img src="/i/ABC-12{i}.jpg" alt="ABC-12{i}"></a><a href="/ABC-12{i}/"><h2>ABC-12{i} Long English Title</h2></a></div>' for i in range(6))
+eq('제목이 품번뿐이면 설명 글 붙임', [x['title'] for x in S.extract(JM, 'https://jm.example/')][:2], ['ABC-120 Long English Title', 'ABC-121 Long English Title'])
+eq('느린 사이트는 30초 기다림', (S._tmo('www.porndroids.com'), S._tmo('www.xvideos.com')), (30, 15))
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

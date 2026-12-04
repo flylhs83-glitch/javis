@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.3'
+SERVER_VERSION = '7.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -224,6 +224,9 @@ def json_items(html_text, base):
     return out
 
 
+_BARE_CODE = re.compile(r'[A-Za-z]{2,6}-?\d{2,5}(?:-[A-Za-z-]+)?')
+
+
 def extract(html_text, base, limit=24, loose=False, skip=()):
     p = P(base)
     try:
@@ -253,6 +256,9 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         if not it['thumb']:
             continue
         title = H.unescape(it['title'] or it['text']).strip()
+        tx = H.unescape(it['text']).strip()
+        if _BARE_CODE.fullmatch(title) and len(tx) > 12:   # 7.4: 제목이 품번뿐이면 링크 안의 설명 글을 붙임 (Javmost)
+            title = tx if title.split('-')[0].lower() in tx.lower()[:20] else title + ' ' + tx
         title = re.sub(r'\s+', ' ', title)[:140]
         if len(title) < 4:
             continue
@@ -739,6 +745,14 @@ _proxy = urllib.parse.urlsplit(os.environ.get('HTTPS_PROXY') or os.environ.get('
 BODY_MAX = 2_500_000
 
 
+# 7.4: 응답이 15초 넘게 걸리는 사이트 — 30초 기다림 (처음부터 아는 곳 + 한 번 시간 초과 난 곳을 기억)
+_slow_hosts = {'www.porndroids.com', 'porndroids.com'}
+
+
+def _tmo(host):
+    return 30 if host in _slow_hosts else 15
+
+
 def _conn(scheme, host, port):
     key = (scheme, host, port)
     with _pool_lock:
@@ -746,12 +760,12 @@ def _conn(scheme, host, port):
         if lst:
             return key, lst.pop()
     if scheme == 'http':
-        return key, http.client.HTTPConnection(host, port or 80, timeout=15)
+        return key, http.client.HTTPConnection(host, port or 80, timeout=_tmo(host))
     if _proxy.hostname:
-        c = http.client.HTTPSConnection(_proxy.hostname, _proxy.port or 443, context=_ssl, timeout=15)
+        c = http.client.HTTPSConnection(_proxy.hostname, _proxy.port or 443, context=_ssl, timeout=_tmo(host))
         c.set_tunnel(host, port or 443)
         return key, c
-    return key, http.client.HTTPSConnection(host, port or 443, context=_ssl, timeout=15)
+    return key, http.client.HTTPSConnection(host, port or 443, context=_ssl, timeout=_tmo(host))
 
 
 def _release(key, c):
@@ -823,7 +837,9 @@ def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
                 _old_hosts.add(host)
             return old
         return code, raw.decode('utf-8', errors='ignore'), final
-    except Exception:
+    except Exception as e:
+        if isinstance(e, TimeoutError):   # 7.4: 느린 사이트로 기억 → 예전 방식은 30초로 한 번만
+            _slow_hosts.add(host)
         return fetch_old(url, lang)   # 연결 재사용이 안 되면 예전 방식
 
 
@@ -831,15 +847,19 @@ def fetch_old(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
     req = urllib.request.Request(url, headers={
         'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'})
+    host = urllib.parse.urlsplit(url).hostname or ''
     for attempt in (1, 2):                 # VPN은 가끔 연결이 끊김 → 한 번 더
         try:
-            r = urllib.request.urlopen(req, timeout=15)
+            r = urllib.request.urlopen(req, timeout=_tmo(host))
             code = r.status
             break
         except urllib.error.HTTPError as e:
             r, code = e, e.code
             break
-        except Exception:
+        except Exception as e:
+            if isinstance(e, TimeoutError) or 'timed out' in str(e):   # 7.4: 시간 초과는 다시 해도 똑같이 오래 걸림 → 느린 곳으로 기억만 하고 그만
+                _slow_hosts.add(host)
+                raise
             if attempt == 2:
                 raise
             time.sleep(0.8)
