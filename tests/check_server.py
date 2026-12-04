@@ -97,6 +97,13 @@ try:
 finally:
     S.fetch = _f
 eq('새 영상 알림(RSS) 카드', rr.get('items'), [{'href': 'https://jable.tv/videos/abc-123/', 'title': 'ABC-123 sample title', 'thumb': 'https://assets-cdn.jable.tv/1.jpg', 'dur': ''}])
+_jh = S.judge_html
+S.judge_html = lambda u, lang=None: ({'st': 'unk', 'why': 'blocked'} if '/s/' in u else {'st': 'yes', 'n': 1, 'items': [{'href': u + 'v1', 'title': 'Porn VideosSample clip', 'thumb': 't', 'dur': ''}]} if u.endswith('/tags/big-tits/') else {'st': 'no'})
+try:
+    sp = S.judge('https://www.sunporno.com/s/big%20tits')
+finally:
+    S.judge_html = _jh
+eq('SunPorno 검색 막히면 태그 주소', sp.get('items'), [{'href': 'https://www.sunporno.com/tags/big-tits/v1', 'title': 'Sample clip', 'thumb': 't', 'dur': ''}])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

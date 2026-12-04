@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.9'
+SERVER_VERSION = '7.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -75,14 +75,24 @@ def thumb_of(a, keys=THUMB_ATTRS):
 
 # 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
 PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url',
-           'data-clip')   # 6.5: YouJizz data-clip
+           'data-clip', 'data-front-video-preview-src')   # 6.5: YouJizz data-clip
 
 
 _PV_SET = frozenset(PV_KEYS)
 _EPO_PV = re.compile(r'^(https://static-[a-z-]+\.eporner\.com/thumbs/[^?#]*/(\d+))/[^/]+\.jpg', re.I)
 
 
-def pv_of(a):
+_VID_MP4 = re.compile(r'\.(?:mp4|webm)(?:\?|$)', re.I)
+
+
+def pv_of(a, tag=''):
+    # 7.0: 카드 안 <video>·<source>에 바로 들어 있는 짧은 영상 (nJAV preview.mp4 · TwistedAsian trailer.mp4 · AsianSexDiary _preview.mp4)
+    #      주소가 .mp4로 끝나는 것만 (LuxureTV·PornDroids의 '…mp4-6.jpg' 표지 그림은 아님)
+    if tag in ('video', 'source'):
+        for k in ('data-src', 'data-video-url', 'src'):
+            v = (a.get(k) or '').strip()
+            if v and _VID_MP4.search(v) and not v.startswith('blob:'):
+                return v
     if _PV_SET.isdisjoint(a):   # 5.5: 대부분의 칸엔 미리보기 이름표가 없음 → 바로 넘김
         return ''
     for k in PV_KEYS:
@@ -115,7 +125,7 @@ class P(HTMLParser):
             self.bg = urljoin(self.base, m.group(1))
         if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
             self.lab = a.get('data-title') or a.get('aria-label')
-        pv = pv_of(a)
+        pv = pv_of(a, tag)
         if pv and tag != 'a':
             if self.stack and self.stack[-1]:
                 it0 = self.get(self.stack[-1])
@@ -1030,6 +1040,18 @@ def judge(url, lang=None):
         if r:
             return r
     r = judge_html(url, lang)
+    # 6.10: SunPorno — 검색 주소(/s/)는 접속 검사로 막혀도 태그 주소(/tags/…/)는 열려 있음 → 전체 말 태그 → 첫 단어 태그
+    sp = urllib.parse.urlsplit(url)
+    if r.get('st') != 'yes' and (sp.hostname or '').lower().endswith('sunporno.com') and sp.path.startswith('/s/'):
+        q = urllib.parse.unquote_plus(sp.path[3:].strip('/')).lower()
+        dash = lambda x: re.sub(r'[^a-z0-9]+', '-', x).strip('-')
+        for slug in dict.fromkeys([dash(q), dash(q.split()[0] if q.split() else '')]):
+            if slug:
+                t = judge_html(f'{sp.scheme}://{sp.netloc}/tags/{slug}/', lang)
+                if t.get('st') == 'yes':
+                    for it in t.get('items') or []:
+                        it['title'] = re.sub(r'^Porn Videos\s*', '', it['title'])
+                    return t
     if r.get('st') != 'yes' and r.get('why') in ('few', 'js-or-empty') and '?s=' in url:
         try:
             w = judge_wp(url)

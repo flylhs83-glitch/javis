@@ -1,5 +1,9 @@
 # 변경 기록
 
+## 서버 7.0 (2026-12-04)
+- SunPorno: 검색 주소(/s/)가 막히면 태그 주소(/tags/…)로 다시 받아 카드 60개까지.
+- 움직이는 미리보기 늘림: `<video>`·`<source>` 안의 mp4·webm, data-front-video-preview-src도 읽음 → Javtiful · nJAV · TwistedAsian · AsianSexDiary · TukTukPatrol · Pornuj 카드가 움직임 (107곳 중 73 → 79곳).
+
 ## 화면 21.6 (2026-12-04)
 - 사전 정리 (사용자 승인): 홍콩돌의 겹친 표현 hongkongdoll 뺌 — HongKongDoll과 대소문자만 달라 검색 결과는 같음.
 
