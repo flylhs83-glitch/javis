@@ -7,7 +7,7 @@
 품번 모음 합치기 · 한글 설명 건너뛰는 제목 · 🔧 검색 주소 고치기(가짜 성공 거르기) · 영상 주소 요청 제한.
 거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
 """
-import importlib.util
+import urllib.parse, importlib.util
 import json
 import os
 import sys
@@ -136,6 +136,14 @@ try:
 finally:
     S.fetch = _f; S._src_cache.clear()
 eq('XHamster: AV1 대신 H.264판', xs.get('src'), 'https://video.example.com/k/_TPL_.h264.mp4.m3u8')
+KPM = '<video><source src="https://koreanporn.stream/Mom&#039;s Friend 10 (2026).mp4"></video>'
+S.fetch = lambda u, *a: (200, KPM, u)
+try:
+    S._src_cache.clear()
+    ks = S.video_src('https://koreanpornmovie.com/moms-friend-10-2026/')
+finally:
+    S.fetch = _f; S._src_cache.clear()
+eq("KoreanPornMovie: 제목의 ' (&#039;) 풀어서", urllib.parse.parse_qs(urllib.parse.urlsplit(ks.get('src', '')).query).get('u'), ["https://koreanporn.stream/Mom%27s%20Friend%2010%20(2026).mp4"])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

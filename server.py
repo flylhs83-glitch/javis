@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.6'
+SERVER_VERSION = '7.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1805,7 +1805,7 @@ def video_src(url):
         if not m:
             continue
         if kind == 'pg':   # 6.1: 그 파일을 서버가 중계 (Referer 필요한 곳 · 같은 곳이라 소리 분석도 됨)
-            u2 = urllib.parse.quote(m.group(1), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도
+            u2 = urllib.parse.quote(H.unescape(m.group(1)), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도 · 7.7: &#039; 같은 HTML 글자도 풀어서 (KoreanPornMovie)
             _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
             out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
             break
