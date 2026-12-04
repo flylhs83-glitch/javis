@@ -2941,7 +2941,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '20.8', APP_DATE = '2026-12-04';
+const APP_VERSION = '20.9', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6910,7 +6910,11 @@ function renderPreview0() {
     const row = Object.assign(document.createElement('div'), { className: 'acts' });
     const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `모자이크판 ${codeCensored}개 보기` });
     sb.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); });
-    row.append(sb); p.append(row); box.replaceChildren(p); return;
+    row.append(sb); p.append(row);
+    // v20.9: 노모를 켜도 ⏰ 나오면 알려줘 · 🎯 같은 시리즈 · 💡 같은 내용 추천은 그대로 (전에는 안내 하나만 떠서 '0개'처럼 보였음)
+    const ex = noCodeView(0), wb = ex[0].querySelector('.acts > button');
+    if (wb) row.append(wb);
+    box.replaceChildren(p, ...ex.slice(1, -1)); return;
   }
   if (!allCards.length && (codeMiss || codeTrailers.length)) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }

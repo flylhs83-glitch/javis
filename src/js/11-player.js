@@ -440,7 +440,11 @@ function renderPreview0() {
     const row = Object.assign(document.createElement('div'), { className: 'acts' });
     const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `모자이크판 ${codeCensored}개 보기` });
     sb.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); });
-    row.append(sb); p.append(row); box.replaceChildren(p); return;
+    row.append(sb); p.append(row);
+    // v20.9: 노모를 켜도 ⏰ 나오면 알려줘 · 🎯 같은 시리즈 · 💡 같은 내용 추천은 그대로 (전에는 안내 하나만 떠서 '0개'처럼 보였음)
+    const ex = noCodeView(0), wb = ex[0].querySelector('.acts > button');
+    if (wb) row.append(wb);
+    box.replaceChildren(p, ...ex.slice(1, -1)); return;
   }
   if (!allCards.length && (codeMiss || codeTrailers.length)) { box.replaceChildren(...noCodeView(codeMiss)); return; }   // v12.7: 없음 + 추천
   if (!allCards.length && !hidden && !unc.cards.length && !unc.waiting && !regionOn() && !zeroPreviewSites().length) { box.replaceChildren(); return; }
