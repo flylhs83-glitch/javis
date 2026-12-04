@@ -222,44 +222,132 @@ function simKeys(c) {
   }
   return k;
 }
+function simCard(x, onClick) {
+  const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });
+  const th = Object.assign(document.createElement('div'), { className: 'pvm-sim-th' });
+  const img = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
+  img.addEventListener('error', () => { if (!img.dataset.proxied) { img.dataset.proxied = 1; img.src = '/img?u=' + encodeURIComponent(x.thumb); } else img.remove(); });
+  if (x.thumb) { img.src = x.thumb; th.append(img); }
+  if (x.dur) th.append(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: x.dur }));
+  if (x.code) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '🗂 ' + x.code }));
+  else if (!canPlayIn(x.href)) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '↗ ' + (x.label || x.site || '') }));
+  a.append(th, Object.assign(document.createElement('div'), { className: 'pvm-sim-t', textContent: x.title }));
+  a.addEventListener('click', e => onClick(e, x));
+  return a;
+}
 function similarBox(idx) {
   const c = pvList[idx], box = Object.assign(document.createElement('div'), { className: 'pvm-sim' });
-  if (!c || pvList.length < 2) return box;
-  const me = simKeys(c), myTags = new Set(tagsOf(c.href));
-  const scored = [];
-  pvList.forEach((x, j) => {
-    if (j === idx || !x || x.href === c.href) return;
-    const play = canPlayIn(x.href);
-    if (pvOwnOnly && !play) return;
-    const k = simKeys(x); let s = 0;
-    for (const a of k.act) if (me.act.has(a)) s += 3;
-    for (const w of k.w) if (me.w.has(w)) s += 2;
-    for (const t of tagsOf(x.href)) if (myTags.has(t)) s += 1;
-    scored.push([s, play ? 1 : 0, seenMap[x.href] ? 0 : 1, -j, j]);
-  });
-  scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
-  const pick = scored.slice(0, 8);
-  if (!pick.length) return box;
-  box.append(Object.assign(document.createElement('div'), { className: 'pvm-sim-h', textContent: pick[0][0] > 0 ? '🔁 비슷한 영상' : '🔁 다른 영상' }));
+  if (!c) return box;
+  const tabs = simTabs(c, idx);
+  if (!tabs.length) return box;
+  const head = Object.assign(document.createElement('div'), { className: 'pvm-sim-tabs' });
   const grid = Object.assign(document.createElement('div'), { className: 'pvm-sim-grid' });
-  for (const [s, , , , j] of pick) {
-    const x = pvList[j];
-    const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });
-    const th = Object.assign(document.createElement('div'), { className: 'pvm-sim-th' });
-    const img = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
-    img.addEventListener('error', () => { if (!img.dataset.proxied) { img.dataset.proxied = 1; img.src = '/img?u=' + encodeURIComponent(x.thumb); } else img.remove(); });
-    if (x.thumb) { img.src = x.thumb; th.append(img); }
-    if (x.dur) th.append(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: x.dur }));
-    if (!canPlayIn(x.href)) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '↗' }));
-    a.append(th, Object.assign(document.createElement('div'), { className: 'pvm-sim-t', textContent: x.title }));
-    a.addEventListener('click', e => {
+  const note = Object.assign(document.createElement('div'), { className: 'hint pvm-sim-note' });
+  let cur = tabs.find(t => t.first) || tabs[0];
+  const paint = () => {
+    head.replaceChildren(...tabs.map(t => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sim-tab' + (t === cur ? ' on' : ''), textContent: t.label + (t.list ? ' ' + t.list.length : t.busy ? ' …' : '') }); b.addEventListener('click', () => { cur = t; if (t.id !== 'here') store.set('ms.simTab', t.id); show(); }); return b; }));
+  };
+  const show = () => {
+    paint();
+    if (!cur.list && !cur.busy) { cur.busy = true; grid.replaceChildren(); note.textContent = '🔎 찾는 중…';
+      const t = cur; t.load().catch(() => []).then(list => { t.busy = false; t.list = list || []; show(); }); return; }
+    if (cur.busy) { note.textContent = '🔎 찾는 중…'; grid.replaceChildren(); return; }
+    note.textContent = cur.list.length ? (cur.note || '') : (cur.empty || '찾은 게 없어요');
+    grid.replaceChildren(...cur.list.map((x, j) => simCard(x, (e, x) => {
+      if (x.code) { e.preventDefault(); closePvModal(); codeClick(x.code); return; }   // 🗂 내 품번 모음 → 그 품번으로 검색
       if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로
-      e.preventDefault(); learnFromTitle(x.title); openPvModal(j); $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
-    });
-    grid.append(a);
-  }
-  box.append(grid);
+      e.preventDefault(); learnFromTitle(x.title);
+      if (cur.local) openPvModal(x._j); else { pvList = cur.list.filter(y => !y.code); openPvModal(pvList.indexOf(x)); }
+      $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
+    })));
+  };
+  box.append(head, note, grid);
+  show();
   return box;
+}
+/* v20.2: 🔁 비슷한 영상 묶음 — 품번·배우가 있는 영상이면 탭으로 (👩 같은 배우 · 🎬 같은 시리즈 · 🏷 비슷한 장르 · 🗂 내 품번 모음)
+   지금 결과에서 고르는 '🔁 이 결과'는 그대로 · 바깥은 탭을 누를 때만 받음 (첫 탭만 바로) · 서버 /check (거르는 말은 서버가 적용) */
+const _simCache = new Map();
+const SIM_PLAY = ['Eporner', 'XHamster', 'XVideos'];   // 앱 안에서 바로 재생 · 영어 이름으로
+function simFetch(name, q) {
+  const s = ALL_SITES.find(x => x.name === name); if (!s || !s.search || isHidden(s) || !q) return Promise.resolve([]);
+  const k = name + '|' + q; if (_simCache.has(k)) return _simCache.get(k);
+  const pr = fetch('/check?u=' + encodeURIComponent(s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(q)))).then(r => r.json())
+    .then(r => (r.items || []).filter(it => it.href && it.title).map(it => ({ ...it, site: name, label: name, sites: [name] }))).catch(() => []);
+  _simCache.set(k, pr); if (_simCache.size > 80) _simCache.delete(_simCache.keys().next().value);
+  return pr;
+}
+function simMerge(lists, c, keep = () => true, n = 12) {
+  const out = [], seen = new Set([c.href]);
+  for (const l of lists) for (const x of l) if (!seen.has(x.href) && keep(x)) { seen.add(x.href); out.push(x); }
+  return out.map((x, i) => [x, i]).sort((a, b) => (canPlayIn(b[0].href) - canPlayIn(a[0].href)) || (!seenMap[b[0].href] - !seenMap[a[0].href]) || a[1] - b[1]).map(x => x[0]).slice(0, n);
+}
+function simTabs(c, idx) {
+  const tabs = [];
+  // 🔁 이 결과: 지금 검색 결과 안에서 닮은 것 (예전 그대로)
+  const here = { id: 'here', label: '🔁 이 결과', local: true, load: async () => {
+    if (pvList.length < 2) return [];
+    const me = simKeys(c), myTags = new Set(tagsOf(c.href)), scored = [];
+    pvList.forEach((x, j) => {
+      if (j === idx || !x || x.href === c.href) return;
+      const play = canPlayIn(x.href); if (pvOwnOnly && !play) return;
+      const k = simKeys(x); let s = 0;
+      for (const a of k.act) if (me.act.has(a)) s += 3;
+      for (const w of k.w) if (me.w.has(w)) s += 2;
+      for (const t of tagsOf(x.href)) if (myTags.has(t)) s += 1;
+      scored.push([s, play ? 1 : 0, seenMap[x.href] ? 0 : 1, -j, j]);
+    });
+    scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
+    here.note = scored.length && scored[0][0] > 0 ? '' : '닮은 게 없어 다른 결과를 보여 드려요';
+    return scored.slice(0, 8).map(r => ({ ...pvList[r[4]], _j: r[4] }));
+  } };
+  const kw = $('keyword').value || '';
+  const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
+  const actsAll = [...ACTRESSES_JP, ...ACTRESSES_WEST];
+  const acts = titleActs(c.title + ' ' + tagsOf(c.href).join(' ') + ' ' + kw).map(a => actsAll.find(x => x[0] === a[0])).filter(Boolean).slice(0, 2);
+  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
+  if (acts.length) tabs.push({ id: 'act', label: '👩 ' + acts[0][0], note: `${acts.map(a => a[0]).join(' · ')}의 다른 영상 (앱 안 재생 먼저)`, empty: '이 배우의 다른 영상을 못 찾았어요',
+    load: async () => {
+      const [ko, en, jp] = acts[0], re = new RegExp([en, jp, en.split(' ').reverse().join(' ')].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
+      const ls = await Promise.all([...SIM_PLAY.map(n => simFetch(n, en)), simFetch('123AV', jp || en), simFetch('nJAV', jp || en)]);
+      return simMerge(ls, c, x => (!code || !x.title.toUpperCase().includes(code)) && (!SIM_PLAY.includes(x.site) || re.test(x.title + ' ' + x.href)));
+    } });
+  const m = /^([A-Z]{2,6})-(\d{2,5})$/.exec(code);
+  if (m) tabs.push({ id: 'ser', label: '🎬 ' + m[1], note: `${m[1]} 시리즈·제작사 — 가까운 번호 먼저 (${code} 앞뒤)`, empty: `${m[1]} 시리즈를 못 찾았어요`,
+    load: async () => {
+      const re = new RegExp('\\b' + m[1] + '[-_ ]?(\\d{2,5})\\b', 'i'), n0 = +m[2];
+      const ls = await Promise.all(['123AV', 'Javtiful', 'JavGG', 'BestJavPorn', 'JavXXX', 'Eporner'].map(n => simFetch(n, m[1])));
+      const all = simMerge(ls, c, x => { const k = re.exec(x.title + ' ' + x.href); return !!k && +k[1] !== n0; }, 60);
+      const num = x => +re.exec(x.title + ' ' + x.href)[1];
+      const byNum = new Map(); for (const x of all) if (!byNum.has(num(x)) || canPlayIn(x.href)) byNum.set(num(x), x);   // 같은 작품은 하나만 (앱 안 재생 되는 것)
+      return [...byNum.values()].sort((a, b) => Math.abs(num(a) - n0) - Math.abs(num(b) - n0)).slice(0, 12);
+    } });
+  { const actKo = new Set(actsAll.map(a => a[0]));   // 배우 이름은 장르가 아님 (👩 탭에서)
+    const ws = [...new Set([...titleDictWords(c.title, 4), ...jaKeywords(c.title)])].filter(ko => !actKo.has(ko)).map(ko => [ko, (fullDict()[ko] || [])[0]]).filter(([, en]) => en && !/japanese|asian/i.test(en)).slice(0, 2);
+    const tg = ws.length ? [] : tagsOf(c.href).filter(t => !/japan|asian|jav\b/i.test(t) && !actsAll.some(a => new RegExp(a[1], 'i').test(t))).slice(0, 2);
+    const q = ['japanese', ...ws.map(w => w[1]), ...tg, ...($('nomo') && $('nomo').checked ? ['uncensored'] : [])].join(' ');
+    if (ws.length || tg.length) tabs.push({ id: 'gen', label: '🏷 ' + (ws.length ? ws.map(w => w[0]).join('·') : '장르'), note: `일본 · ${ws.length ? ws.map(w => w[0]).join(' · ') : tg.join(' · ')}`, empty: '비슷한 장르를 못 찾았어요',
+      load: async () => simMerge(await Promise.all(SIM_PLAY.map(n => simFetch(n, q))), c, x => !code || !x.title.toUpperCase().includes(code)) }); }
+  tabs.push({ id: 'mine', label: '🗂 내 모음', note: '품번 탭에 모아 둔 것 중 닮은 것 — 누르면 그 품번으로 검색', empty: '내 품번 모음에서 닮은 걸 못 찾았어요',
+    load: async () => {
+      if (!codesData) try { codesData = await fetch('/codes').then(r => r.json()); } catch { return []; }
+      const items = (codesData && codesData.items) || [], mine = items.find(it => (it.codes || []).includes(code));
+      const myCats = new Set(mine ? codeCats(mine) : []), pre = m ? m[1] : '';
+      const out = [];
+      for (const it of items) {
+        const cc = (it.codes || [])[0]; if (!cc || cc === code || !it.title || skipKind(it)) continue;
+        let s = 0;
+        if (pre && codePrefix(cc) === pre) s += 2;
+        for (const a of acts) if ((a[2] && it.title.includes(a[2])) || (it.ko || '').includes(a[0])) s += 3;
+        for (const k of codeCats(it)) if (myCats.has(k)) s += 1;
+        if (s > 0) out.push([s, it]);
+      }
+      return out.sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, it]) => ({ href: '#code-' + it.codes[0], code: it.codes[0], title: it.ko || it.title, thumb: it.thumb || '' }));
+    } });
+  tabs.push(here);
+  const want = store.get('ms.simTab', '');
+  (tabs.find(t => t.id === want) || tabs[0]).first = true;
+  return tabs;
 }
 // Esc: 재생 창이 열려 있으면 창만 닫음 (🙈 화면 가리기가 같이 켜지지 않게)
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pvModal')) { e.preventDefault(); e.stopImmediatePropagation(); closePvModal(); } });

@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.5'
+SERVER_VERSION = '6.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1394,6 +1394,21 @@ _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) →
 _PRIVATE_HOST = re.compile(r'^(?:localhost|[\d.]+|\[[0-9a-f:.]+\]|.*\.(?:local|lan|home|internal|localdomain))$', re.I)
 
 
+def epo_dload_ok(u):
+    """6.6: Eporner 다운로드 주소가 영상을 주는지 (로그인 화면으로 넘기면 False) — 1바이트만 받아 봄"""
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA, 'Referer': 'https://www.eporner.com/', 'Range': 'bytes=0-0'}), timeout=12)
+        try:
+            ct = (r.headers.get('Content-Type') or '').lower()
+            return '/login' not in urlsplit(r.geturl()).path and 'text/html' not in ct
+        finally:
+            r.close()
+    except urllib.error.HTTPError as e:
+        return e.code not in (401, 403)
+    except Exception:
+        return True   # 잠깐 안 되는 건 예전처럼 (재생하면서 다시 시도)
+
+
 def vproxy_ok(host):
     # 6.4: IP 숫자 주소·localhost·내부망 이름은 절대 중계 안 함 (사이트 페이지가 집 공유기 같은 내부 주소를 적어 두는 경우 막기)
     if not host or _PRIVATE_HOST.match(host):
@@ -1537,6 +1552,9 @@ def video_src(url):
             cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
+                if not epo_dload_ok(cands[q]):   # 6.6: 로그인해야 받는 영상(긴 영상 등) → 우리 플레이어 말고 원래 플레이어로 (예전엔 0:00에서 멈춰 있었음)
+                    out = {'st': 'no', 'why': 'login'}
+                    break
                 # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
                 out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
                 th = [[int(t_), u_] for t_, u_ in _EPO_THUMBS.findall(html_)][:40]   # 6.3: 장면 사진 (시간 · 사진) — 영상을 안 받고 바로
@@ -1823,6 +1841,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(e.code); return
         except Exception:
             self.send_error(502); return
+        if 'text/html' in (r.headers.get('Content-Type') or '').lower():   # 6.6: 영상 대신 웹페이지(로그인 화면 등) → 바로 실패로 (재생 화면이 멈춰 있지 않고 원래 플레이어로 넘어가게)
+            r.close(); self.send_error(502); return
         self.send_response(r.status)
         for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
             if r.headers.get(k):

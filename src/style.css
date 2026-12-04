@@ -254,6 +254,12 @@
   .pvm-tags button { padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); background: #151a22; color: var(--muted); font-size: 12px; }
   .pvm-sim { margin: 10px 0 4px; }
   .pvm-sim-h { font-size: 14px; font-weight: 700; margin: 0 2px 6px; }
+  .pvm-sim-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 4px; scrollbar-width: none; }
+  .pvm-sim-tabs::-webkit-scrollbar { display: none; }
+  .sim-tab { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #1a1f28; color: var(--text); font-size: 13px; white-space: nowrap; }
+  .sim-tab.on { border-color: var(--accent2); color: var(--accent2); font-weight: 700; }
+  .pvm-sim-note { margin: 0 2px 6px; font-size: 12px; }
+  .pvm-sim-note:empty { display: none; }
   .pvm-sim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 600px) { .pvm-sim-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .pvm-sim-card { display: block; color: var(--text); text-decoration: none; min-width: 0; }
