@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.1'
+SERVER_VERSION = '7.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1062,7 +1062,32 @@ def judge(url, lang=None):
             w = None
         if w:
             return w
+    if r.get('st') == 'yes' and (sp.hostname or '').lower().removeprefix('www.') == '91porn.com':
+        try:
+            add_91pv(r.get('items') or [], f'{sp.scheme}://{sp.netloc}')
+        except Exception:
+            pass
     return r
+
+
+# 7.2: 91Porn — 사이트 스크립트(/js/rotator.js)에 적힌 미리보기 주소 규칙 ('…/thumb/'+번호+'.mp4')을 읽어 씀 · 하루 한 번 새로 읽음
+_91pv = {'pre': '', 'at': 0}
+_91RE = re.compile(r'''src=["'](https://[a-z0-9.-]+/thumb/)'\s*\+\s*video_id\s*\+\s*'\.mp4''')
+
+
+def add_91pv(items, base):
+    if time.time() - _91pv['at'] > 86400:
+        _91pv['at'] = time.time()
+        code, body, _ = fetch(base + '/js/rotator.js')
+        m = _91RE.search(body or '') if code == 200 else None
+        if m:
+            _91pv['pre'] = m.group(1)
+    if not _91pv['pre']:
+        return
+    for it in items:
+        m = re.search(r'/thumb/(\d+)\.jpg', it.get('thumb') or '')
+        if m and not it.get('pv'):
+            it['pv'] = _91pv['pre'] + m.group(1) + '.mp4'
 
 
 def judge_html(url, lang=None):

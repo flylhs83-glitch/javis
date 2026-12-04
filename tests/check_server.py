@@ -111,6 +111,15 @@ try:
 finally:
     S.fetch = _f
 eq('TXXX 목록 미리보기', [i.get('pv') for i in tx.get('items') or []], ['https://vp1.txxx.com/c3/videos/0/9/9_tr.mp4'])
+R91 = "var content = '<source type=\"video/mp4\" src=\"https://vthumb.example.com/thumb/'+video_id+'.mp4\"></source>';"
+S.fetch = lambda u, *a: (200, R91, u)
+try:
+    S._91pv.update(pre='', at=0)
+    it91 = [{'href': 'h', 'title': 't', 'thumb': 'https://x.cdn77.org/thumb/123.jpg'}, {'href': 'h2', 'title': 't2', 'thumb': 'https://x/other.jpg'}]
+    S.add_91pv(it91, 'https://91porn.com')
+finally:
+    S.fetch = _f; S._91pv.update(pre='', at=0)
+eq('91Porn 미리보기 규칙 읽기', [i.get('pv') for i in it91], ['https://vthumb.example.com/thumb/123.mp4', None])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
