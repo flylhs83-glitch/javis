@@ -2998,7 +2998,18 @@ const WORD_ROWS = [
 ["폴댄스","pole dance","ポールダンス","钢管舞","โพลแดนซ์","múa cột"],
 ["에어비앤비","airbnb","Airbnb","民宿","airbnb","airbnb"],
 ["피티","personal trainer","パーソナルトレーナー","私教","เทรนเนอร์","pt"],
-["네일샵","nail salon","ネイルサロン","美甲店","ร้านทำเล็บ","tiệm nail"]
+["네일샵","nail salon","ネイルサロン","美甲店","ร้านทำเล็บ","tiệm nail"],
+["주부","housewife","主婦","家庭主妇","แม่บ้าน","nội trợ"],
+["가정주부","housewife","主婦","家庭主妇","แม่บ้าน","nội trợ"],
+["유연한","flexible","軟体","柔软","ตัวอ่อน","dẻo"],
+["유연","flexible","軟体","柔软","ตัวอ่อน","dẻo"],
+["진짜절정","real orgasm|genuine orgasm","ガチイキ","真实高潮","เสร็จจริง","sướng thật"],
+["바디스타킹","bodystocking","ボディストッキング","连体丝袜","บอดี้สต็อกกิ้ง","bodystocking"],
+["피나이","pinay","フィリピン","菲律宾","ปินอย","pinay"],
+["여신","babe|goddess","美女","女神","นางฟ้า","nữ thần"],
+["도미나트릭스","dominatrix","女王様","女王","ราชินี","nữ hoàng"],
+["얼굴깔기","smothering|facesitting","顔面騎乗","闷脸","นั่งหน้า","ngồi mặt"],
+["진료","medical exam|doctor exam","診察","体检","ตรวจร่างกาย","khám bệnh"]
 ];
 /* ───────── 기본 사전 (값이 배열이면 동의어, 첫 번째가 기본) ─────────
    v18.7: 사전은 src/words.tsv 한 표에 있음 (한 줄 = 한국어 · 영어 · 일본어 · 중국어 · 태국어 · 베트남어)
@@ -3025,7 +3036,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '21.4', APP_DATE = '2026-12-04';
+const APP_VERSION = '21.5', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
