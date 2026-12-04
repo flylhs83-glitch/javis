@@ -266,9 +266,10 @@ function renderCodes() {
     && (!codesLab || (codesLab === '✏' ? codeSkipWhy(it) && !it.memo : it.label === codesLab || it.codes.some(c => codePrefix(c) === codesLab)))
     && (!codesHideSeen || !it.codes.some(c => codesClicked[c]))
     && (!codesSrc || (it.accs || [it.acc]).includes(codesSrc))
-    && (!codesCat || codeCats(it).includes(codesCat)));
+    && (!codesCat || codeCats(it).includes(codesCat))
+    && (!codesOnly || it.codes.some(c => codesOnly.has(c))));
   { const k = [q, codesLab, codesSrc, codesCat, codesSort, codesHideSeen, codesHidePending].join('|'); if (k !== codesKey) { codesKey = k; codesShow = 30; } }
-  if (codesHidePending) items = items.filter(it => !(it.manual && !it.title));
+  if (codesHidePending && !codesOnly) items = items.filter(it => !(it.manual && !it.title));
   if (codesSort === 'rel') items = [...items].sort((x, y) => relKey(y).localeCompare(relKey(x)));
   else if (codesSort === 'label') items = [...items].sort((x, y) => (x.label || '~').localeCompare(y.label || '~') || (x.codes[0] || '').localeCompare(y.codes[0] || ''));
   { const pend = it => it.manual && !it.title && !(it.codes[0] && classifyCode(it.codes[0].toLowerCase()).cn) ? 1 : 0; items = items.map((it, i) => [it, i]).sort((a, b) => pend(a[0]) - pend(b[0]) || a[1] - b[1]).map(x => x[0]); }   // v14.7: 제목 찾는 중은 맨 아래
@@ -370,13 +371,19 @@ setTimeout(async () => {
     if (!store.get('ms.retry139', false)) { const r = await fetch('/codes?retry=1').then(x => x.json()); if (r && r.items) store.set('ms.retry139', true); }
   } catch {}
 }, 7000);
-$('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가
+$('codesAddBtn').addEventListener('click', async () => {   // v13.0: ✍ 품번 직접 추가 · v20.1: 결과를 버튼 아래에
   const raw = $('codesPaste').value.trim(); if (!raw) return;
-  const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b91k?cm[-_ ]?\d{2,4}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => x.toUpperCase()))];
+  const list = [...new Set((raw.match(/\bfc2[-_ ]?(?:ppv[-_ ]?)?\d{5,8}\b|\b91k?cm[-_ ]?\d{2,4}\b|\b[a-z]{2,8}[-_ ]?\d{2,6}\b/gi) || []).map(x => codeNorm(x)))];   // v20.1: 'ENKI 100'처럼 띄어 쓴 것도 'ENKI-100'으로 (전엔 서버가 조용히 버렸음)
   if (!list.length) return alert('품번을 못 찾았어요');
+  const btn = $('codesAddBtn'); btn.disabled = true; btn.textContent = '넣는 중…';
+  const before = new Set(((codesData && codesData.items) || []).flatMap(it => it.codes || []));
   await loadCodes('?addcodes=' + encodeURIComponent(list.join(',')) + '&grp=' + encodeURIComponent($('codesGrp').value.trim() || '직접 추가'));
-  $('codesPaste').value = '';
-  $('codesSum').textContent += ` · ${list.length}개 넣음 (제목 찾는 중)`;
-  let n = 0; const t = setInterval(async () => { if (++n > 12 || !$('codesBox').open) return clearInterval(t); await loadCodes(); }, 8000);   // 제목·설명 채워지는 대로
+  btn.disabled = false; btn.textContent = '추가';
+  const all = list.map(codeNorm).filter(c => ((codesData && codesData.items) || []).some(it => (it.codes || []).includes(c)));
+  if (all.length) { codesOnly = new Set(all); $('codesPaste').value = ''; renderCodes(); }   // 넣은 품번만 보여 줌 (제목 없는 것도 맨 아래로 안 감)
+  const r = codesAddResult(list, before);
+  const t = Object.assign(document.createElement('div'), { className: 'pip-toast', textContent: r.fresh.length ? `✅ 품번 ${r.fresh.length}개 넣었어요` + (r.had.length ? ` · 이미 있던 ${r.had.length}개` : '') : r.had.length ? `ℹ️ 모두 이미 있는 품번이에요 (${r.had.length}개)` : '⚠️ 품번이 안 들어갔어요 — 서버를 확인해 주세요' });
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+  let n = 0; const tm = setInterval(async () => { if (++n > 12 || !$('codesBox').open) return clearInterval(tm); await loadCodes(); codesAddResult(list, before); }, 8000);   // 제목·설명 채워지는 대로
 });
 

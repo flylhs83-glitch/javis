@@ -91,6 +91,8 @@ function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처�
 function closePvModal(fromBack = false) {
   const m = $('pvModal');
   if (!m) return;
+  if (fromBack && m.querySelector('.player.fs-pseudo')) { exitBig(); ovPush('modal'); return; }   // v20.1: 크게 볼 때 뒤로 = 작게만
+  if (m.querySelector('.player.fs-pseudo')) exitBig();
   if (!fromBack) ovPop('modal');
   finishWatch();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
@@ -145,7 +147,7 @@ function openPvModal(idx) {
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));
-        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (document.fullscreenElement === pl) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -196,7 +198,10 @@ function openPvModal(idx) {
   renderScenes();
   if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
   // v19.3: 단순하게 — 영상 · 조작 한 줄(±10초·속도·⛶) · 장면 · 이전/찜/다음 · 나머지는 [⋯ 더보기] 안에
-  const ctl = vid ? playerControls([vid], pl, () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : []) : null;
+  const stFn = () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : [];
+  const ctl = vid ? playerControls([vid], pl, stFn) : null;
+  m._big = vid ? () => toggleBig(pl, vid, stFn, true) : null;   // v20.1: 📱 가로로 돌리면 크게
+  m.classList.toggle('stick', pvStick);   // v20.1: 📌 내려도 영상이 위에
   const more = Object.assign(document.createElement('details'), { className: 'pvm-more' });
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
@@ -361,6 +366,8 @@ function renderPreview0() {
   frow.append(
     ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
     ftog('🎞 움직이는 미리보기', pvMotion, v => { pvMotion = v; store.set('ms.pvMotion', v); if (!v) stopMotion(); }),
+    ftog('📱 가로로 돌리면 크게', pvRotate, v => { pvRotate = v; store.set('ms.pvRotate', v); }),
+    ftog('📌 내려도 영상 위에', pvStick, v => { pvStick = v; store.set('ms.pvStick', v); const m = $('pvModal'); if (m) m.classList.toggle('stick', v); }),
     ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),
     ...($('nomo').checked || $('leakOn').checked ? [ftog('🔓 무수정·流出 표시만', pvMarkOnly, v => { pvMarkOnly = v; store.set('ms.pvMarkOnly', v); })] : []),
     ftog('자동 확인', resAuto, v => { resAuto = v; store.set('ms.resAuto', v); if (v) scheduleCheck(); }),
@@ -772,35 +779,59 @@ function playerControls(vids, fsHost, sceneTimes) {
   return row;
 }
 // ⛶ 크게: 영상만 전체 화면이 아니라 영상+버튼 칸을 통째로 (속도·±10초·장면 이동이 그대로 보임) · 가로로 돌림
-function toggleBig(host, v, sceneTimes) {
+// v20.1: 가로로 돌려서 들어온 경우(auto)는 화면 방향을 잠그지 않음 (세로로 돌리면 다시 작게) · 브라우저가 전체 화면을 안 해 주면 화면 꽉 채우기로 대신
+var pvRotate = store.get('ms.pvRotate', true), pvStick = store.get('ms.pvStick', true), fsBright = store.get('ms.fsBright', 1);
+function isBig(host) { return !!host && (document.fullscreenElement === host || host.classList.contains('fs-pseudo')); }
+function exitBig() {
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  document.querySelectorAll('.player.fs-pseudo').forEach(h => { h.classList.remove('fs-pseudo'); bigOff(h); });
+}
+function bigOn(host, v) { v._ctl = v.controls; v.controls = false; host._fsVid = v; v.style.filter = fsBright < 1 ? `brightness(${fsBright})` : ''; }
+function bigOff(h) { const v = h._fsVid; if (v) { v.controls = v._ctl !== false; v.style.filter = ''; h._fsVid = null; } h.classList.remove('fs-hide'); h._auto = false; }
+function toggleBig(host, v, sceneTimes, auto = false) {
+  if (document.fullscreenElement || document.querySelector('.player.fs-pseudo')) { if (!auto) exitBig(); return; }
   let ui = host.querySelector(':scope > .fs-ui');
   if (!ui) {
     ui = Object.assign(document.createElement('div'), { className: 'fs-ui' });
     const top = Object.assign(document.createElement('div'), { className: 'fs-top' });
     const jb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t }); b.addEventListener('click', e => { e.stopPropagation(); v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 1, v.currentTime + d)); }); return b; };
     const pp = Object.assign(document.createElement('button'), { type: 'button', textContent: '⏯' }); pp.addEventListener('click', e => { e.stopPropagation(); v.paused ? v.play().catch(() => {}) : v.pause(); });
-    const out = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕ 작게' }); out.addEventListener('click', e => { e.stopPropagation(); document.exitFullscreen().catch(() => {}); });
+    const out = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕ 작게' }); out.addEventListener('click', e => { e.stopPropagation(); exitBig(); });
     const tm = Object.assign(document.createElement('span'), { className: 'fs-time' });
-    v.addEventListener('timeupdate', () => { if (document.fullscreenElement === host) tm.textContent = `${fmtSec(v.currentTime)} / ${fmtSec(v.duration || 0)}`; });
+    v.addEventListener('timeupdate', () => { if (isBig(host)) tm.textContent = `${fmtSec(v.currentTime)} / ${fmtSec(v.duration || 0)}`; });
     top.append(jb('⏪ 30', -30), jb('⏪ 10', -10), pp, jb('10 ⏩', 10), jb('30 ⏩', 30), speedRow(() => [v]), tm, out);
     const sc = Object.assign(document.createElement('div'), { className: 'fs-scenes' });
     const seek = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, value: 0, className: 'fs-seek' });   // 진행 막대 (원래 조작 막대는 큰 화면에서 숨김)
     seek.addEventListener('input', e => { e.stopPropagation(); if (v.duration > 0) v.currentTime = v.duration * seek.value / 1000; });
-    v.addEventListener('timeupdate', () => { if (document.fullscreenElement === host && v.duration > 0 && document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); });
+    v.addEventListener('timeupdate', () => { if (isBig(host) && v.duration > 0 && document.activeElement !== seek) seek.value = Math.round(v.currentTime / v.duration * 1000); });
     ui.append(top, seek, sc); host.appendChild(ui);
     ui._sc = sc;
   }
   const ts = sceneTimes() || [];
   ui._sc.replaceChildren(...ts.map(t => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: fmtSec(t) }); b.addEventListener('click', e => { e.stopPropagation(); v.currentTime = t; v.play().catch(() => {}); }); return b; }));
   ui.querySelectorAll('.spd-row').forEach(r => r._paint && r._paint());
-  host.requestFullscreen({ navigationUI: 'hide' }).then(() => { v._ctl = v.controls; v.controls = false; host._fsVid = v; if (v.videoWidth > v.videoHeight && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {});
+  host._auto = auto;
+  const pseudo = () => { host.classList.add('fs-pseudo'); bigOn(host, v); };
+  if (!host.requestFullscreen) return pseudo();
+  host.requestFullscreen({ navigationUI: 'hide' }).then(() => { bigOn(host, v); if (!auto && v.videoWidth > v.videoHeight && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); })
+    .catch(() => { if (auto) pseudo(); });
 }
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) return;
-  document.querySelectorAll('.player').forEach(h => { const v = h._fsVid; if (v) { v.controls = v._ctl !== false; h._fsVid = null; h.classList.remove('fs-hide'); } });   // 작게 오면 원래 조작 막대 다시
+  document.querySelectorAll('.player').forEach(h => { if (h._fsVid && !h.classList.contains('fs-pseudo')) bigOff(h); });   // 작게 오면 원래 조작 막대 다시
   if (screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch {}
 });
+// v20.1: 📱 폰을 가로로 돌리면 재생 화면이 바로 크게 · 세로로 돌리면 다시 작게 (⛶로 들어간 건 화면이 가로로 잠겨서 그대로)
+try {
+  const land = matchMedia('(orientation: landscape)');
+  const onRot = () => {
+    const m = $('pvModal'); if (!pvRotate || !m) return;
+    const host = m.querySelector(':scope > .player');
+    if (land.matches) { const v = ownVideo; if (m._big && v && !(v.videoHeight > v.videoWidth) && !isBig(host)) m._big(); }
+    else if (isBig(host)) exitBig();
+  };
+  land.addEventListener('change', onRot);
+} catch {}
 
 /* ───────── v19.4: 쓰기 편하게 ─────────
    ⚡ 속도 표시: 1배가 아니면 영상 왼쪽 위에 늘 (재생 화면 · TV) — 지금 몇 배인지 몰랐음

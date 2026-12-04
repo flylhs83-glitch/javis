@@ -24,7 +24,7 @@
   - **사전 단어는 `src/words.tsv` 한 표** (한 줄 = 한국어 · 영어(`|`로 여러 개) · 일본어 · 중국어 · 태국어 · 베트남어, 탭으로 나눔). `build.py`가 `WORD_ROWS`로 바꿔 넣음. 말을 넣거나 고칠 땐 이 파일만.
   - 모든 조각이 한 스크립트로 이어 붙어 실행됨 (전역 함수·변수 공유, 모듈 아님).
 - `server.py`는 한 파일 유지 (폰 서버 업데이트 방식 때문). 파이썬 표준 라이브러리만.
-- 검사: `sh tests/run_all.sh` (브라우저까지는 `SMOKE=1 sh tests/run_all.sh` — 화면 기능 23가지 `tests/check_ui.js` 포함). 보내기 전에 전부 통과해야 함.
+- 검사: `sh tests/run_all.sh` (브라우저까지는 `SMOKE=1 sh tests/run_all.sh` — 화면 기능 27가지 `tests/check_ui.js` 포함). 보내기 전에 전부 통과해야 함.
   - 번역을 일부러 바꿨으면 `node tests/check_translate.js --update`로 기준값 갱신.
   - 사전에 말을 넣으면 일본어·중국어도 같이 (패널 말이면 태국어·베트남어까지). `tests/check_gaps.js`가 지킴 · 이름처럼 그대로 찾는 말만 `tests/gaps_ok.json`.
 - 실측: 서버를 띄워 Playwright로 확인 (스크립트는 scratchpad에 작성, 바깥 사이트는 서버가 받음).

@@ -52,6 +52,17 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click()); await p.waitForTimeout(300);
     check('비슷한 영상: 누르면 그 영상 재생 화면', await p.evaluate(() => pvNow !== 0 && document.querySelector('.pvm-title').textContent === pvList[pvNow].title));
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
+    // v20.1: 📌 위에 붙기 · 📱 가로로 돌리면 크게 (브라우저가 전체 화면을 거절하는 폰 → 꽉 채우기) · 세로로 돌리면 작게 · ▶ 이어보기 줄
+    await waitPlay('#pvModal video');
+    check('📌 내려도 영상 위 (stick)', await p.evaluate(() => $('pvModal').classList.contains('stick') && getComputedStyle(document.querySelector('#pvModal > .player')).position === 'sticky'));
+    await p.evaluate(() => { window.__rf = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function () { return Promise.reject(new Error('x')); }; });
+    await p.setViewportSize({ width: 900, height: 412 }); await p.waitForTimeout(800);
+    check('📱 가로로 돌리면 크게', await p.evaluate(() => { const h = document.querySelector('#pvModal > .player'); return isBig(h) && Math.round(h.getBoundingClientRect().top) === 0 && !document.querySelector('#pvModal video').controls; }));
+    await p.setViewportSize({ width: 412, height: 900 }); await p.waitForTimeout(800);
+    check('📱 세로로 돌리면 작게', await p.evaluate(() => !isBig(document.querySelector('#pvModal > .player')) && document.querySelector('#pvModal video').controls));
+    await p.evaluate(() => { Element.prototype.requestFullscreen = window.__rf; });
+    check('▶ 앱 열 때 이어보기 줄', await p.evaluate(f => { recentWatch = [{ ...f[2], t: Date.now() }]; watchPos[f[2].href] = 42; watchPct[f[2].href] = 30; renderResume(); const b = $('resumeBar'); return !!b && b.textContent.includes('0:42부터'); }, fake));
+    await p.evaluate(f => { const b = $('resumeBar'); if (b) b.remove(); delete watchPos[f[2].href]; delete watchPct[f[2].href]; recentWatch = []; }, fake);
     await p.evaluate(() => [...document.querySelectorAll('#pvModal .pvm-ctl .spd-row button')].find(x => x.textContent === '4배').click());
     check('속도: 4배', await p.evaluate(() => document.querySelector('#pvModal video').playbackRate) === 4);
     check('속도: ⚡ 표시', await p.evaluate(() => { const s = document.querySelector('#pvModal .spd-badge'); return !!s && !s.hidden && s.textContent; }) === '⚡4배');

@@ -172,3 +172,56 @@ if (RES_OK) {
   srvBeat = setInterval(srvPing, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(srvPing, 300); });
 }
+
+/* ───────── v20.1: ▶ 앱 열자마자 이어보기 ─────────
+   마지막에 보던 영상(15초 넘게 · 다 보지 않음 · 7일 안 · 앱 안에서 재생되는 것)을 검색창 아래에 한 줄로 → 누르면 보던 곳부터 · ✕ 하면 그 영상은 다시 안 띄움 */
+function renderResume() {
+  const old = $('resumeBar'); if (old) old.remove();
+  if (!RES_OK) return;
+  const skip = store.get('ms.resumeSkip', '');
+  const i = recentWatch.findIndex(r => r.href !== skip && Date.now() - r.t < 7 * 864e5 && watchPos[r.href] > 15 && (watchPct[r.href] || 0) < 95 && canPlayIn(r.href));
+  if (i < 0) return;
+  const r = recentWatch[i];
+  const bar = Object.assign(document.createElement('div'), { id: 'resumeBar', className: 'resume-bar' });
+  const go = Object.assign(document.createElement('button'), { type: 'button', className: 'resume-go' });
+  go.append(Object.assign(document.createElement('b'), { textContent: `▶ 이어보기 · ${fmtSec(watchPos[r.href])}부터` }), Object.assign(document.createElement('span'), { textContent: r.title }));
+  go.addEventListener('click', () => { bar.remove(); pvList = recentWatch.map(x => ({ ...x, sites: [x.label || x.site] })); openPvModal(i); });
+  const x = Object.assign(document.createElement('button'), { type: 'button', className: 'resume-x', textContent: '✕', title: '이 영상은 그만 띄우기' });
+  x.addEventListener('click', () => { store.set('ms.resumeSkip', r.href); bar.remove(); });
+  bar.append(go, x);
+  const at = $('micMsg'); if (at) at.after(bar);
+}
+setTimeout(renderResume, 2500);   // 서버 버전을 알고 나서 (어느 사이트가 앱 안에서 재생되는지)
+
+/* ───────── v20.1: ✍ 품번 직접 추가 — 들어갔는지 바로 보이게 ─────────
+   예전엔 위 요약 줄 끝에만 'n개 넣음'이 붙고(화면 밖) · 제목 없는 품번은 목록 맨 아래로 가서 넣었는지 알 수 없었음
+   → 추가 버튼 아래에 결과 (새로 넣음 · 이미 있던 것 · 제목 찾은 수) · 넣은 품번만 목록에 보여 줌 · [전체 보기]로 돌아감 */
+var codesOnly = null;
+function codeNorm(c) {
+  c = String(c).toUpperCase().replace(/_/g, '-').replace(/\s+/g, '-');
+  if (/^FC2/.test(c)) return 'FC2-PPV-' + c.replace(/\D/g, '');
+  return c.replace(/^([A-Z0-9]*[A-Z])-?(\d+)$/, '$1-$2');
+}
+function codesAddResult(list, before) {
+  let box = $('codesAddRes');
+  if (!box) { box = Object.assign(document.createElement('div'), { id: 'codesAddRes', className: 'codes-res' }); $('codesAddBtn').closest('.row').after(box); }
+  const items = (codesData && codesData.items) || [];
+  const byCode = new Map(); for (const it of items) for (const c of it.codes || []) byCode.set(c, it);
+  const want = list.map(codeNorm);
+  const fresh = want.filter(c => byCode.has(c) && !before.has(c)), had = want.filter(c => before.has(c)), miss = want.filter(c => !byCode.has(c));
+  const titled = fresh.filter(c => byCode.get(c).title).length;
+  const line = (cls, t) => Object.assign(document.createElement('div'), { className: cls, textContent: t });
+  const kids = [];
+  if (fresh.length) kids.push(line('ok', `✅ 새로 ${fresh.length}개 넣었어요: ${fresh.join(' · ')}`));
+  if (had.length) kids.push(line('had', `ℹ️ 이미 있던 ${had.length}개: ${had.join(' · ')}`));
+  if (miss.length) kids.push(line('bad', `⚠️ 안 들어간 ${miss.length}개: ${miss.join(' · ')} (서버를 확인해 주세요)`));
+  if (fresh.length) kids.push(line('hint', titled >= fresh.length ? `🔎 제목 다 찾았어요 (${titled}/${fresh.length})` : `🔎 제목 찾는 중… ${titled}/${fresh.length} (못 찾은 건 30분 뒤 다시)`));
+  const all = [...fresh, ...had];
+  if (all.length) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: codesOnly ? '📋 전체 보기' : `📋 넣은 ${all.length}개만 보기` });
+    b.addEventListener('click', () => { codesOnly = codesOnly ? null : new Set(all); renderCodes(); codesAddResult(list, before); });
+    kids.push(b);
+  }
+  box.replaceChildren(...kids);
+  return { fresh, had, miss };
+}

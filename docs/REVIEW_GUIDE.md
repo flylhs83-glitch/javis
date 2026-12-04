@@ -46,7 +46,7 @@ SMOKE=1 sh tests/run_all.sh         # + 브라우저 검사 2개 (Playwright·Ch
 - `tests/check_server.py`: 서버를 접속 없이 가짜 화면으로 검사 (품번 정리·허용 주소·카드 뽑기·거르는 말 적용·품번 합치기·검색 주소 고치기·백업).
 - `tests/check_translate.js`: 사전 번역 1,834개 회귀. `tests/check_codes.js`: 품번 인식·노모/유출 표시.
 - `tests/check_gaps.js`: 사전 구멍 (새 말에 일본어·중국어, 패널 말이면 태국어·베트남어까지) · 이름처럼 그대로 찾는 말만 `tests/gaps_ok.json`.
-- `tests/smoke.js`: 화면이 오류 없이 뜨는지. `tests/check_ui.js`: **화면 기능 23가지** (가짜 영상으로 바깥 접속 없이 — 재생 화면·속도·두 번 탭·끌어 이동·큰 화면·⭐·TV·채널·4분할·내 플레이어만·패널 기본 보기·필터 모두 끄기·위장 화면).
+- `tests/smoke.js`: 화면이 오류 없이 뜨는지. `tests/check_ui.js`: **화면 기능 27가지** (가짜 영상으로 바깥 접속 없이 — 재생 화면·속도·두 번 탭·끌어 이동·큰 화면·⭐·TV·채널·4분할·내 플레이어만·패널 기본 보기·필터 모두 끄기·위장 화면).
 - `.github/workflows/check.yml`이 있지만 저장소 Actions가 꺼져 있어 지금은 안 돎 → 사람이 로컬에서 `SMOKE=1 sh tests/run_all.sh`.
 - 현재 결과: 전부 통과 · 브라우저 스크립트 오류 0.
 
