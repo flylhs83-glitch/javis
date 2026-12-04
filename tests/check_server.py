@@ -79,6 +79,16 @@ try:
 finally:
     S.fetch = _f
 eq('WordPress 카드', w and w['items'], [{'href': 'https://wp.example/post-1/', 'title': 'Sample & post', 'thumb': 'https://wp.example/a.jpg', 'dur': ''}])
+MH = ('<article><a class="thumbnail" href="https://madou.club/mdhg0010-x.html"><img data-src="https://madou.club/covers/a.jpg"></a>'
+      '<h2><a href="https://madou.club/mdhg0010-x.html">MDHG0010 sample title</a></h2></article>'
+      '<article><a class="thumbnail" href="https://madou.club/mdhs0010-y.html"><img data-src="https://madou.club/covers/b.jpg"></a>'
+      '<h2><a href="https://madou.club/mdhs0010-y.html">MDHS0010 麻豆高校 sample</a></h2></article>')
+S.fetch = lambda u, *a: (200, MH, u)
+try:
+    mr = S.judge_madou('https://madou.club/?s=x')
+finally:
+    S.fetch = _f
+eq('마두사 카드 (학교 설정 시리즈 빼고)', [x['href'] for x in mr['items']], ['https://madou.club/mdhg0010-x.html'])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

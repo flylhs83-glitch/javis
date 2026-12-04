@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.7'
+SERVER_VERSION = '6.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -947,6 +947,23 @@ def judge_redgifs(url):
     return {'st': 'unk', 'why': 'api', 'code': 401}
 
 
+# 6.8: 마두사(madou.club) — 링크 주소가 영상 모양이 아니라 일반 규칙으로는 못 읽음 → 이 사이트만 따로 읽음
+#      사용자 승인(1번): 학교 설정 시리즈(麻豆高校 등)는 이 사이트 카드로 만들지 않음 · 거르는 말 목록(HIDE_TITLE)과 별개
+MADOU_SKIP = re.compile(r'高校|校园|校園|学园|學園|学生|學生|女高|班主任|课堂|教室', re.I)
+
+
+def judge_madou(url):
+    code, html, final = fetch(url)
+    if code != 200:
+        return None
+    items = [it for it in extract(html, final or url, limit=LIMIT, loose=True)
+             if urlsplit(it['href']).path.endswith('.html') and not MADOU_SKIP.search(it['title']) and not KO_SKIP_MINOR.search(it['title'])]
+    if not items:
+        return {'st': 'no', 'why': 'text'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 # 6.7: WordPress 사이트 — 화면에서 카드를 못 읽으면 WordPress가 공개로 여는 글 목록(/wp-json)으로 받음
 def judge_wp(url):
     u = urllib.parse.urlsplit(url)
@@ -975,6 +992,13 @@ def judge(url, lang=None):
     if (urllib.parse.urlsplit(url).hostname or '').lower().endswith('redgifs.com'):
         try:
             r = judge_redgifs(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'madou.club':
+        try:
+            r = judge_madou(url)
         except Exception:
             r = None
         if r:
