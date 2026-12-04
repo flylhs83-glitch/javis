@@ -154,6 +154,18 @@ function openPvModal(idx) {
   const nav = d => {   // 다음/이전 재생 가능한 카드로
     for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (canPlayIn(pvList[j].href)) return openPvModal(j); }
   };
+  // v21.1: ◀ ▶ 영상 위 양쪽 — 아래로 내려 비슷한 영상을 보면서도 (영상이 위에 붙어 있을 때) 바로 이전·다음으로
+  if (pvList.length > 1) {
+    const ov = [[-1, '◀', 'prev'], [1, '▶', 'next']].map(([d, t, k]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-nav ' + k, textContent: t, title: d < 0 ? '이전 영상' : '다음 영상' });
+      b.addEventListener('pointerdown', e => e.stopPropagation());
+      b.addEventListener('click', e => { e.stopPropagation(); nav(d); });
+      return b;
+    });
+    const rc = pl.replaceChildren.bind(pl);
+    pl.replaceChildren = (...k) => { rc(...k); pl.append(...ov); };   // 영상이 임베드로 바뀌어도 버튼은 남게
+    pl.append(...ov);
+  }
   const btn = (txt, fn, cls = 'secondary') => { const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, textContent: txt }); b.addEventListener('click', fn); return b; };
   const fav = btn(window.__watchHas && window.__watchHas(c.href) ? '♥ 찜' : '♡ 찜', () => {
     const on = window.__watchToggle({ url: c.href, title: c.title, thumb: c.thumb });
