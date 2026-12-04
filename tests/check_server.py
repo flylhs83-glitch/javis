@@ -8,6 +8,7 @@
 거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
 """
 import importlib.util
+import json
 import os
 import sys
 
@@ -63,6 +64,22 @@ eq('YouJizz 미리보기', pv and pv[0].get('pv'), 'https://cdne-mobile.youjizz.
 pv = S.extract('<div class="mb" data-vp="14817150|0|2"><a href="/video-AbC123/some-title/"><img src="https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/11_240.jpg" alt="Some sample title"></a></div>',
                'https://www.eporner.com/search/x/')
 eq('Eporner 미리보기', pv and pv[0].get('pv'), 'https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/14817150-preview.mp4')
+
+# ── 6.7: RedGIFs 공식 목록 · WordPress 공개 글 목록 ──
+rg = S.rg_items({'gifs': [{'id': 'happyfoxy', 'duration': 75, 'tags': ['Asian', 'Solo'], 'description': '',
+                           'urls': {'poster': 'https://media.redgifs.com/A-poster.jpg', 'sd': 'https://media.redgifs.com/A-mobile.mp4'}},
+                          {'id': 'nothumb', 'urls': {}}]})
+eq('RedGIFs 카드', rg, [{'href': 'https://www.redgifs.com/watch/happyfoxy', 'title': 'Asian · Solo', 'thumb': 'https://media.redgifs.com/A-poster.jpg',
+                       'dur': '1:15', 'pv': 'https://media.redgifs.com/A-mobile.mp4'}])
+_f = S.fetch
+S.fetch = lambda u, *a: (200, json.dumps([{'link': 'https://wp.example/post-1/', 'title': {'rendered': 'Sample &amp; post'},
+                                         '_embedded': {'wp:featuredmedia': [{'source_url': 'https://wp.example/a.jpg'}]}}]), u)
+try:
+    w = S.judge_wp('https://wp.example/?s=sample')
+finally:
+    S.fetch = _f
+eq('WordPress 카드', w and w['items'], [{'href': 'https://wp.example/post-1/', 'title': 'Sample & post', 'thumb': 'https://wp.example/a.jpg', 'dur': ''}])
+eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
 shown = S.screen([{'title': 'normal title', 'thumb': 'https://i/1.jpg', 'href': 'h1'},
@@ -129,7 +146,7 @@ for h in ('192.168.0.1', '127.0.0.1', 'localhost', 'router.local', '[::1]', '10.
     eq(f'중계: 내부 주소 막음 ({h})', S.vproxy_ok(h), False)
 
 # ── 📦 자동 백업: 저장·목록·7일치만·이상한 이름 거절 ──
-import json, tempfile, time as _t
+import tempfile, time as _t
 with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(os.path.join(tmp, 'Download'))
     S.SHARED = tmp

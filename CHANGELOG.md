@@ -1,5 +1,11 @@
 # 변경 기록
 
+## 서버 6.7 (2026-12-04)
+- RedGIFs 미리보기: 사이트가 공식 문서로 공개한 임시 열쇠 방식으로 검색 → 카드·움직이는 미리보기 (시험 44개).
+- WordPress 사이트: 화면에서 카드를 못 읽으면 WordPress 공개 글 목록(/wp-json)으로 받음 → WatchFree 0 → 60개.
+- 확인만 한 것: ItPornIt는 고장 아님(이탈리아어 검색은 정상). 마두사는 결과에 학교 설정 시리즈가 섞여 카드 고침은 넣지 않음.
+- 그대로 둔 것: 접속 검사·로그인으로 막힌 곳(SpankBang·MissAV·Jable·SupJav·XAsiat·SunPorno·SxyPrn)과 공개 목록이 없는 앱형 사이트(Beeg·FikFap·Scrolller·Sharesome)는 버튼으로 열기. 레딧 묶음·Motherless는 이 시험 환경에서만 막힘(폰에선 될 수 있음).
+
 ## 화면 20.5 (2026-12-04)
 - 🌌 JavCosmos 바로 열기: 재생 창에서 제목에 품번이 보이면 '🌌 JavCosmos에서 품번 보기 (중국어 자막)' 버튼 · 품번 모음 상세에도 JavCosmos ↗ 링크.
 - FC2·날짜형 무수정 품번은 이 사이트에 없어서 버튼 안 나옴.

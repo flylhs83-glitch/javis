@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.6'
+SERVER_VERSION = '6.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -889,7 +889,108 @@ def judge_txxx(url):
     return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 6.7: RedGIFs — 화면은 자바스크립트로 그림. 사이트가 공식 문서로 공개한 방법(임시 열쇠 → 검색)으로 받음
+#      https://github.com/Redgifs/api/wiki/Temporary-tokens · 열쇠는 기기(주소·브라우저)마다 하나 · 하루 동안 씀
+_rg = {'tok': '', 'at': 0}
+
+
+def _rg_get(url, tok=''):
+    h = {'User-Agent': UA, 'Accept': 'application/json'}
+    if tok:
+        h['Authorization'] = 'Bearer ' + tok
+    code, raw, hd, _ = fetch_pooled(url, h)
+    if (hd.get('Content-Encoding') or '').lower() == 'gzip':
+        raw = gzip.decompress(raw)
+    return code, raw.decode('utf-8', errors='ignore')
+
+
+def rg_items(d):
+    items = []
+    for g in d.get('gifs') or []:
+        u = g.get('urls') or {}
+        th = u.get('poster') or u.get('thumbnail') or ''
+        if not (g.get('id') and th):
+            continue
+        t = (g.get('description') or '').strip() or ' · '.join((g.get('tags') or [])[:6]) or g.get('userName') or ''
+        sec = int(g.get('duration') or 0)
+        o = {'href': f"https://www.redgifs.com/watch/{g['id']}", 'title': re.sub(r'\s+', ' ', t)[:140], 'thumb': th,
+             'dur': f'{sec // 60}:{sec % 60:02d}' if sec else ''}
+        if u.get('sd'):
+            o['pv'] = u['sd']
+        if len(o['title']) >= 4:
+            items.append(o)
+    return items
+
+
+def judge_redgifs(url):
+    m = re.match(r'/(?:gifs|browse)/([^/?#]+)', urllib.parse.urlsplit(url).path)
+    q = urllib.parse.unquote_plus(m.group(1)) if m else ''
+    if not q:
+        return None
+    api = 'https://api.redgifs.com/v2/gifs/search?order=trending&count=%d&search_text=%s' % (min(LIMIT, 80), urllib.parse.quote(q))
+    for _ in range(2):
+        if not _rg['tok'] or time.time() - _rg['at'] > 20 * 3600:
+            code, body = _rg_get('https://api.redgifs.com/v2/auth/temporary')
+            if code != 200:
+                return {'st': 'unk', 'why': 'api', 'code': code}
+            _rg.update(tok=json.loads(body).get('token') or '', at=time.time())
+        code, body = _rg_get(api, _rg['tok'])
+        if code == 401:   # 열쇠가 다른 기기 것(폰 주소가 바뀜) · 만료 → 새로 받아 한 번 더
+            _rg['tok'] = ''
+            continue
+        if code != 200:
+            return {'st': 'unk', 'why': 'blocked' if code in (403, 429) else 'api', 'code': code}
+        items = screen(rg_items(json.loads(body)), url)
+        if not items:
+            return {'st': 'no', 'why': 'api'}
+        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+    return {'st': 'unk', 'why': 'api', 'code': 401}
+
+
+# 6.7: WordPress 사이트 — 화면에서 카드를 못 읽으면 WordPress가 공개로 여는 글 목록(/wp-json)으로 받음
+def judge_wp(url):
+    u = urllib.parse.urlsplit(url)
+    q = (urllib.parse.parse_qs(u.query).get('s') or [''])[0].strip()
+    if not q:
+        return None
+    api = f'{u.scheme}://{u.netloc}/wp-json/wp/v2/posts?search={urllib.parse.quote(q)}&per_page={LIMIT}&_embed=wp:featuredmedia'
+    code, body, _ = fetch(api)
+    if code != 200 or not body.lstrip().startswith('['):
+        return None
+    items = []
+    for x in json.loads(body):
+        t = re.sub(r'<[^>]+>', '', H.unescape((x.get('title') or {}).get('rendered') or '')).strip()
+        med = ((x.get('_embedded') or {}).get('wp:featuredmedia') or [{}])[0] or {}
+        sz = (med.get('media_details') or {}).get('sizes') or {}
+        th = (sz.get('medium') or sz.get('medium_large') or {}).get('source_url') or med.get('source_url') or ''
+        if x.get('link') and len(t) >= 4 and th:
+            items.append({'href': x['link'], 'title': t[:140], 'thumb': th, 'dur': ''})
+    if not items:
+        return {'st': 'no', 'why': 'wp'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 def judge(url, lang=None):
+    if (urllib.parse.urlsplit(url).hostname or '').lower().endswith('redgifs.com'):
+        try:
+            r = judge_redgifs(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    r = judge_html(url, lang)
+    if r.get('st') != 'yes' and r.get('why') in ('few', 'js-or-empty') and '?s=' in url:
+        try:
+            w = judge_wp(url)
+        except Exception:
+            w = None
+        if w:
+            return w
+    return r
+
+
+def judge_html(url, lang=None):
     q = urllib.parse.urlsplit(url)
     if (q.hostname or '').endswith('reddit.com') and '/search' in q.path:
         return judge_reddit(url)
