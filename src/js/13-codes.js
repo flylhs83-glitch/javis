@@ -100,7 +100,7 @@ function codeDetail(it) {
   const c = it.codes[0] || '', links = Object.assign(document.createElement('div'), { className: 'links' });
   const ln = (t, h) => links.append(Object.assign(document.createElement('a'), { href: h, target: '_blank', rel: 'noopener noreferrer', textContent: t }));
   if (it.link) ln('FANZA ↗', it.link);
-  if (c) { ln('JavDB ↗', 'https://javdb.com/search?q=' + encodeURIComponent(c)); ln('MissAV ↗', 'https://missav.ai/search/' + encodeURIComponent(c)); }
+  if (c) { ln('JavDB ↗', 'https://javdb.com/search?q=' + encodeURIComponent(c)); ln('MissAV ↗', 'https://missav.ai/search/' + encodeURIComponent(c)); if (cosmosHref(c)) ln('🌌 JavCosmos ↗', cosmosHref(c)); }
   ln('X 글 ↗', `https://x.com/${it.acc}/status/${it.id}`);
   box.append(links);
   return box;

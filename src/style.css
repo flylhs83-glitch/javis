@@ -362,6 +362,7 @@
   .pv-modal .player { margin-top: 0; }
   .pvm-row { display: flex; gap: 8px; margin: 10px 0; }
   .pvm-row button { flex: 1; padding: 12px 6px; }
+  .pvm-link.cosmos-link { margin: 6px 0; background: #1d1830; color: #c9b6ff; }
   .pvm-link { display: block; text-align: center; padding: 10px; border-radius: 8px; background: #222; color: var(--accent2); text-decoration: none; }
   .pv-unc { margin: 0 0 12px; padding: 0 8px 10px; border: 1px solid #2f6b3f; border-radius: 10px; background: #0e1a12; }
   .pv-unc .pv-toggle { color: var(--ok); }

@@ -206,7 +206,7 @@ function openPvModal(idx) {
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
   more.append(Object.assign(document.createElement('summary'), { textContent: '⋯ 더보기 (작은 화면 · 소리로 찾기 · 태그 · 비슷한 거 · 사이트)' }), pipBox, sndRow, playerExtras(c, nav), site);
-  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, similarBox(idx), more,
+  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, ...[cosmosLink(c.title)].filter(Boolean), similarBox(idx), more,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
 }
 /* v19.9: 🔁 비슷한 영상 — 재생 화면 아래에 지금 결과 중 닮은 영상 카드 (배우 같음 3 · 사전 말 2 · 일본어 말 2 · 태그 1점)
@@ -221,6 +221,17 @@ function simKeys(c) {
     _simKeys.set(c.href, k);
   }
   return k;
+}
+// v20.4: 🌌 JavCosmos 바로 열기 — 검색은 사이트 자동 접속 검사로 서버가 못 읽어서, 품번이 보이면 폰 브라우저로 바로 여는 버튼
+function cosmosHref(code) {
+  const s = ALL_SITES.find(x => x.name === 'JavCosmos');
+  if (!s || isHidden(s) || !code || /^fc2|^\d|^[nk]\d/i.test(code)) return '';   // FC2·날짜형 무수정은 이 사이트 목록에 없음
+  return s.code.replace('{base}', baseOf(s)).replace('{code}', encodeURIComponent(code.toUpperCase()));
+}
+function cosmosLink(text) {
+  const code = findCodes(String(text || '')).find(cosmosHref), h = code && cosmosHref(code);
+  return h ? Object.assign(document.createElement('a'), { href: h, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link cosmos-link',
+    textContent: `🌌 JavCosmos에서 ${code.toUpperCase()} 보기 (중국어 자막)` }) : null;
 }
 function simCard(x, onClick) {
   const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });

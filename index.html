@@ -373,6 +373,7 @@
   .pv-modal .player { margin-top: 0; }
   .pvm-row { display: flex; gap: 8px; margin: 10px 0; }
   .pvm-row button { flex: 1; padding: 12px 6px; }
+  .pvm-link.cosmos-link { margin: 6px 0; background: #1d1830; color: #c9b6ff; }
   .pvm-link { display: block; text-align: center; padding: 10px; border-radius: 8px; background: #222; color: var(--accent2); text-decoration: none; }
   .pv-unc { margin: 0 0 12px; padding: 0 8px 10px; border: 1px solid #2f6b3f; border-radius: 10px; background: #0e1a12; }
   .pv-unc .pv-toggle { color: var(--ok); }
@@ -2940,7 +2941,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '20.4', APP_DATE = '2026-12-04';
+const APP_VERSION = '20.5', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6671,7 +6672,7 @@ function openPvModal(idx) {
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
   more.append(Object.assign(document.createElement('summary'), { textContent: '⋯ 더보기 (작은 화면 · 소리로 찾기 · 태그 · 비슷한 거 · 사이트)' }), pipBox, sndRow, playerExtras(c, nav), site);
-  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, similarBox(idx), more,
+  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, ...[cosmosLink(c.title)].filter(Boolean), similarBox(idx), more,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
 }
 /* v19.9: 🔁 비슷한 영상 — 재생 화면 아래에 지금 결과 중 닮은 영상 카드 (배우 같음 3 · 사전 말 2 · 일본어 말 2 · 태그 1점)
@@ -6686,6 +6687,17 @@ function simKeys(c) {
     _simKeys.set(c.href, k);
   }
   return k;
+}
+// v20.4: 🌌 JavCosmos 바로 열기 — 검색은 사이트 자동 접속 검사로 서버가 못 읽어서, 품번이 보이면 폰 브라우저로 바로 여는 버튼
+function cosmosHref(code) {
+  const s = ALL_SITES.find(x => x.name === 'JavCosmos');
+  if (!s || isHidden(s) || !code || /^fc2|^\d|^[nk]\d/i.test(code)) return '';   // FC2·날짜형 무수정은 이 사이트 목록에 없음
+  return s.code.replace('{base}', baseOf(s)).replace('{code}', encodeURIComponent(code.toUpperCase()));
+}
+function cosmosLink(text) {
+  const code = findCodes(String(text || '')).find(cosmosHref), h = code && cosmosHref(code);
+  return h ? Object.assign(document.createElement('a'), { href: h, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link cosmos-link',
+    textContent: `🌌 JavCosmos에서 ${code.toUpperCase()} 보기 (중국어 자막)` }) : null;
 }
 function simCard(x, onClick) {
   const a = Object.assign(document.createElement('a'), { href: x.href, className: 'pvm-sim-card' + (seenMap[x.href] ? ' seen' : ''), target: '_blank', rel: 'noopener noreferrer', title: x.title });
@@ -8159,7 +8171,7 @@ function codeDetail(it) {
   const c = it.codes[0] || '', links = Object.assign(document.createElement('div'), { className: 'links' });
   const ln = (t, h) => links.append(Object.assign(document.createElement('a'), { href: h, target: '_blank', rel: 'noopener noreferrer', textContent: t }));
   if (it.link) ln('FANZA ↗', it.link);
-  if (c) { ln('JavDB ↗', 'https://javdb.com/search?q=' + encodeURIComponent(c)); ln('MissAV ↗', 'https://missav.ai/search/' + encodeURIComponent(c)); }
+  if (c) { ln('JavDB ↗', 'https://javdb.com/search?q=' + encodeURIComponent(c)); ln('MissAV ↗', 'https://missav.ai/search/' + encodeURIComponent(c)); if (cosmosHref(c)) ln('🌌 JavCosmos ↗', cosmosHref(c)); }
   ln('X 글 ↗', `https://x.com/${it.acc}/status/${it.id}`);
   box.append(links);
   return box;
