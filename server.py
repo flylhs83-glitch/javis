@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.4'
+SERVER_VERSION = '7.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -60,6 +60,9 @@ _THUMB_LOOK = re.compile(r'\.(?:jpe?g|webp|png|gif)|thumb|/t/|img', re.I)
 _THUMB_SET = frozenset(THUMB_ATTRS)
 
 
+_SRCSET_NEXT = re.compile(r',(?=https?:|//|/)')   # 띄어쓰기 없이 붙은 다음 주소
+
+
 def thumb_of(a, keys=THUMB_ATTRS):
     if _THUMB_SET.isdisjoint(a):   # 5.5: 썸네일 이름표가 하나도 없는 칸은 바로 넘김 (폰에서 페이지 읽기가 빨라짐)
         return ''
@@ -67,7 +70,8 @@ def thumb_of(a, keys=THUMB_ATTRS):
         v = (a.get(k) or '').strip()
         if not v or v.startswith('data:'):
             continue
-        v = v.split(',')[0].strip().split(' ')[0]          # srcset: '주소 1x, 주소 2x' → 첫 주소
+        v = v.split()[0].rstrip(',')          # srcset: '주소 1x, 주소 2x' → 첫 주소 (7.5: 주소 안의 쉼표는 살림 — XHamster s(w:526,h:298))
+        v = _SRCSET_NEXT.split(v, 1)[0]
         if k in THUMB_SURE and _THUMB_URL.match(v) or _THUMB_LOOK.search(v):
             return v
     return ''

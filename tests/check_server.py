@@ -126,6 +126,8 @@ eq('아이콘 그림 설명은 제목 아님', {x['title'] for x in S.extract(IC
 JM = ''.join(f'<div><a href="/ABC-12{i}/"><img src="/i/ABC-12{i}.jpg" alt="ABC-12{i}"></a><a href="/ABC-12{i}/"><h2>ABC-12{i} Long English Title</h2></a></div>' for i in range(6))
 eq('제목이 품번뿐이면 설명 글 붙임', [x['title'] for x in S.extract(JM, 'https://jm.example/')][:2], ['ABC-120 Long English Title', 'ABC-121 Long English Title'])
 eq('느린 사이트는 30초 기다림', (S._tmo('www.porndroids.com'), S._tmo('www.xvideos.com')), (30, 15))
+eq('사진 주소 안의 쉼표 살림 · srcset은 첫 주소', [S.thumb_of({'src': 'https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp'}), S.thumb_of({'srcset': '/a.jpg 1x, /b.jpg 2x'}), S.thumb_of({'data-srcset': 'https://x/a.jpg,https://x/b.jpg'})],
+   ['https://ic.example.com/a/x/s(w:526,h:298),webp/1/526x298.webp', '/a.jpg', 'https://x/a.jpg'])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
