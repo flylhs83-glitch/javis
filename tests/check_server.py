@@ -89,6 +89,14 @@ try:
 finally:
     S.fetch = _f
 eq('마두사 카드 (학교 설정 시리즈 빼고)', [x['href'] for x in mr['items']], ['https://madou.club/mdhg0010-x.html'])
+RSS = ('<?xml version="1.0"?><rss version="2.0"><channel><item><title><![CDATA[ ABC-123 sample title ]]></title>'
+       '<link>https://jable.tv/videos/abc-123/</link><description><![CDATA[<a href="x"><img src="https://assets-cdn.jable.tv/1.jpg"></a>]]></description></item></channel></rss>')
+S.fetch = lambda u, *a: (200, RSS, u)
+try:
+    rr = S.judge('https://jable.tv/rss/')
+finally:
+    S.fetch = _f
+eq('새 영상 알림(RSS) 카드', rr.get('items'), [{'href': 'https://jable.tv/videos/abc-123/', 'title': 'ABC-123 sample title', 'thumb': 'https://assets-cdn.jable.tv/1.jpg', 'dur': ''}])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

@@ -1135,7 +1135,7 @@ const SITES = {
     { name: 'AV01', lang: 'ja', mirrors: ['https://www.av01.media'], search: '{base}/jp/search?q={q}' },   // v9.8: 베트남·대만 방문 상위 (Semrush 2026-11) · 일본어 검색 됨 · 품번 검색은 안 됨
     { name: '123AV', lang: 'ja', code: '{base}/en/search?keyword={code}', mirrors: ['https://123av.com', 'https://njav.tv'], search: '{base}/en/search?keyword={q}' },
     { name: 'JavDB', code: '{base}/search?q={code}&f=all', mirrors: ['https://javdb.com'] },   // 작품 정보 — 품번 전용 (일반 검색은 표지만 나와서 미리보기를 어지럽힘)
-    { name: 'Jable', lang: 'ja', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable', lang: 'ja', feed: '/rss/', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'SupJav', code: '{base}/?s={code}', mirrors: ['https://supjav.com'], search: '{base}/?s={q}' },
     { name: 'JavGuru', code: '{base}/?s={code}', mirrors: ['https://jav.guru'], search: '{base}/?s={q}' },
     { name: 'Javmost', code: '{base}/search/{code}/', mirrors: ['https://www.javmost.ws', 'https://www.javmost.cx', 'https://www.javmost.com'], search: '{base}/search/{q}/' },
@@ -2941,7 +2941,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '20.6', APP_DATE = '2026-12-04';
+const APP_VERSION = '20.7', APP_DATE = '2026-12-04';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5734,7 +5734,7 @@ function buildTrend() {
   }
   // v20.4: 검색은 막혀 있고 첫 화면(새 작품)만 열린 사이트 → 첫 화면을 인기 목록처럼 (일본·전체 · 노모·流出 아닐 때)
   if ((reg === 'all' || reg === 'jp') && !nomo && !leak)
-    for (const s of ALL_SITES.filter(s => s.trendHome && s.home && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + s.home, 'pop');
+    for (const s of ALL_SITES.filter(s => (s.trendHome && s.home || s.feed) && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + (s.feed || s.home), 'pop');   // v20.7: Jable 새 영상 알림(RSS)
   // ⭐ 따라가는 배우 (최대 3명): 일본 배우는 JAV 사이트 3곳 · 서양 배우는 큰 사이트 3곳에서 이름으로
   if (!ACT_RE) actressHits([]);
   for (const ko of followActs.slice(0, 3)) {

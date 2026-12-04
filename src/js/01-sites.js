@@ -93,7 +93,7 @@ const SITES = {
     { name: 'AV01', lang: 'ja', mirrors: ['https://www.av01.media'], search: '{base}/jp/search?q={q}' },   // v9.8: 베트남·대만 방문 상위 (Semrush 2026-11) · 일본어 검색 됨 · 품번 검색은 안 됨
     { name: '123AV', lang: 'ja', code: '{base}/en/search?keyword={code}', mirrors: ['https://123av.com', 'https://njav.tv'], search: '{base}/en/search?keyword={q}' },
     { name: 'JavDB', code: '{base}/search?q={code}&f=all', mirrors: ['https://javdb.com'] },   // 작품 정보 — 품번 전용 (일반 검색은 표지만 나와서 미리보기를 어지럽힘)
-    { name: 'Jable', lang: 'ja', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable', lang: 'ja', feed: '/rss/', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'SupJav', code: '{base}/?s={code}', mirrors: ['https://supjav.com'], search: '{base}/?s={q}' },
     { name: 'JavGuru', code: '{base}/?s={code}', mirrors: ['https://jav.guru'], search: '{base}/?s={q}' },
     { name: 'Javmost', code: '{base}/search/{code}/', mirrors: ['https://www.javmost.ws', 'https://www.javmost.cx', 'https://www.javmost.com'], search: '{base}/search/{q}/' },

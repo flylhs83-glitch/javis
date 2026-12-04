@@ -68,7 +68,7 @@ function buildTrend() {
   }
   // v20.4: 검색은 막혀 있고 첫 화면(새 작품)만 열린 사이트 → 첫 화면을 인기 목록처럼 (일본·전체 · 노모·流出 아닐 때)
   if ((reg === 'all' || reg === 'jp') && !nomo && !leak)
-    for (const s of ALL_SITES.filter(s => s.trendHome && s.home && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + s.home, 'pop');
+    for (const s of ALL_SITES.filter(s => (s.trendHome && s.home || s.feed) && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + (s.feed || s.home), 'pop');   // v20.7: Jable 새 영상 알림(RSS)
   // ⭐ 따라가는 배우 (최대 3명): 일본 배우는 JAV 사이트 3곳 · 서양 배우는 큰 사이트 3곳에서 이름으로
   if (!ACT_RE) actressHits([]);
   for (const ko of followActs.slice(0, 3)) {

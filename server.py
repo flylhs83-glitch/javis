@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.8'
+SERVER_VERSION = '6.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -964,6 +964,25 @@ def judge_madou(url):
     return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 6.9: 사이트가 공개로 내놓은 새 영상 알림(RSS) — 검색 화면은 접속 검사로 막혀도 이건 열려 있는 곳 (Jable)
+def judge_rss(url):
+    code, body, final = fetch(url)
+    if code != 200 or '<rss' not in body[:2000]:
+        return None
+    items = []
+    for it in re.findall(r'<item>(.*?)</item>', body, re.S)[:LIMIT]:
+        g = lambda tag: (re.search(r'<%s>\s*(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?\s*</%s>' % (tag, tag), it, re.S) or [None, ''])[1]
+        t = re.sub(r'\s+', ' ', H.unescape(re.sub(r'<[^>]+>', ' ', g('title')))).strip()
+        img = re.search(r'<img[^>]+src="([^"]+)"', g('description'))
+        link = g('link').strip()
+        if link.startswith('https://') and img and len(t) >= 4:
+            items.append({'href': link, 'title': t[:140], 'thumb': H.unescape(img.group(1)), 'dur': ''})
+    if not items:
+        return {'st': 'no', 'why': 'rss'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 # 6.7: WordPress 사이트 — 화면에서 카드를 못 읽으면 WordPress가 공개로 여는 글 목록(/wp-json)으로 받음
 def judge_wp(url):
     u = urllib.parse.urlsplit(url)
@@ -999,6 +1018,13 @@ def judge(url, lang=None):
     if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'madou.club':
         try:
             r = judge_madou(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if re.search(r'/rss/?$', urllib.parse.urlsplit(url).path):
+        try:
+            r = judge_rss(url)
         except Exception:
             r = None
         if r:
