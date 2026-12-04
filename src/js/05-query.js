@@ -646,7 +646,7 @@ function render() {
       const nm = document.createElement('span');
       nm.className = 'nm';
       nm.textContent = (PAID.has(site.name) ? '💰 ' : '') + (SILENT.has(site.name) ? '🔇 ' : '') + (site.linkOnly ? '🔗 ' : '') + ((health[site.name] || {}).st === 'broken' ? '⚠ ' : '') + site.name;
-      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
+      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = ((health[site.name] || {}).why ? '[' + health[site.name].why + '] ' : '') + '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
       if (site.linkOnly) {   // 연결만 한 곳: 검색어 안 넘기고 첫 화면만 · 결과 확인·미리보기 없음
         a.classList.add('link-only');
       } else if (query && !site.search) {

@@ -95,11 +95,15 @@ async function runHealth(force = false) {
   const sites = healthSites(), res = {};
   let i = 0;
   const w = async () => { while (i < sites.length) { const s = sites[i++];
-    let st = 'broken';
+    let st = 'broken', why = '';
     try { const r = await fetch('/check?u=' + encodeURIComponent(healthUrl(s))).then(x => x.json());
-      st = r.st === 'yes' ? 'ok' : (r.why === 'blocked' || r.why === 'geo' || r.err || /Error|Timeout/.test(r.why || '')) ? 'blocked' : r.why === 'js-or-empty' ? 'app' : 'broken';
+      why = r.why || (r.code ? 'HTTP ' + r.code : '');
+      // v20.6: 레딧 거절·이유 없는 실패(시간 초과·서버 오류)는 '막힘' (사이트는 살아 있음)
+      st = r.st === 'yes' ? 'ok' : (r.why === 'blocked' || r.why === 'geo' || r.why === 'reddit' || r.err || (r.st === 'unk' && !r.why) || /Error|Timeout/.test(r.why || '')) ? 'blocked' : r.why === 'js-or-empty' ? 'app' : 'broken';
     } catch { st = 'blocked'; }
-    res[s.name] = { st, t: Date.now() }; renderHealth(res, sites.length); } };
+    // v20.6: 한 번 실패로는 ⚠ 안 붙임 — 두 번 연달아 결과가 안 나와야 '깨짐' (처음은 ? 확인 필요 · 미리보기는 계속 씀)
+    if (st === 'broken' && !/^(broken|unsure)$/.test((health[s.name] || {}).st || '')) st = 'unsure';
+    res[s.name] = { st, t: Date.now(), why }; renderHealth(res, sites.length); } };
   await Promise.all([w(), w(), w(), w()]);
   const n = Object.values(res), blocked = n.filter(x => x.st === 'blocked').length;
   if (blocked > n.length / 2) for (const k of Object.keys(res)) if (res[k].st === 'broken') res[k].st = 'unsure';   // VPN 꺼짐으로 보고 깨짐 표시 안 함
@@ -143,7 +147,7 @@ function renderHealth(partial, total) {
   if (!healthRun && c('broken').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '⚠ 깨짐 (검색에서 건너뜀): ' + c('broken').join(' · ') }));
   if (!healthRun && c('app').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📱 앱 방식 (화면을 스크립트로 그려서 결과를 못 읽음 · 사이트 버튼으로 들어가면 돼요 · 결과 확인에서 건너뜀): ' + c('app').join(' · ') }));
   if (!healthRun && c('blocked').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🚫 막힘 (VPN을 켜면 될 수 있음): ' + c('blocked').join(' · ') }));
-  if (!healthRun && c('unsure').length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '절반 넘게 막혀서 VPN이 꺼진 것 같아요 — 깨짐 판단은 미뤘어요. VPN을 켜고 지금 확인을 눌러 보세요.' }));
+  if (!healthRun && c('unsure').length && c('blocked').length > Object.keys(health).length / 2) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '절반 넘게 막혀서 VPN이 꺼진 것 같아요 — 깨짐 판단은 미뤘어요. VPN을 켜고 지금 확인을 눌러 보세요.' }));
   if (repairRun) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 깨진 곳 고치는 중… (새 주소·검색 주소 찾기)' }));
   const fixedNow = v.filter(([, x]) => x.fixed);
   if (!healthRun && fixedNow.length) kids.push(Object.assign(document.createElement('div'), { className: 'hint', textContent: '🔧 고침: ' + fixedNow.map(([k, x]) => `${k} (${x.fixed})`).join(' · ') }));
