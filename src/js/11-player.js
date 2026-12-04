@@ -103,6 +103,23 @@ function closePvModal(fromBack = false) {
   document.body.style.overflow = '';
   pvSig = ''; renderPreview();     // 본 영상 표시 반영
 }
+// v22.0: 재생 창에서 다음 쪽 불러와 이어 보기 — 불러오는 동안 영상 위에 안내, 새 영상이 생기면 바로 그 영상으로
+let pvMoreWait = null;
+async function navMore(href) {
+  if (pvMoreWait) return;
+  const pl = document.querySelector('#pvModal > .player');
+  const tip = Object.assign(document.createElement('div'), { className: 'pv-more-tip', textContent: '⏭ 다음 쪽 불러오는 중…' });
+  if (pl) pl.append(tip);
+  const token = pvMoreWait = {};
+  try { await loadMorePages(); } catch {}
+  tip.remove();
+  if (pvMoreWait !== token) return;
+  pvMoreWait = null;
+  if (!$('pvModal') || $('pvModal').hidden) return;
+  const k = pvList.findIndex(x => x.href === href);
+  for (let j = k + 1; j < pvList.length; j++) if (canPlayIn(pvList[j].href)) return openPvModal(j);
+  for (let j = 0; j < pvList.length; j++) if (canPlayIn(pvList[j].href) && pvList[j].href !== href) return openPvModal(j);   // 새로 나온 게 없으면 처음으로
+}
 function openPvModal(idx) {
   const c = pvList[idx];
   if (!c) return;
@@ -152,6 +169,8 @@ function openPvModal(idx) {
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
+    // v22.0: 검색 결과 끝에서 ▶ → 처음으로 돌아가지 않고 다음 쪽을 불러와서 이어서 (불러올 곳이 없으면 예전처럼 처음으로)
+    if (d > 0 && pvList === pvListMain && !pvList.slice(idx + 1).some(x => canPlayIn(x.href)) && RES_OK && pageSources().length) return navMore(c.href);
     for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (canPlayIn(pvList[j].href)) return openPvModal(j); }
   };
   // v21.1: ◀ ▶ 영상 위 양쪽 — 아래로 내려 비슷한 영상을 보면서도 (영상이 위에 붙어 있을 때) 바로 이전·다음으로
@@ -553,7 +572,7 @@ function renderPreview0() {
   if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
   for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
-  pvList = [...unc.cards.slice(0, pvLimit), ...cards];
+  pvList = pvListMain = [...unc.cards.slice(0, pvLimit), ...cards];
   const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
     textContent: '🇯🇵 일본 작품이 적어요. "유부녀 질내사정"처럼 더 흔한 단어로 검색하거나, 일본만을 끄고 전체에서 보세요.' }) : null;
   const dq = pvJp && cards.length < 24 && pvJpAltKey === $('english').value.trim() ? jpDropQuery(pvJpDrop + 1) : null;

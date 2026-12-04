@@ -479,6 +479,7 @@ function pvCard(c, label) {
    임베드를 지원하는 사이트(Pornhub·XVideos·XNXX·XHamster·Eporner·SpankBang·YouPorn·RedTube·Tube8)는
    카드를 누르면 사이트로 넘어가지 않고 자비스 안에서 재생. 나머지는 지금처럼 새 탭 */
 let pvList = [];          // 지금 화면에 보이는 카드 순서 (이전/다음용)
+let pvListMain = null;    // v22.0: 검색 결과에서 만든 목록일 때만 (끝에서 ▶ → 다음 쪽 불러오기)
 let pvNow = -1;
 /* ───────── 🎞 움직이는 미리보기 (v12.0) ─────────
    사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 카드 하나만 소리 없이 반복 재생 */

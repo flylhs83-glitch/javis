@@ -111,6 +111,21 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('내 플레이어만: 되는 영상만 · 다른 사이트 주소로 살림', own1.length === 4 && own1.every(h => /xvideos/.test(h)) && own1.includes('https://www.xvideos.com/video9999/alt'), own1);
     await p.evaluate(() => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); previewData = window.__pd; pvSig = ''; });
 
+    // ── v22.0 재생 창: 검색 결과 끝에서 ▶ → 다음 쪽 불러와 이어서 ──
+    const more = await p.evaluate(async f => {
+      const lp = loadMorePages, ps = pageSources, rp = renderPreview;
+      pageSources = () => [['XVideos', 'x']]; renderPreview = () => {};
+      loadMorePages = async () => { await new Promise(r => setTimeout(r, 200)); pvList.push({ ...f[0], href: 'https://www.xvideos.com/video9998/next_page', title: 'Next page clip' }); };
+      pvList = pvListMain = f.slice(0, 3); openPvModal(2);
+      const tipShown = await new Promise(r => setTimeout(() => { document.querySelector('#pvModal .pv-nav.next').click(); setTimeout(() => r(!!document.querySelector('#pvModal .pv-more-tip')), 50); }, 300));
+      await new Promise(r => setTimeout(r, 600));
+      const t = document.querySelector('.pvm-title').textContent;
+      loadMorePages = lp; pageSources = ps; renderPreview = rp;
+      return [tipShown, t];
+    }, fake);
+    check('재생 창 끝에서 ▶ → 다음 쪽 이어서', more[0] && more[1] === 'Next page clip', more);
+    await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
+
     // ── v21.7 일본 품번 미리보기 채우기 ──
     const jf = await p.evaluate(() => [
       javFill({ site: 'AV01', href: 'https://www.av01.media/jp/video/1/ssis-001', title: '熟女', thumb: 'x.jpg' }).pv,
