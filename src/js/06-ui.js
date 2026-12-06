@@ -502,6 +502,9 @@ $('keyword').addEventListener('keydown', e => {
     else doSearch();
   }
 });
+// v22.2: 🔍 버튼 — 키보드 Enter와 똑같이 (처음 쓰는 사람이 Enter를 모를 때)
+$('goBtn').addEventListener('pointerdown', e => e.preventDefault());   // 키보드가 먼저 닫혀 화면이 튀지 않게
+$('goBtn').addEventListener('click', () => $('keyword').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
 function doSearch() {
   clearTimeout(liveTimer); convert();

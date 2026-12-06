@@ -43,6 +43,11 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
     const waitPlay = async sel => { for (let i = 0; i < 30; i++) { if (await p.evaluate(s => { const v = document.querySelector(s); return !!v && v.readyState >= 3 && v.duration > 50; }, sel)) return true; await p.waitForTimeout(300); } return false; };
 
+    // v22.2: 사용성 점검 — 🔍 버튼이 Enter와 같게 · 지역 버튼에 이름
+    { const r = await p.evaluate(() => { let n = 0; const o = window.doSearch; window.doSearch = () => n++; $('keyword').value = 'test'; $('goBtn').click(); window.doSearch = o; $('keyword').value = '';
+        return { n, names: [...document.querySelectorAll('#regionBar button small')].map(x => x.textContent).join(',') }; });
+      check('🔍 버튼 = Enter 검색 · 지역 버튼 이름', r.n === 1 && r.names === '전체,한국,일본,중화권,동남아,라틴,동유럽', JSON.stringify(r)); }
+
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));

@@ -170,7 +170,8 @@
   .filter-bar label { display: flex; align-items: center; gap: 4px; font-size: 14px; flex: none; }
   .filter-bar select { flex: 1 1 0; min-width: 0; width: auto; padding: 10px 2px 10px 6px; font-size: 13px; }
   .filter-bar .hd-toggle { background: #222; border: 1px solid #555; border-radius: 8px; padding: 8px 8px; font-size: 13px; }
-  .filter-bar .hd-toggle input { width: 16px; height: 16px; }
+  .filter-bar .hd-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .filter-bar .hd-toggle input { width: 20px; height: 20px; }   /* v22.2: 칸 크게 · 글자 HD까지 누르는 자리 */
   #filterNote:empty { display: none; }
   .site-btn .flt { position: absolute; left: 6px; top: 4px; font-size: 10px; opacity: .9; }
   .site-btn .flt.partial { color: #ffe08a; }
@@ -529,6 +530,7 @@
   #playerBox > * { min-width: 0; max-width: 100%; }
   .watch-list { width: 100%; }
   .watch-list li { min-width: 0; }
+  .go-btn { flex: none; width: 50px; padding: 0 !important; font-size: 20px; background: var(--accent); border: none; border-radius: 10px; color: #fff; }   /* v22.2: 화면에 보이는 검색 버튼 */
   .icon-btn { flex: none; width: 50px; padding: 0 !important; font-size: 20px; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
   .check { min-height: 40px; }
@@ -643,6 +645,9 @@
   .word.fav-w::before { content: '⭐'; font-size: 10px; margin-right: 2px; }
   .pv-region { display: flex; gap: 6px; margin: 6px 0; }
   .pv-region button { flex: 1 1 0; min-width: 0; padding: 8px 4px; font-size: 13px; border-radius: 999px; background: #1a1a1a; border: 1px solid #444; color: #ccc; white-space: nowrap; }
+  .pv-region.top button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 12px; line-height: 1.1; }
+  .pv-region.top button small { font-size: 10px; color: #aaa; }
+  .pv-region.top button.on small { color: #fff; }
   .pv-region button.on { background: #1d2f4a; border-color: var(--accent); color: #fff; font-weight: 600; }
   .pv-region.sub button { padding: 6px 4px; font-size: 12px; }
   .pv-region.top { margin: 4px 0 2px; }

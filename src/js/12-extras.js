@@ -81,10 +81,9 @@ function setRegion(k) {
 function renderRegionBar() {
   setTimeout(regionQueryLine, 0);   // v16.7: 나라 바꾸면 실제 검색어 줄도
   const region = pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
-  // 버튼 6개라 짧게: 고른 것만 이름까지
   $('regionBar').replaceChildren(...[['all', '🌐', '전체'], ['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중화권'], ['sea', '🌏', '동남아'], ['lat', '🌎', '라틴'], ['ee', '🇪🇺', '동유럽']].map(([k, ic, nm]) => {
-    const t = region === k ? ic + ' ' + nm : ic;
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: region === k ? 'on' : '', textContent: t });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: region === k ? 'on' : '' });
+    b.append(ic, Object.assign(document.createElement('small'), { textContent: nm }));   // v22.2: 그림만으로는 뭔지 몰라서 이름을 늘 밑에
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', region === k); b.title = nm; b.setAttribute('aria-label', nm);
     b.addEventListener('click', () => { if (region !== k) setRegion(k); });
     return b;

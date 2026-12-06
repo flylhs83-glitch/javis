@@ -531,7 +531,7 @@ function quickPicks() {
   group('📌 즐겨찾기', favList.map(k => ({ kw: k })));
   if (histOn) group('🕘 최근 검색', histList.map(h => ({ kw: typeof h === 'string' ? h : (h && h.kw) || '' })));
   if (!out.length) out.push(Object.assign(document.createElement('div'), { className: 'qp-label',
-    textContent: '단어를 쓰고 키보드의 🔍(엔터)를 누르면 바로 검색돼요. 📌 즐겨찾기·💾 내 조합은 여기 떠요.' }));
+    textContent: '단어를 쓰고 🔍 버튼(또는 키보드 엔터)을 누르면 바로 검색돼요. 📌 즐겨찾기·💾 내 조합은 여기 떠요.' }));
   return out;
 }
 $('keyword').addEventListener('blur', () => { kwBlurT = setTimeout(() => document.body.classList.remove('kw-focus'), 250); });
