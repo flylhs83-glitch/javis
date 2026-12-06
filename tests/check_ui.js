@@ -67,6 +67,8 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));
     const order = await p.evaluate(() => [...$('pvModal').children].map(e => e.className.split(' ')[0] || e.tagName).join(' '));
     check('재생 화면: 조작 줄·장면·비슷한 영상·더보기 순서', /player pvm-ctl .*pvm-scenes pvm-row pvm-sim pvm-more/.test(order), order);
+    { const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#pvModal .pvm-ctl .jump')]; const v = document.querySelector('#pvModal video'); v.currentTime = 5; bs.find(b => b.textContent === '30 ⏩').click(); const t = v.currentTime; return { names: bs.map(b => b.textContent).join(','), t: Math.round(t) }; });
+      check('재생 창: ⏪30 ⏪10 10⏩ 30⏩ (30 ⏩ → 35초)', r.names.startsWith('⏪ 30,⏪ 10,10 ⏩,30 ⏩') && r.t === 35, JSON.stringify(r)); }
     check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
     await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click()); await p.waitForTimeout(300);
     check('비슷한 영상: 누르면 그 영상 재생 화면', await p.evaluate(() => pvNow !== 0 && document.querySelector('.pvm-title').textContent === pvList[pvNow].title));

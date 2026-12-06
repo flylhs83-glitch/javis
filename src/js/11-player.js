@@ -933,7 +933,7 @@ function playerControls(vids, fsHost, sceneTimes) {
   const jb = (t, d) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: t }); b.addEventListener('click', e => { e.stopPropagation(); v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 1, v.currentTime + d)); }); return b; };
   const fs = Object.assign(document.createElement('button'), { type: 'button', className: 'jump', textContent: '⛶ 크게' });
   fs.addEventListener('click', e => { e.stopPropagation(); toggleBig(fsHost, v, sceneTimes); });
-  row.append(jb('⏪ 10', -10), jb('10 ⏩', 10), speedRow(() => vids), fs);
+  row.append(jb('⏪ 30', -30), jb('⏪ 10', -10), jb('10 ⏩', 10), jb('30 ⏩', 30), speedRow(() => vids), fs);   // v22.8: 30초 (크게 보기에만 있던 것)
   return row;
 }
 // ⛶ 크게: 영상만 전체 화면이 아니라 영상+버튼 칸을 통째로 (속도·±10초·장면 이동이 그대로 보임) · 가로로 돌림
