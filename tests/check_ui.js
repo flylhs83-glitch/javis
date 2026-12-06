@@ -38,7 +38,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       const a = +m[1], e = m[2] ? +m[2] : W.length - 1;
       x.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${W.length}` }, body: W.subarray(a, e + 1) });
     });
-    await p.addInitScript(() => { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); });
+    await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
     await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
     const waitPlay = async sel => { for (let i = 0; i < 30; i++) { if (await p.evaluate(s => { const v = document.querySelector(s); return !!v && v.readyState >= 3 && v.duration > 50; }, sel)) return true; await p.waitForTimeout(300); } return false; };
@@ -70,12 +70,25 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         th.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }));
         const early = got;
         await new Promise(ok => setTimeout(ok, PV_HOLD_MS + 150));
-        playMotion = pm; const moving = got === th && early === null;
+        playMotion = pm; const moving = [].concat(got).includes(th) && early === null;
         th.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
         if (!a.isConnected) box.append(a);   // 그 사이 미리보기를 다시 그렸으면 (시험용 카드라)
         const ev = new MouseEvent('click', { bubbles: true, cancelable: true }); th.dispatchEvent(ev);
         stopMotion(); a.remove(); pvHold = o; return { moving, blocked: ev.defaultPrevented }; });
       check('👆 꾹 누르면 그 카드만 움직임 · 손 뗀 누름은 재생 창 안 엶', r.moving && r.blocked, JSON.stringify(r)); }
+
+    // v23.0: 꾹 누른 것들이 같이 움직임 · 움직이는 걸 다시 꾹 누르면 그것만 멈춤
+    { const r = await p.evaluate(async () => {
+        const box = $('pvBox'), mk = i => { const a = Object.assign(document.createElement('a'), { className: 'pv-card', href: '#lp' + i }), th = Object.assign(document.createElement('div'), { className: 'pv-th' }); th.dataset.pv = 'https://example.invalid/' + i + '.mp4'; a.append(th); box.append(a); return th; };
+        const rp = renderPreview; renderPreview = () => {};   // 시험 중엔 미리보기를 다시 그리지 않게
+        const ths = [0, 1, 2].map(mk), o = pvHold; pvHold = true; stopMotion();
+        const pm = playMotion; playMotion = list => { stopMotion(list); list.forEach(t => _mNow.add(t)); };   // 실제 영상 없이 목록만
+        const hold = async th => { ths.forEach(t => { if (!t.isConnected) box.append(t.parentNode); });   // 그 사이 미리보기를 다시 그렸으면
+           th.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); await new Promise(ok => setTimeout(ok, PV_HOLD_MS + 100)); th.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); };
+        await hold(ths[0]); await hold(ths[1]); await hold(ths[2]); const three = _mNow.size;
+        await hold(ths[1]); const after = [..._mNow].map(t => ths.indexOf(t)).sort().join();
+        playMotion = pm; renderPreview = rp; stopMotion(); ths.forEach(t => t.parentNode.remove()); pvHold = o; return { three, after }; });
+      check('👆 여러 개 꾹 → 같이 움직임 · 다시 꾹 → 그것만 멈춤', r.three === 3 && r.after === '0,2', JSON.stringify(r)); }
 
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
@@ -85,8 +98,10 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     { const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#pvModal .pvm-ctl .jump')]; const v = document.querySelector('#pvModal video'); v.currentTime = 5; bs.find(b => b.textContent === '30 ⏩').click(); const t = v.currentTime; return { names: bs.map(b => b.textContent).join(','), t: Math.round(t) }; });
       check('재생 창: ⏪30 ⏪10 10⏩ 30⏩ (30 ⏩ → 35초)', r.names.startsWith('⏪ 30,⏪ 10,10 ⏩,30 ⏩') && r.t === 35, JSON.stringify(r)); }
     check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
-    await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click()); await p.waitForTimeout(300);
-    check('비슷한 영상: 누르면 그 영상 재생 화면', await p.evaluate(() => pvNow !== 0 && document.querySelector('.pvm-title').textContent === pvList[pvNow].title));
+    await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click());
+    { const st = () => p.evaluate(() => ({ now: pvNow, t: (document.querySelector('.pvm-title') || {}).textContent, want: (pvList[pvNow] || {}).title }));
+      let r; for (let i = 0; i < 20; i++) { r = await st(); if (r.now !== 0 && r.t === r.want) break; await p.waitForTimeout(150); }
+      check('비슷한 영상: 누르면 그 영상 재생 화면', r.now !== 0 && r.t === r.want, r); }
     { const t = await p.evaluate(f => { pvList = [{ ...f[1], title: 'Mana Sakura STARS-185 test' }, ...f.slice(2)]; openPvModal(0); return [...document.querySelectorAll('#pvModal .sim-tab')].map(b => b.textContent).join('|'); }, fake);
       check('비슷한 영상: 품번·배우 영상이면 탭 (배우·시리즈·내 모음·이 결과)', /👩 사쿠라 마나.*🎬 STARS.*🗂 내 모음.*🔁 이 결과/.test(t), t); }
     { const r = await p.evaluate(async f => { const many = Array.from({ length: 20 }, (_, i) => ({ ...f[0], href: `https://www.xvideos.com/video${2000 + i}/many_${i}`, title: `Test wife creampie many ${i}` }));

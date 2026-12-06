@@ -567,14 +567,20 @@ function motionIO() {
   }, { threshold: [0, 0.7, 1] });
   return _mIO;
 }
-// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드만 움직임 (손 떼도 계속 · 다른 카드를 누르거나 화면 밖으로 나가면 멈춤)
+// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
 let _lpT = 0, _lpAt = null, _lpDone = 0;
 document.addEventListener('pointerdown', e => {
   clearTimeout(_lpT); _lpAt = null;
   const th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
   if (!th || !th.dataset.pv || e.button > 0) return;
   _lpAt = [e.clientX, e.clientY];
-  _lpT = setTimeout(() => { _lpDone = Date.now(); playMotion(th); try { navigator.vibrate && navigator.vibrate(15); } catch {} }, PV_HOLD_MS);
+  _lpT = setTimeout(() => {
+    _lpDone = Date.now();
+    // v23.0: 여러 개 — 꾹 누른 것들이 같이 움직임 (움직이는 걸 다시 꾹 누르면 그것만 멈춤 · 폰이 버벅이지 않게 최대 PV_HOLD_MAX개, 넘으면 먼저 누른 것부터 멈춤)
+    if (_mNow.has(th)) stopMotion([..._mNow].filter(t => t !== th));
+    else playMotion([...[..._mNow].filter(t => t.isConnected), th].slice(-PV_HOLD_MAX));
+    try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  }, PV_HOLD_MS);
 }, { passive: true });
 const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; };
 document.addEventListener('pointerup', _lpCancel, { passive: true });

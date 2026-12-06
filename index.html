@@ -3060,7 +3060,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '22.9', APP_DATE = '2026-12-06';
+const APP_VERSION = '23.0', APP_DATE = '2026-12-06';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3072,7 +3072,7 @@ let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false),
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
 let pvHold = store.get('ms.pvHold', true);   // v22.9: 👆 꾹 눌러야 움직임 (끄면 화면 가운데 줄이 저절로)
-const PV_HOLD_MS = 1000;
+const PV_HOLD_MS = 1000, PV_HOLD_MAX = 6;
 let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
 let codeTagWait = false;
 let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrailers = [], codeCensored = 0, pvShowCensored = false, decensorHid = 0, pvShowKw = '';
@@ -6565,14 +6565,20 @@ function motionIO() {
   }, { threshold: [0, 0.7, 1] });
   return _mIO;
 }
-// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드만 움직임 (손 떼도 계속 · 다른 카드를 누르거나 화면 밖으로 나가면 멈춤)
+// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
 let _lpT = 0, _lpAt = null, _lpDone = 0;
 document.addEventListener('pointerdown', e => {
   clearTimeout(_lpT); _lpAt = null;
   const th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
   if (!th || !th.dataset.pv || e.button > 0) return;
   _lpAt = [e.clientX, e.clientY];
-  _lpT = setTimeout(() => { _lpDone = Date.now(); playMotion(th); try { navigator.vibrate && navigator.vibrate(15); } catch {} }, PV_HOLD_MS);
+  _lpT = setTimeout(() => {
+    _lpDone = Date.now();
+    // v23.0: 여러 개 — 꾹 누른 것들이 같이 움직임 (움직이는 걸 다시 꾹 누르면 그것만 멈춤 · 폰이 버벅이지 않게 최대 PV_HOLD_MAX개, 넘으면 먼저 누른 것부터 멈춤)
+    if (_mNow.has(th)) stopMotion([..._mNow].filter(t => t !== th));
+    else playMotion([...[..._mNow].filter(t => t.isConnected), th].slice(-PV_HOLD_MAX));
+    try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  }, PV_HOLD_MS);
 }, { passive: true });
 const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; };
 document.addEventListener('pointerup', _lpCancel, { passive: true });
