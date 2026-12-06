@@ -524,6 +524,7 @@ function renderPreview0() {
   frow.append(
     ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
     ftog('🎞 움직이는 미리보기', pvMotion, v => { pvMotion = v; store.set('ms.pvMotion', v); if (!v) stopMotion(); }),
+    ...(pvMotion ? [ftog('👆 꾹 눌러야 움직임', pvHold, v => { pvHold = v; store.set('ms.pvHold', v); stopMotion(); })] : []),   // v22.9
     ftog('📱 가로로 돌리면 크게', pvRotate, v => { pvRotate = v; store.set('ms.pvRotate', v); }),
     ftog('📌 내려도 영상 위에', pvStick, v => { pvStick = v; store.set('ms.pvStick', v); const m = $('pvModal'); if (m) m.classList.toggle('stick', v); }),
     ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),

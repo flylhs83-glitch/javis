@@ -291,7 +291,8 @@
   .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
   .player video.own-video { width: 100%; height: 100%; background: #000; }
   .pvm-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-  .pv-card { text-decoration: none; color: var(--text); min-width: 0; }
+  .pv-card { text-decoration: none; color: var(--text); min-width: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* v22.9: 꾹 누르기에 폰 메뉴·글자 선택이 안 끼게 */
+  .pv-th.pv-moving .pv-play { opacity: 0; }
   .pv-th { position: relative; aspect-ratio: 16 / 9; background: #1b1b1b; border-radius: 8px; overflow: hidden; }
   .pv-th img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .2s; }
   .pv-box.blur .pv-th img { filter: blur(14px) brightness(.8); }

@@ -302,7 +302,8 @@
   .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
   .player video.own-video { width: 100%; height: 100%; background: #000; }
   .pvm-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-  .pv-card { text-decoration: none; color: var(--text); min-width: 0; }
+  .pv-card { text-decoration: none; color: var(--text); min-width: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* v22.9: 꾹 누르기에 폰 메뉴·글자 선택이 안 끼게 */
+  .pv-th.pv-moving .pv-play { opacity: 0; }
   .pv-th { position: relative; aspect-ratio: 16 / 9; background: #1b1b1b; border-radius: 8px; overflow: hidden; }
   .pv-th img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .2s; }
   .pv-box.blur .pv-th img { filter: blur(14px) brightness(.8); }
@@ -3059,7 +3060,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '22.8', APP_DATE = '2026-12-06';
+const APP_VERSION = '22.9', APP_DATE = '2026-12-06';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3070,6 +3071,8 @@ let pvJpAlt = [], pvJpAltKey = '';
 let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false), enOpen = store.get('ms.enOpen', false);
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
+let pvHold = store.get('ms.pvHold', true);   // v22.9: 👆 꾹 눌러야 움직임 (끄면 화면 가운데 줄이 저절로)
+const PV_HOLD_MS = 1000;
 let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
 let codeTagWait = false;
 let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrailers = [], codeCensored = 0, pvShowCensored = false, decensorHid = 0, pvShowKw = '';
@@ -6508,9 +6511,7 @@ let pvList = [];          // 지금 화면에 보이는 카드 순서 (이전/�
 let pvListMain = null;    // v22.0: 검색 결과에서 만든 목록일 때만 (끝에서 ▶ → 다음 쪽 불러오기)
 let pvNow = -1;
 /* ───────── 🎞 움직이는 미리보기 (v12.0) ─────────
-   사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 카드 하나만 소리 없이 반복 재생 */
-let _mIO = null, _mNow = null, _mTimer = 0;
-const _mVis = new Map();
+   사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 줄(v22.9) 또는 꾹 누른 카드만 소리 없이 반복 재생 */
 // v22.7: YouPorn·RedTube·Tube8 미리보기는 그 사이트에서 온 요청(Referer)이어야 줌 (아니면 410) → 우리 서버 중계로 (서버 5.0부터 있는 기능)
 //   v22.7(서버 7.9): Pornhub ew.phncdn(410·404)·XGroovy 미리보기(403)도 같은 문제
 const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.)rdtcdn\.com$/i, 'https://www.redtube.com/'], [/(?:^|\.)t8cdn\.com$/i, 'https://www.tube8.com/'],
@@ -6521,31 +6522,65 @@ function pvSrc(u) {
   const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
   return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;
 }
-function stopMotion() { if (_mNow) { const v = _mNow.querySelector('video.pv-motion'); if (v) v.remove(); _mNow = null; } }
-function playMotion(th) {
-  if (_mNow === th) return;
-  stopMotion();
-  if (!pvMotion || !th.isConnected || !th.dataset.pv) return;
-  const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
-  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-  v.addEventListener('error', () => { v.remove(); delete th.dataset.pv; });
-  v.src = pvSrc(th.dataset.pv);
-  th.appendChild(v); _mNow = th;
-  v.play().catch(() => {});
+let _mIO = null, _mTimer = 0;
+const _mNow = new Set(), _mVis = new Map();
+// v22.9: 여러 장 동시에 (자동: 화면 가운데 줄 전체 — 전에는 왼쪽 카드만 움직였음 · 꾹 누르기: 누른 카드 하나)
+function stopMotion(keep) {
+  for (const th of [..._mNow]) {
+    if (keep && keep.includes(th)) continue;
+    const v = th.querySelector('video.pv-motion'); if (v) v.remove();
+    th.classList.remove('pv-moving'); _mNow.delete(th);
+  }
+}
+function playMotion(ths) {
+  ths = [].concat(ths).filter(th => th && th.isConnected && th.dataset.pv);
+  stopMotion(ths);
+  if (!pvMotion) return;
+  for (const th of ths) {
+    if (_mNow.has(th)) continue;
+    const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
+    v.src = pvSrc(th.dataset.pv);
+    th.appendChild(v); th.classList.add('pv-moving'); _mNow.add(th);
+    v.play().catch(() => {});
+  }
 }
 function motionIO() {
   if (_mIO) return _mIO;
   _mIO = new IntersectionObserver(es => {
-    for (const e of es) { if (e.isIntersecting && e.intersectionRatio >= 0.7) _mVis.set(e.target, e.boundingClientRect.top); else _mVis.delete(e.target); }
+    for (const e of es) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.7) _mVis.set(e.target, 1); else _mVis.delete(e.target);
+      if (!e.isIntersecting && _mNow.has(e.target)) stopMotion([..._mNow].filter(t => t !== e.target));   // 화면 밖으로 나가면 멈춤
+    }
+    if (pvHold) return;   // 👆 꾹 누르기 모드: 저절로 틀지 않음
     clearTimeout(_mTimer);
-    _mTimer = setTimeout(() => {   // 화면 가운데에 가장 가까운 카드
-      const mid = innerHeight / 2; let best = null, bd = 1e9;
-      for (const [th] of _mVis) { if (!th.isConnected) { _mVis.delete(th); continue; } const r = th.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = th; } }
-      if (best) playMotion(best); else stopMotion();
+    _mTimer = setTimeout(() => {   // 화면 가운데에 가장 가까운 줄 (그 줄 카드 전부)
+      const mid = innerHeight / 2; let bt = null, bd = 1e9;
+      const vis = [..._mVis.keys()].filter(th => th.isConnected || (_mVis.delete(th), false));
+      for (const th of vis) { const r = th.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; bt = r.top; } }
+      const row = bt === null ? [] : vis.filter(th => Math.abs(th.getBoundingClientRect().top - bt) < 12);
+      if (row.length) playMotion(row); else stopMotion();
     }, 450);
   }, { threshold: [0, 0.7, 1] });
   return _mIO;
 }
+// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드만 움직임 (손 떼도 계속 · 다른 카드를 누르거나 화면 밖으로 나가면 멈춤)
+let _lpT = 0, _lpAt = null, _lpDone = 0;
+document.addEventListener('pointerdown', e => {
+  clearTimeout(_lpT); _lpAt = null;
+  const th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
+  if (!th || !th.dataset.pv || e.button > 0) return;
+  _lpAt = [e.clientX, e.clientY];
+  _lpT = setTimeout(() => { _lpDone = Date.now(); playMotion(th); try { navigator.vibrate && navigator.vibrate(15); } catch {} }, PV_HOLD_MS);
+}, { passive: true });
+const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; };
+document.addEventListener('pointerup', _lpCancel, { passive: true });
+document.addEventListener('pointercancel', _lpCancel, { passive: true });
+document.addEventListener('pointermove', e => { if (_lpAt && Math.hypot(e.clientX - _lpAt[0], e.clientY - _lpAt[1]) > 12) _lpCancel(); }, { passive: true });
+// 꾹 누른 뒤 손을 뗄 때 생기는 '누름'은 재생 창을 열지 않음 · 폰의 길게 누르기 메뉴(링크 복사 등)도 안 뜨게
+document.addEventListener('click', e => { if (Date.now() - _lpDone < 700 && e.target.closest && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
+document.addEventListener('contextmenu', e => { if (pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th')) e.preventDefault(); });
 function markSeen(href) {
   seenMap[href] = Date.now();
   const keys = Object.keys(seenMap);
@@ -7175,6 +7210,7 @@ function renderPreview0() {
   frow.append(
     ftog('흐리게', pvBlur, v => { pvBlur = v; store.set('ms.pvBlur', v); }),
     ftog('🎞 움직이는 미리보기', pvMotion, v => { pvMotion = v; store.set('ms.pvMotion', v); if (!v) stopMotion(); }),
+    ...(pvMotion ? [ftog('👆 꾹 눌러야 움직임', pvHold, v => { pvHold = v; store.set('ms.pvHold', v); stopMotion(); })] : []),   // v22.9
     ftog('📱 가로로 돌리면 크게', pvRotate, v => { pvRotate = v; store.set('ms.pvRotate', v); }),
     ftog('📌 내려도 영상 위에', pvStick, v => { pvStick = v; store.set('ms.pvStick', v); const m = $('pvModal'); if (m) m.classList.toggle('stick', v); }),
     ftog('소설 제외', pvNoStory, v => { pvNoStory = v; store.set('ms.pvNoStory', v); }),

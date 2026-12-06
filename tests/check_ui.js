@@ -62,6 +62,21 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         srvVer = '7.7'; const b = pvSrc('https://ew.phncdn.com/v/2_fb.mp4'); srvVer = o; return { a, b }; });
       check('미리보기 중계: Referer 필요한 곳만 (옛 서버는 7.9 것 그대로)', r.a[0].startsWith('/vproxy?') && r.a[0].includes('youporn') && r.a[1].includes('pornhub') && r.a[2] === 'https://kw.phncdn.com/v/3_fb.mp4' && r.a[3].includes('xgroovy') && r.a[4].startsWith('https://thumb') && r.b === 'https://ew.phncdn.com/v/2_fb.mp4', JSON.stringify(r)); }
 
+    // v22.9: 👆 꾹 누르기 — 1초 누르면 그 카드만 움직임 · 그 뒤 '누름'은 재생 창을 안 엶
+    { const r = await p.evaluate(async () => {
+        const box = $('pvBox'), a = Object.assign(document.createElement('a'), { className: 'pv-card', href: '#lp-test' }), th = Object.assign(document.createElement('div'), { className: 'pv-th' });
+        th.dataset.pv = 'https://example.invalid/p.mp4'; a.append(th); box.append(a); const o = pvHold; pvHold = true;
+        const pm = playMotion; let got = null; playMotion = x => { got = x; };   // 실제 영상 대신 누가 불렸는지만
+        th.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }));
+        const early = got;
+        await new Promise(ok => setTimeout(ok, PV_HOLD_MS + 150));
+        playMotion = pm; const moving = got === th && early === null;
+        th.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        if (!a.isConnected) box.append(a);   // 그 사이 미리보기를 다시 그렸으면 (시험용 카드라)
+        const ev = new MouseEvent('click', { bubbles: true, cancelable: true }); th.dispatchEvent(ev);
+        stopMotion(); a.remove(); pvHold = o; return { moving, blocked: ev.defaultPrevented }; });
+      check('👆 꾹 누르면 그 카드만 움직임 · 손 뗀 누름은 재생 창 안 엶', r.moving && r.blocked, JSON.stringify(r)); }
+
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));
