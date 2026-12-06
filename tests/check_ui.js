@@ -48,10 +48,13 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         return { n, names: [...document.querySelectorAll('#regionBar button small')].map(x => x.textContent).join(',') }; });
       check('🔍 버튼 = Enter 검색 · 지역 버튼 이름', r.n === 1 && r.names === '전체,한국,일본,중화권,동남아,라틴,동유럽', JSON.stringify(r)); }
 
-    // v22.4: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 카드 하나
-    { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('abcd-123', false); const a = missavCard('MIDV-402'), b = missavCard('ABCD-123'), c = missavCard('FC2-1234567');
-        return { a: a && a.href.endsWith('/midv-402') && a.pv === 'https://d.surrit.com/midv-402/preview.mp4' && a.site === 'MissAV', b, c }; });
-      check('MissAV 품번 카드 (있으면 · 없으면 안 만듦)', r.a === true && r.b === null && r.c === null, JSON.stringify(r)); }
+    // v22.4·22.5: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 정식판·무수정 유출판 카드 (노모 켜면 무수정 먼저)
+    { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('midv-402-uncensored-leak', true); _msvHas.set('midv-402-english-subtitle', false);
+        ['abcd-123', 'abcd-123-uncensored-leak', 'abcd-123-english-subtitle'].forEach(k => _msvHas.set(k, false));
+        const n0 = $('nomo').checked; $('nomo').checked = true; const on = missavCards('MIDV-402').map(c => c.msv + '|' + c.href.split('/').pop() + '|' + !!c.pv);
+        $('nomo').checked = false; $('leakOn').checked = false; const off = missavCards('MIDV-402').map(c => c.msv); $('nomo').checked = n0;
+        return { on, off, none: missavCards('ABCD-123').length, fc2: missavCards('FC2-1234567').length, keys: ['SSIS-1', 'ssis001', 'IPX-0177', 'MD-0001'].map(msvKey).join() }; });
+      check('MissAV 품번 카드: 정식판·무수정 유출판 (노모 켜면 무수정 먼저 · 없으면 안 만듦)', r.on.join() === '-uncensored-leak|midv-402-uncensored-leak|true,main|midv-402|true' && r.off.join() === 'main,-uncensored-leak' && r.none === 0 && r.fc2 === 0 && r.keys === 'ssis-001,ssis-001,ipx-177,', JSON.stringify(r)); }
 
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);

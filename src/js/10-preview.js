@@ -332,11 +332,9 @@ function previewData() {
         ok.sort((x, y) => rank(x) - rank(y));
         cards.length = 0; cards.push(...ok);
       }
-      // v22.4: MissAV는 Cloudflare라 서버가 목록을 못 읽음 → MissAV 미리보기 서버(표지)로 그 품번이 있는지 확인해서 카드 하나
-      for (const k of codesNow) {
-        const m = missavCard(k);
-        if (m && !cards.some(c => c.href === m.href || (c.site === 'MissAV' && codeRe(k) && codeRe(k).test(c.title + ' ' + c.href)))) { cards.unshift(m); if (codeMiss) codeMiss--; }
-      }
+      // v22.4: MissAV는 Cloudflare라 서버가 목록을 못 읽음 → MissAV 미리보기 서버(표지)로 그 품번이 있는지 확인해서 카드 (v22.5: 무수정 유출판·영어 자막판까지)
+      { const add = codesNow.flatMap(missavCards).filter(m => !cards.some(c => c.href === m.href));
+        if (add.length) { cards.unshift(...add); codeMiss = Math.max(0, codeMiss - add.length); } }
     }
   }
   if (!trendActive() && wantDecensor() && !pvShowCensored) {   // v14.2: '모자이크 제거' → AI 제거본만
@@ -415,22 +413,33 @@ function uncPreviewData() {
 /* v21.7: 일본 작품 품번이 보이면 (v21.8: 다른 사이트는 제목에 대문자 품번이 있을 때만) 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
 const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
 const _javSite = new Map();
-const _msvHas = new Map();   // 품번 → true(있음) · false(없음) · undefined(확인 중)
-function missavCard(code) {
-  const s = ALL_SITES.find(x => x.name === 'MissAV');
-  if (!s || isHidden(s) || !/^[a-z]{2,6}-\d{2,5}$/i.test(code) || classifyCode(code, '').cn) return null;
-  const k = code.toLowerCase().replace(/-0+(\d{3,})$/, '-$1');
-  if (!_msvHas.has(k)) {
-    _msvHas.set(k, undefined);
+const _msvHas = new Map(), _msvWait = new Map();   // 'midv-402-uncensored-leak' → true(있음) · false(없음) / 확인 중이면 약속
+function msvProbe(k) {   // MissAV 표지 서버(Cloudflare 없음)에 그 작품 표지가 있는지
+  if (!_msvWait.has(k)) _msvWait.set(k, _msvHas.has(k) ? Promise.resolve(_msvHas.get(k)) : new Promise(ok => {
     const im = new Image(); im.referrerPolicy = 'no-referrer';
-    im.onload = () => { _msvHas.set(k, true); pvSig = ''; renderPreview(); };
-    im.onerror = () => _msvHas.set(k, false);
+    im.onload = () => { _msvHas.set(k, true); ok(true); };
+    im.onerror = () => { _msvHas.set(k, false); ok(false); };
     im.src = `https://fourhoi.com/${k}/cover-t.jpg`;
+  }));
+  return _msvWait.get(k);
+}
+// v22.5: 정식판 · 🔓 무수정 유출판 · 영어 자막판 (MissAV 주소 뒤에 붙는 말)
+const MSV_KINDS = [['', ''], ['-uncensored-leak', '🔓 무수정 유출 [Uncensored Leaked]'], ['-english-subtitle', '영어 자막 [English Subtitle]']];
+const msvKey = code => /^[a-z]{2,6}-?\d{1,5}$/i.test(code) && !classifyCode(code, '').cn ? code.toLowerCase().replace(/^([a-z]+)-?0*(\d+)$/, (_, a, n) => a + '-' + n.padStart(3, '0')) : '';   // SSIS-1·SSIS1 → ssis-001 · IPX-0177 → ipx-177
+function missavCards(code) {
+  const s = ALL_SITES.find(x => x.name === 'MissAV'), k = msvKey(code);
+  if (!s || isHidden(s) || !k) return [];
+  const it = typeof codeItem === 'function' ? codeItem(k) : null, name = (it && (it.title || it.memo)) || '';
+  const out = [];
+  for (const [suf, tag] of MSV_KINDS) {
+    const key = k + suf;
+    if (!_msvHas.has(key)) { msvProbe(key).then(y => { if (y) { pvSig = ''; renderPreview(); } }); continue; }
+    if (_msvHas.get(key) !== true) continue;
+    out.push({ href: baseOf(s) + '/' + key, title: [k.toUpperCase(), tag, name, '· MissAV'].filter(Boolean).join(' '),
+      site: 'MissAV', label: 'MissAV', sites: ['MissAV'], alts: [], pv: `https://d.surrit.com/${key}/preview.mp4`, thumb: `https://fourhoi.com/${key}/cover-t.jpg`, dur: '', msv: suf || 'main' });
   }
-  if (_msvHas.get(k) !== true) return null;
-  const it = typeof codeItem === 'function' ? codeItem(k) : null;
-  return { href: baseOf(s) + '/' + k, title: `${k.toUpperCase()} ${(it && (it.title || it.memo)) || ''} · MissAV에 있음 (무수정판은 사이트에서)`.replace(/\s+·/, ' ·'),
-    site: 'MissAV', label: 'MissAV', sites: ['MissAV'], alts: [], pv: `https://d.surrit.com/${k}/preview.mp4`, thumb: `https://fourhoi.com/${k}/cover-t.jpg`, dur: '' };
+  if ($('nomo').checked || $('leakOn').checked) out.sort((x, y) => (y.msv === '-uncensored-leak') - (x.msv === '-uncensored-leak'));   // 노모·유출 켜면 무수정판 먼저
+  return out;
 }
 function javFill(c) {
   if (c.pv && c.thumb) return c;

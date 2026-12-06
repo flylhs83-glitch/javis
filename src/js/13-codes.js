@@ -185,6 +185,7 @@ setTimeout(async () => {
   const todo = waitCodes.filter(x => !x.found).slice(0, 6), jav = altJav().slice(0, 4);
   for (const w of todo) {
     const re = codeRe(w.code); if (!re) continue;
+    if (msvKey(w.code) && !isHidden(ALL_SITES.find(x => x.name === 'MissAV') || {}) && await msvProbe(msvKey(w.code))) { w.found = Date.now(); continue; }   // v22.5: MissAV(Cloudflare)도 표지 서버로
     for (const s of jav) {
       try { const r = await fetch('/check?u=' + encodeURIComponent(siteHref(s, w.code, w.code, false))).then(x => x.json());
         if ((r.items || []).some(i => re.test((i.orig || '') + ' ' + i.title + ' ' + i.href))) { w.found = Date.now(); break; } } catch {}
