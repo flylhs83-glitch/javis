@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.8'
+SERVER_VERSION = '7.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1787,7 +1787,7 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
     return loc if loc.startswith('https://') else None
 _EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
 _XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy)\.com$')   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
 _src_cache = OrderedDict()
 
 

@@ -516,6 +516,16 @@ let pvNow = -1;
    사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 카드 하나만 소리 없이 반복 재생 */
 let _mIO = null, _mNow = null, _mTimer = 0;
 const _mVis = new Map();
+// v22.7: YouPorn·RedTube·Tube8 미리보기는 그 사이트에서 온 요청(Referer)이어야 줌 (아니면 410) → 우리 서버 중계로 (서버 5.0부터 있는 기능)
+//   v22.7(서버 7.9): Pornhub ew.phncdn(410·404)·XGroovy 미리보기(403)도 같은 문제
+const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.)rdtcdn\.com$/i, 'https://www.redtube.com/'], [/(?:^|\.)t8cdn\.com$/i, 'https://www.tube8.com/'],
+  [/^ew\.phncdn\.com$/i, 'https://www.pornhub.com/', '7.9'], [/^preview\.xgroovy\.com$/i, 'https://www.xgroovy.com/', '7.9']];
+function pvSrc(u) {
+  if (!RES_OK) return u;
+  let h = ''; try { h = new URL(u).hostname; } catch { return u; }
+  const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
+  return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;
+}
 function stopMotion() { if (_mNow) { const v = _mNow.querySelector('video.pv-motion'); if (v) v.remove(); _mNow = null; } }
 function playMotion(th) {
   if (_mNow === th) return;
@@ -524,7 +534,7 @@ function playMotion(th) {
   const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
   v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
   v.addEventListener('error', () => { v.remove(); delete th.dataset.pv; });
-  v.src = th.dataset.pv;
+  v.src = pvSrc(th.dataset.pv);
   th.appendChild(v); _mNow = th;
   v.play().catch(() => {});
 }

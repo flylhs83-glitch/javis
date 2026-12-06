@@ -155,6 +155,7 @@ finally:
     S.fetch = _f
 eq('myfans 속보: 카드·미리보기 · 줄뿐인 제목은 태그로', [(x['title'], x['href'], x['pv']) for x in fs['items']],
    [('素人 · ハメ撮り', 'https://fans-sokuhou.com/v/1/', 'https://video.twimg.com/a/1.mp4'), ('本編 & 予告', 'https://fans-sokuhou.com/v/2/', 'https://video.twimg.com/a/2.mp4')])
+eq('미리보기 중계 허락: Pornhub·XGroovy', [bool(S.vproxy_ok(h)) for h in ('ew.phncdn.com', 'preview.xgroovy.com', 'ev-ph.ypncdn.com', 'evil.example.com')], [True, True, True, False])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

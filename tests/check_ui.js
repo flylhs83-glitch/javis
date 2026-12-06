@@ -56,6 +56,12 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         return { on, off, none: missavCards('ABCD-123').length, fc2: missavCards('FC2-1234567').length, keys: ['SSIS-1', 'ssis001', 'IPX-0177', 'MD-0001'].map(msvKey).join() }; });
       check('MissAV 품번 카드: 정식판·무수정 유출판 (노모 켜면 무수정 먼저 · 없으면 안 만듦)', r.on.join() === '-uncensored-leak|midv-402-uncensored-leak|true,main|midv-402|true' && r.off.join() === 'main,-uncensored-leak' && r.none === 0 && r.fc2 === 0 && r.keys === 'ssis-001,ssis-001,ipx-177,', JSON.stringify(r)); }
 
+    // v22.7: YouPorn·RedTube·Tube8·Pornhub(ew)·XGroovy 미리보기는 서버 중계 (Referer 없으면 410·404·403)
+    { const r = await p.evaluate(() => { const o = srvVer; srvVer = '7.9';
+        const a = ['https://ev-ph.ypncdn.com/v/1_fb.mp4?x=1', 'https://ew.phncdn.com/v/2_fb.mp4', 'https://kw.phncdn.com/v/3_fb.mp4', 'https://preview.xgroovy.com/v/4.mp4', 'https://thumb-cdn77.xvideos-cdn.com/5/preview.mp4'].map(pvSrc);
+        srvVer = '7.7'; const b = pvSrc('https://ew.phncdn.com/v/2_fb.mp4'); srvVer = o; return { a, b }; });
+      check('미리보기 중계: Referer 필요한 곳만 (옛 서버는 7.9 것 그대로)', r.a[0].startsWith('/vproxy?') && r.a[0].includes('youporn') && r.a[1].includes('pornhub') && r.a[2] === 'https://kw.phncdn.com/v/3_fb.mp4' && r.a[3].includes('xgroovy') && r.a[4].startsWith('https://thumb') && r.b === 'https://ew.phncdn.com/v/2_fb.mp4', JSON.stringify(r)); }
+
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));
