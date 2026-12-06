@@ -48,6 +48,11 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         return { n, names: [...document.querySelectorAll('#regionBar button small')].map(x => x.textContent).join(',') }; });
       check('🔍 버튼 = Enter 검색 · 지역 버튼 이름', r.n === 1 && r.names === '전체,한국,일본,중화권,동남아,라틴,동유럽', JSON.stringify(r)); }
 
+    // v22.4: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 카드 하나
+    { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('abcd-123', false); const a = missavCard('MIDV-402'), b = missavCard('ABCD-123'), c = missavCard('FC2-1234567');
+        return { a: a && a.href.endsWith('/midv-402') && a.pv === 'https://d.surrit.com/midv-402/preview.mp4' && a.site === 'MissAV', b, c }; });
+      check('MissAV 품번 카드 (있으면 · 없으면 안 만듦)', r.a === true && r.b === null && r.c === null, JSON.stringify(r)); }
+
     // ── 재생 화면 ──
     await p.evaluate(f => { pvList = f; openPvModal(0); }, fake);
     check('재생 화면: 우리 플레이어로 열림', await waitPlay('#pvModal video'));

@@ -332,6 +332,11 @@ function previewData() {
         ok.sort((x, y) => rank(x) - rank(y));
         cards.length = 0; cards.push(...ok);
       }
+      // v22.4: MissAV는 Cloudflare라 서버가 목록을 못 읽음 → MissAV 미리보기 서버(표지)로 그 품번이 있는지 확인해서 카드 하나
+      for (const k of codesNow) {
+        const m = missavCard(k);
+        if (m && !cards.some(c => c.href === m.href || (c.site === 'MissAV' && codeRe(k) && codeRe(k).test(c.title + ' ' + c.href)))) { cards.unshift(m); if (codeMiss) codeMiss--; }
+      }
     }
   }
   if (!trendActive() && wantDecensor() && !pvShowCensored) {   // v14.2: '모자이크 제거' → AI 제거본만
@@ -410,6 +415,23 @@ function uncPreviewData() {
 /* v21.7: 일본 작품 품번이 보이면 (v21.8: 다른 사이트는 제목에 대문자 품번이 있을 때만) 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
 const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
 const _javSite = new Map();
+const _msvHas = new Map();   // 품번 → true(있음) · false(없음) · undefined(확인 중)
+function missavCard(code) {
+  const s = ALL_SITES.find(x => x.name === 'MissAV');
+  if (!s || isHidden(s) || !/^[a-z]{2,6}-\d{2,5}$/i.test(code) || classifyCode(code, '').cn) return null;
+  const k = code.toLowerCase().replace(/-0+(\d{3,})$/, '-$1');
+  if (!_msvHas.has(k)) {
+    _msvHas.set(k, undefined);
+    const im = new Image(); im.referrerPolicy = 'no-referrer';
+    im.onload = () => { _msvHas.set(k, true); pvSig = ''; renderPreview(); };
+    im.onerror = () => _msvHas.set(k, false);
+    im.src = `https://fourhoi.com/${k}/cover-t.jpg`;
+  }
+  if (_msvHas.get(k) !== true) return null;
+  const it = typeof codeItem === 'function' ? codeItem(k) : null;
+  return { href: baseOf(s) + '/' + k, title: `${k.toUpperCase()} ${(it && (it.title || it.memo)) || ''} · MissAV에 있음 (무수정판은 사이트에서)`.replace(/\s+·/, ' ·'),
+    site: 'MissAV', label: 'MissAV', sites: ['MissAV'], alts: [], pv: `https://d.surrit.com/${k}/preview.mp4`, thumb: `https://fourhoi.com/${k}/cover-t.jpg`, dur: '' };
+}
 function javFill(c) {
   if (c.pv && c.thumb) return c;
   if (!_javSite.has(c.site)) { const s = ALL_SITES.find(x => x.name === c.site); _javSite.set(c.site, !!s && (s.lang === 'ja' || JAV_FILL_SITE.test(s.name))); }
