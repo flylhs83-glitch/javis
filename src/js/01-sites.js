@@ -80,6 +80,8 @@ const SITES = {
     { name: 'JavGG', lazy: true, code: '{base}/?s={code}', mirrors: ['https://javgg.net'], search: '{base}/?s={q}' },   // 영어 제목 · 영어 자막
     { name: 'SexTB', code: '{base}/search/{code}', mirrors: ['https://sextb.net'] },   // 품번 전용
     { name: 'JavCosmos', lang: 'ja', noCheck: true, trendHome: true, code: '{base}/en/search?q={code}', home: '/en', mirrors: ['https://javcosmos.com'], search: '{base}/en/search?q={q}' },   // v20.3 사용자 요청 · 작품 목록+재생·중국어 자막 · 품번 검색 정확 · 일본어 배우 이름 → 배우 페이지 (영어 이름은 안 됨) · 자동 접속 확인(Cloudflare)이 있어 서버가 결과를 못 읽음 → 결과 확인·미리보기 없이 버튼만 (noCheck)
+    { name: 'myfans 속보', lang: 'ja', trendHome: true, home: '/ranking/', mirrors: ['https://fans-sokuhou.com'], search: '{base}/genres/{q}/' },   // v22.6 사용자 요청 · myfans 크리에이터 본인이 X에 올린 홍보 영상 (장르로 찾음 · 앱 안 재생)
+    { name: 'VJAV', mirrors: ['https://vjav.com'], search: '{base}/search/{q}/' },   // v22.6 사용자 요청 · TXXX 계열 일본 (영어 검색)
     { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },
     { name: 'Avple', linkOnly: true, mirrors: ['https://avple.tv'] },   // v22.3 사용자 요청 · 중국어 자막 JAV · Cloudflare라 서버가 못 읽음 → 연결만
     { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
@@ -183,6 +185,8 @@ const SITES = {
     { name: 'TXXX',      mirrors: ['https://txxx.com'],   // v9.8: www.txxx.com은 넘겨줄 때 검색어를 두 번 붙임 (실측)
           search: '{base}/search/?s={q}' },
     { name: 'HClips',    mirrors: ['https://hclips.com'],       search: '{base}/search/{q}/' },
+    { name: 'PornTube', linkOnly: true, mirrors: ['https://www.porntube.com'] },   // v22.6 사용자 요청 · 4tube 계열 · 검색이 성인 확인 화면으로 넘어가서 연결만
+    { name: 'Upornia',   mirrors: ['https://upornia.com'],      search: '{base}/search/{q}/' },   // v22.6 사용자 요청 · TXXX 계열 (서버 7.8부터 미리보기·앱 안 재생)
     { name: 'LuxureTV',  mirrors: ['https://luxuretv.com'],     search: '{base}/searchgate.php?q={q}' },   // v10.0 · 유럽 일반 사이트 · 검색 실측 35
     // v10.2 (나라별 상위 사이트 다시 확인 · 실제 검색창으로 찾은 검색 주소 · 첫 화면에 거르는 말 없음 · 실측)
     { name: 'FPO',       mirrors: ['https://www.fpo.xxx'],      search: '{base}/search/{q}/' },   // 독일·스페인·이탈리아·중남미 상위 · 24
@@ -214,6 +218,7 @@ const ALL_SITES = Object.values(SITES).flat();
 /* ───────── 사이트 설명 (버튼 아래 한 줄) ───────── */
 const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
+  'myfans 속보': '일본 · myfans 크리에이터 본인 홍보 영상 · 장르 검색 · 앱 안 재생',
   'Avple': '🔗 연결만 · 중국어 자막 JAV · 첫 화면만 열림',
   '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
   'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
@@ -234,7 +239,7 @@ const SITE_DESC = {
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
   'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
-  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'PornTrex': '고화질 풀영상',
+  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상',
   'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };

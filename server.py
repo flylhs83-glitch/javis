@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.7'
+SERVER_VERSION = '7.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -819,7 +819,15 @@ def fetch_pooled(url, headers):
 _old_hosts = set()   # 연결 재사용을 거절(403 등)하는 사이트 → 이후 계속 예전 방식
 
 
+_IRI_SAFE = ":/?&=%#+,;@!$()*~-._[]'"
+
+
+def _iri(u):   # 7.8: 주소에 일본어·한글이 그대로 있으면 %로 (전에는 ascii 오류로 그 사이트 실패)
+    return u if u.isascii() else urllib.parse.quote(u, safe=_IRI_SAFE)
+
+
 def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    url = _iri(url)
     host = urllib.parse.urlsplit(url).hostname or ''
     if host in _old_hosts:
         return fetch_old(url, lang)
@@ -848,6 +856,7 @@ def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
 
 
 def fetch_old(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    url = _iri(url)
     req = urllib.request.Request(url, headers={
         'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'})
@@ -893,7 +902,7 @@ def judge_reddit(url):
 
 
 # 3.0: TXXX·HClips·HotMovs — 화면을 자바스크립트로 그려서 HTML엔 영상이 없음. 사이트가 쓰는 목록 주소(JSON)로 받음
-TXXX_NET = ('txxx.com', 'hclips.com', 'hotmovs.com')
+TXXX_NET = ('txxx.com', 'hclips.com', 'hotmovs.com', 'upornia.com', 'vjav.com')   # 7.8: Upornia·VJAV (같은 API)
 
 
 def txxx_query(u):
@@ -997,6 +1006,30 @@ def judge_redgifs(url):
 MADOU_SKIP = re.compile(r'高校|校园|校園|学园|學園|学生|學生|女高|班主任|课堂|教室', re.I)
 
 
+_FS_ITEM = re.compile(r'<div class="item"([^>]*)>\s*<a class="th" href="([^"]+)" title="([^"]*)"[^>]*>\s*<img src="([^"]+)"', re.S)
+
+
+def judge_fanssoku(url):   # 7.8: myfans 속보 — 크리에이터 본인이 X에 올린 홍보 영상 · 카드마다 mp4가 있음 (미리보기 = 그 영상)
+    code, page, final = fetch(url, 'ja,en;q=0.8')
+    if code != 200:
+        return None
+    items = []
+    for attrs, href, title, thumb in _FS_ITEM.findall(page):
+        mp4 = re.search(r'data-mp4="(https://video\.twimg\.com/[^"]+)"', attrs)
+        tags = (re.search(r'data-tags="([^"]*)"', attrs) or [None, ''])[1]
+        t = H.unescape(title).strip()
+        if not re.search(r'[\w\u3040-\u9fff]', t):   # 제목이 ――― 같은 줄뿐이면 태그로
+            t = ' · '.join(tags.split('|')[:5])
+        it = {'href': urljoin(final, href), 'title': t or 'myfans', 'thumb': H.unescape(thumb)}
+        if mp4:
+            it['pv'] = H.unescape(mp4.group(1))
+        items.append(it)
+    if not items:
+        return None
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -1063,6 +1096,13 @@ def judge(url, lang=None):
     if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'madou.club':
         try:
             r = judge_madou(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'fans-sokuhou.com':
+        try:
+            r = judge_fanssoku(url)
         except Exception:
             r = None
         if r:
@@ -1612,11 +1652,12 @@ SRC_RULES = [
     # 5.9: YouJizz(화질 목록) · PornOne(<source>) · KVS 계열(get_file → 쿠키가 있어야 진짜 파일 주소로 넘겨줌 → 서버가 풀어 줌)
     (re.compile(r'(?:^|\.)youjizz\.com$'), [('yj', re.compile(r'"filename"\s*:\s*"(//(?![^"]*/_hls/)[^"]+?-\d+-(\d+)-\d+-h264\.mp4[^"]*)"'))]),   # _hls(조각 방식)는 빼고 mp4만
     (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
-    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)$'), [('txxx', None)]),
+    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com|upornia\.com|vjav\.com)$'), [('txxx', None)]),
     # 6.1: 페이지에 파일 주소가 그대로 있는 곳 (pg = 서버 중계 · hls = 바로) · 실측으로 뺀 곳: JavDock(10초 맛보기만) · AV01(조각 막힘)
     (re.compile(r'(?:^|\.)porndroids\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.porndroids\.com/[^"]+?\.mp4[^"]*)"'))]),   # 6.2
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
     (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
@@ -2075,6 +2116,8 @@ class Handler(SimpleHTTPRequestHandler):
         if sp.scheme != 'https' or not vproxy_ok((sp.hostname or '').lower()) or not re.match(r'^https://[a-z0-9.-]+/$', ref):
             self.send_error(403); return
         hdr = {'User-Agent': UA, 'Referer': ref}
+        if (sp.hostname or '').lower().endswith('twimg.com'):   # 7.8: X 영상 서버는 남의 Referer가 붙으면 403 (myfans 속보)
+            hdr.pop('Referer')
         if self.headers.get('Range'):
             hdr['Range'] = self.headers['Range']
         try:

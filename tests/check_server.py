@@ -144,6 +144,17 @@ try:
 finally:
     S.fetch = _f; S._src_cache.clear()
 eq("KoreanPornMovie: 제목의 ' (&#039;) 풀어서", urllib.parse.parse_qs(urllib.parse.urlsplit(ks.get('src', '')).query).get('u'), ["https://koreanporn.stream/Mom%27s%20Friend%2010%20(2026).mp4"])
+eq('일본어 주소는 %로', S._iri('https://fans-sokuhou.com/genres/人妻/'), 'https://fans-sokuhou.com/genres/%E4%BA%BA%E5%A6%BB/')
+eq('Upornia·VJAV는 TXXX 계열', ('upornia.com' in S.TXXX_NET, 'vjav.com' in S.TXXX_NET), (True, True))
+FS = ('<div class="item" data-id="1" data-tags="素人|ハメ撮り" data-mp4="https://video.twimg.com/a/1.mp4"><a class="th" href="/v/1/" title="――――" style="x"><img src="https://pbs.twimg.com/t/1.jpg" alt=""></a></div>'
+      '<div class="item" data-id="2" data-tags="人妻" data-mp4="https://video.twimg.com/a/2.mp4"><a class="th" href="/v/2/" title="本編 &amp; 予告" style="x"><img src="https://pbs.twimg.com/t/2.jpg" alt=""></a></div>')
+S.fetch = lambda u, *a: (200, FS, 'https://fans-sokuhou.com/')
+try:
+    fs = S.judge_fanssoku('https://fans-sokuhou.com/')
+finally:
+    S.fetch = _f
+eq('myfans 속보: 카드·미리보기 · 줄뿐인 제목은 태그로', [(x['title'], x['href'], x['pv']) for x in fs['items']],
+   [('素人 · ハメ撮り', 'https://fans-sokuhou.com/v/1/', 'https://video.twimg.com/a/1.mp4'), ('本編 & 予告', 'https://fans-sokuhou.com/v/2/', 'https://video.twimg.com/a/2.mp4')])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

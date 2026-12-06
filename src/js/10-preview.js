@@ -182,7 +182,7 @@ const PAGE_RULES = {
   const qpage = (u, n) => setQ(u, 'page', n), qfrom = (u, n) => setQ(u, 'from', n), fromV = (u, n) => setQ(u, 'from_videos', n);
   const wp = (u, n) => addPath(u, `page/${n}/`);
   const wpSearch = (u, n) => { const x = new URL(u); return `${x.origin}/search/${encodeURIComponent(x.searchParams.get('s') || '')}/page/${n}/`; };   // ?s= → /search/말/page/2/
-  for (const k of ['YouPorn', 'RedTube', 'TKTube', 'Javtiful', 'JavTrailers', 'nJAV', 'AV01', '123AV', 'TaiAV', 'Tube8', 'Thumbzilla', 'HotMovs', 'TXXX', 'HClips', 'PornDroids']) PAGE_RULES[k] = qpage;
+  for (const k of ['YouPorn', 'RedTube', 'TKTube', 'Javtiful', 'JavTrailers', 'nJAV', 'AV01', '123AV', 'TaiAV', 'Tube8', 'Thumbzilla', 'HotMovs', 'TXXX', 'HClips', 'Upornia', 'VJAV', 'PornDroids']) PAGE_RULES[k] = qpage;
   for (const k of ['JavGiga', 'JavGG', 'Roshy', 'WatchFree', 'JavXXX', 'TwistedAsian', 'Pornuj', 'XGroovy', 'KoreanPornMovie']) PAGE_RULES[k] = wp;
   for (const k of ['CNNAmador', 'ZBPorn', 'SexVid']) PAGE_RULES[k] = qfrom;
   for (const k of ['XAsiat', 'Yaeby', 'FPO', 'Amaporn', 'SoloPornoItaliani', 'Segavideo', 'ItPornIt']) PAGE_RULES[k] = fromV;
