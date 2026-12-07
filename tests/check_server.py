@@ -168,6 +168,20 @@ eq('Fyptt: 영상 창 안의 mp4를 서버 중계', urllib.parse.parse_qs(urllib
 R34 = '<a class="th" href="/video/1/a/" title="Test one"><div data-preview="/get_file/1/1_preview.mp4/"><img class="thumb rd-lz" src="data:image/gif;base64,R0" data-rd-src="https://rule34video.com/contents/1/1.jpg"></div></a>'
 p_ = S.P('https://rule34video.com/search/x/'); p_.feed(R34); it = p_.items['https://rule34video.com/video/1/a/']
 eq('Rule34Video: 나중에 그려지는 썸네일·미리보기', (it['thumb'], it['pv']), ('https://rule34video.com/contents/1/1.jpg', 'https://rule34video.com/get_file/1/1_preview.mp4/'))
+# 8.2: 📷 캡처로 찾기 — Yandex 결과 페이지에서 품번(가장 많이 나온 것)·페이지
+class _R:
+    def __init__(self, b): self.b = b
+    def read(self, *a): return self.b
+YP = ('<div class="CbirSites-ItemTitle"><a href="https://a.example/1?utm_medium=x" aria-label="NGOD-135 中 文 MIDV-402 x" class="L">NGOD-135 中 文 字 幕</a></div>'
+      + ''.join(f'<div class="CbirSites-ItemTitle"><a href="https://b.example/{i}" aria-label="MIDV-402 t" class="L">MIDV-402 Teacher {i}</a></div>' for i in range(3)))
+_uo = S.urllib.request.urlopen
+S.urllib.request.urlopen = lambda req, timeout=0: _R(b'{"blocks":[{"params":{"cbirId":"1/abc"}}]}' if req.data else YP.encode())
+try:
+    ri = S.rimg_search(b'x')
+finally:
+    S.urllib.request.urlopen = _uo
+eq('📷 캡처로 찾기: 품번·페이지 (1순위 품번 페이지 먼저 · 한자 띄어쓰기 붙임)', (ri['codes'], ri['hits'][0]['host'], ri['hits'][-1]['title'], ri['hits'][-1]['href']),
+   (['MIDV-402'], 'b.example', 'NGOD-135 中文字幕', 'https://a.example/1'))
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

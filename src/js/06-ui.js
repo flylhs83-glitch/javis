@@ -505,6 +505,47 @@ $('keyword').addEventListener('keydown', e => {
 // v22.2: 🔍 버튼 — 키보드 Enter와 똑같이 (처음 쓰는 사람이 Enter를 모를 때)
 $('goBtn').addEventListener('pointerdown', e => e.preventDefault());   // 키보드가 먼저 닫혀 화면이 튀지 않게
 $('goBtn').addEventListener('click', () => $('keyword').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+// v23.3: 📷 캡처로 찾기 — 사진을 줄여서 서버로 → 서버가 Yandex 이미지 검색 → 품번 버튼(누르면 검색) · 같은 사진이 있는 페이지
+var SRV82 = false;
+$('rimgBtn').addEventListener('click', () => { $('rimgFile').value = ''; $('rimgFile').click(); });
+$('rimgFile').addEventListener('change', async () => {
+  const f = $('rimgFile').files[0], box = $('rimgBox');
+  if (!f) return;
+  box.hidden = false; box.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📷 사진으로 찾는 중… (사진은 Yandex 이미지 검색으로 보내져요)' }));
+  let r;
+  try {
+    const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const cv = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+    r = await (await fetch('/rimg', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })).json();
+  } catch { r = { ok: false, why: 'err' }; }
+  renderRimg(r);
+});
+function renderRimg(r) {
+  const box = $('rimgBox'), el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x || '' });
+  const close = Object.assign(el('button', 'rimg-x', '✕'), { type: 'button', title: '닫기' });
+  close.addEventListener('click', () => { box.hidden = true; box.replaceChildren(); });
+  const head = el('div', 'rimg-head'); head.append(el('b', '', '📷 사진으로 찾은 것'), close);
+  const out = [head];
+  if (!r || !r.ok) out.push(el('div', 'hint', r && r.why === 'captcha' ? '이미지 검색이 잠시 막혔어요. 조금 뒤에 다시 해 보세요.' : '찾지 못했어요. 영상 화면이 크게 나온 캡처일수록 잘 찾아요.'));
+  else {
+    if (r.codes.length) {
+      const row = el('div', 'rimg-codes');
+      r.codes.forEach((c, i) => { const b = Object.assign(el('button', i ? 'secondary' : '', '🗂 ' + c + ' 검색'), { type: 'button' });
+        b.addEventListener('click', () => { $('keyword').value = c; box.hidden = true; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
+        row.append(b); });
+      out.push(row);
+    } else out.push(el('div', 'hint', '품번은 못 찾았어요. 아래 페이지 제목을 참고하세요.'));
+    if (r.hits.length) {
+      const ul = el('div', 'rimg-hits');
+      r.hits.slice(0, 8).forEach(h => { const a = Object.assign(el('a', 'rimg-hit'), { href: h.href, target: '_blank', rel: 'noopener noreferrer' });
+        a.append(el('span', 'rimg-t', h.title), el('small', '', h.host)); ul.append(a); });
+      out.push(ul);
+    }
+  }
+  box.replaceChildren(...out); box.hidden = false;
+}
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
 function doSearch() {
   clearTimeout(liveTimer); convert();

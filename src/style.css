@@ -778,3 +778,13 @@
   /* v19.7: 🔌 서버 꺼짐 안내 */
   .srv-down { position: sticky; top: 0; z-index: 9500; padding: 10px 12px; background: #7a1c1c; color: #fff; font-size: 14px; line-height: 1.4; }
   .srv-down button { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 0; background: #fff; color: #7a1c1c; font-weight: 700; }
+
+/* v23.3: 📷 캡처로 찾기 */
+.rimg-box { margin-top: 8px; padding: 10px; border: 1px solid var(--line, #3334); border-radius: 10px; }
+.rimg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rimg-x { background: none; border: none; font-size: 16px; padding: 2px 8px; color: inherit; }
+.rimg-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rimg-hits { display: flex; flex-direction: column; gap: 4px; }
+.rimg-hit { display: flex; flex-direction: column; text-decoration: none; color: inherit; padding: 4px 0; border-bottom: 1px solid #8882; }
+.rimg-hit .rimg-t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rimg-hit small { opacity: .6; font-size: 11px; }

@@ -1030,6 +1030,44 @@ def judge_fanssoku(url):   # 7.8: myfans 속보 — 크리에이터 본인이 X�
     return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 8.2: 📷 캡처로 찾기 — 사진을 Yandex 이미지 검색에 올려 같은 사진이 있는 페이지를 받음 → 품번(가장 많이 나온 것)·페이지 제목
+RIMG_MAX = 3_000_000
+_RIMG_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+_RIMG_ITEM = re.compile(r'<div class="CbirSites-ItemTitle"><a href="([^"]+)"[^>]*?aria-label="([^"]*)"[^>]*>(.*?)</a>', re.S)
+_RIMG_CODE = re.compile(r'\b(FC2-?PPV-?\d{5,8}|[A-Z]{2,6}-\d{2,5})\b')
+_CJK_SP = re.compile(r'(?<=[　-鿿＀-￯]) (?=[　-鿿＀-￯])')
+
+
+def rimg_search(img):
+    b = '----jarvis' + os.urandom(8).hex()
+    body = (f'--{b}\r\nContent-Disposition: form-data; name="upfile"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + img + f'\r\n--{b}--\r\n'.encode()
+    req = urllib.request.Request('https://yandex.com/images/search?rpt=imageview&format=json&request=' + urllib.parse.quote('{"blocks":[{"block":"b-page_type_search-by-image__link"}]}'),
+                                 data=body, headers={'User-Agent': _RIMG_UA, 'Content-Type': 'multipart/form-data; boundary=' + b})
+    d = json.loads(urllib.request.urlopen(req, timeout=25).read())
+    cid = (((d.get('blocks') or [{}])[0] or {}).get('params') or {}).get('cbirId')
+    if not cid:
+        return {'ok': False, 'why': 'upload'}
+    req = urllib.request.Request('https://yandex.com/images/search?rpt=imageview&cbir_page=sites&cbir_id=' + urllib.parse.quote(cid, safe=''), headers={'User-Agent': _RIMG_UA, 'Accept-Language': 'en,ko;q=0.8'})
+    page = urllib.request.urlopen(req, timeout=25).read(BODY_MAX).decode('utf-8', 'replace')
+    if 'captcha' in page[:5000].lower() and 'CbirSites' not in page:
+        return {'ok': False, 'why': 'captcha'}
+    hits, count = [], {}
+    for href, label, title in _RIMG_ITEM.findall(page):
+        t = _CJK_SP.sub('', re.sub(r'\s+', ' ', H.unescape(re.sub(r'<[^>]+>', '', title)))).strip()
+        lab = _CJK_SP.sub('', H.unescape(label))
+        if HIDE_TITLE.search(t) or KO_SKIP_MINOR.search(t):
+            continue
+        u = re.sub(r'[?&]utm_[^&]*', '', H.unescape(href)).rstrip('?&')
+        for i, c in enumerate(dict.fromkeys(m.upper().replace('FC2PPV', 'FC2-PPV') for m in _RIMG_CODE.findall(t + ' ' + lab.upper()))):
+            count[c] = count.get(c, 0) + (2 if i == 0 else 1)   # 제목 맨 앞 품번에 무게
+        hits.append({'title': t[:140], 'href': u, 'host': (urlsplit(u).hostname or '').removeprefix('www.')})
+    top = max(count.values(), default=0)
+    codes = [c for c, n in sorted(count.items(), key=lambda x: -x[1]) if n >= max(2, top / 3)][:5]   # 가장 많이 나온 품번과 비슷하게 나온 것만
+    if codes:   # 1순위 품번이 들어 있는 페이지를 먼저
+        hits.sort(key=lambda h: codes[0] not in h['title'].upper())
+    return {'ok': True, 'codes': codes, 'hits': hits[:20]}
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -1959,9 +1997,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlsplit(self.path)
-        if p.path not in ('/apply-update', '/backup') or not self.host_ok_local() or not self.headers.get('Origin'):
+        if p.path not in ('/apply-update', '/backup', '/rimg') or not self.host_ok_local() or not self.headers.get('Origin'):
             self.send_error(403)
             return
+        if p.path == '/rimg':   # 8.2: 📷 캡처로 찾기
+            n = int(self.headers.get('Content-Length') or 0)
+            if not 0 < n <= RIMG_MAX or not (self.headers.get('Content-Type') or '').startswith('image/'):
+                self.send_error(400)
+                return
+            try:
+                res = rimg_search(self.rfile.read(n))
+            except Exception as e:
+                res = {'ok': False, 'why': 'err', 'err': str(e)[:100]}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
         if p.path == '/backup':   # 5.3: 📦 자동 백업 저장
             n = int(self.headers.get('Content-Length') or 0)
             if not 0 < n <= BACKUP_MAX or 'json' not in (self.headers.get('Content-Type') or ''):

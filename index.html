@@ -789,6 +789,16 @@
   /* v19.7: 🔌 서버 꺼짐 안내 */
   .srv-down { position: sticky; top: 0; z-index: 9500; padding: 10px 12px; background: #7a1c1c; color: #fff; font-size: 14px; line-height: 1.4; }
   .srv-down button { margin-left: 6px; padding: 4px 10px; border-radius: 8px; border: 0; background: #fff; color: #7a1c1c; font-weight: 700; }
+
+/* v23.3: 📷 캡처로 찾기 */
+.rimg-box { margin-top: 8px; padding: 10px; border: 1px solid var(--line, #3334); border-radius: 10px; }
+.rimg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rimg-x { background: none; border: none; font-size: 16px; padding: 2px 8px; color: inherit; }
+.rimg-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rimg-hits { display: flex; flex-direction: column; gap: 4px; }
+.rimg-hit { display: flex; flex-direction: column; text-decoration: none; color: inherit; padding: 4px 0; border-bottom: 1px solid #8882; }
+.rimg-hit .rimg-t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rimg-hit small { opacity: .6; font-size: 11px; }
 </style>
 </head>
 <body>
@@ -804,9 +814,12 @@
     </div>
     <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
     <button id="dictToggle" type="button" class="secondary dict-toggle icon-btn" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
+    <button id="rimgBtn" type="button" class="secondary icon-btn" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
+    <input id="rimgFile" type="file" accept="image/*" hidden>
     <button id="micBtn" type="button" class="secondary mic-btn" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
   </div>
   <div id="micMsg" class="hint"></div>
+  <div id="rimgBox" class="rimg-box" hidden></div>
 </div>
 <div id="kwChips" class="sheet-kw kw-row" hidden></div>
 <div id="suggest" class="suggest"></div>
@@ -4712,6 +4725,47 @@ $('keyword').addEventListener('keydown', e => {
 // v22.2: 🔍 버튼 — 키보드 Enter와 똑같이 (처음 쓰는 사람이 Enter를 모를 때)
 $('goBtn').addEventListener('pointerdown', e => e.preventDefault());   // 키보드가 먼저 닫혀 화면이 튀지 않게
 $('goBtn').addEventListener('click', () => $('keyword').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+// v23.3: 📷 캡처로 찾기 — 사진을 줄여서 서버로 → 서버가 Yandex 이미지 검색 → 품번 버튼(누르면 검색) · 같은 사진이 있는 페이지
+var SRV82 = false;
+$('rimgBtn').addEventListener('click', () => { $('rimgFile').value = ''; $('rimgFile').click(); });
+$('rimgFile').addEventListener('change', async () => {
+  const f = $('rimgFile').files[0], box = $('rimgBox');
+  if (!f) return;
+  box.hidden = false; box.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📷 사진으로 찾는 중… (사진은 Yandex 이미지 검색으로 보내져요)' }));
+  let r;
+  try {
+    const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const cv = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+    r = await (await fetch('/rimg', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })).json();
+  } catch { r = { ok: false, why: 'err' }; }
+  renderRimg(r);
+});
+function renderRimg(r) {
+  const box = $('rimgBox'), el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x || '' });
+  const close = Object.assign(el('button', 'rimg-x', '✕'), { type: 'button', title: '닫기' });
+  close.addEventListener('click', () => { box.hidden = true; box.replaceChildren(); });
+  const head = el('div', 'rimg-head'); head.append(el('b', '', '📷 사진으로 찾은 것'), close);
+  const out = [head];
+  if (!r || !r.ok) out.push(el('div', 'hint', r && r.why === 'captcha' ? '이미지 검색이 잠시 막혔어요. 조금 뒤에 다시 해 보세요.' : '찾지 못했어요. 영상 화면이 크게 나온 캡처일수록 잘 찾아요.'));
+  else {
+    if (r.codes.length) {
+      const row = el('div', 'rimg-codes');
+      r.codes.forEach((c, i) => { const b = Object.assign(el('button', i ? 'secondary' : '', '🗂 ' + c + ' 검색'), { type: 'button' });
+        b.addEventListener('click', () => { $('keyword').value = c; box.hidden = true; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
+        row.append(b); });
+      out.push(row);
+    } else out.push(el('div', 'hint', '품번은 못 찾았어요. 아래 페이지 제목을 참고하세요.'));
+    if (r.hits.length) {
+      const ul = el('div', 'rimg-hits');
+      r.hits.slice(0, 8).forEach(h => { const a = Object.assign(el('a', 'rimg-hit'), { href: h.href, target: '_blank', rel: 'noopener noreferrer' });
+        a.append(el('span', 'rimg-t', h.title), el('small', '', h.host)); ul.append(a); });
+      out.push(ul);
+    }
+  }
+  box.replaceChildren(...out); box.hidden = false;
+}
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
 function doSearch() {
   clearTimeout(liveTimer); convert();
@@ -7345,7 +7399,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '8.1';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '8.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -7354,7 +7408,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

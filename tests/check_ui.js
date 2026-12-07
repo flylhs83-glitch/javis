@@ -38,6 +38,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       const a = +m[1], e = m[2] ? +m[2] : W.length - 1;
       x.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${W.length}` }, body: W.subarray(a, e + 1) });
     });
+    await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
     await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
     await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
@@ -47,6 +48,15 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     { const r = await p.evaluate(() => { let n = 0; const o = window.doSearch; window.doSearch = () => n++; $('keyword').value = 'test'; $('goBtn').click(); window.doSearch = o; $('keyword').value = '';
         return { n, names: [...document.querySelectorAll('#regionBar button small')].map(x => x.textContent).join(',') }; });
       check('🔍 버튼 = Enter 검색 · 지역 버튼 이름', r.n === 1 && r.names === '전체,한국,일본,중화권,동남아,라틴,동유럽', JSON.stringify(r)); }
+
+    // v23.3: 📷 캡처로 찾기 — 사진 고르면 서버 결과로 품번 버튼 · 누르면 그 품번 검색
+    { const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64');
+      const shown = await p.evaluate(() => !$('rimgBtn').hidden);
+      await p.setInputFiles('#rimgFile', { name: 'a.png', mimeType: 'image/png', buffer: png });
+      await p.waitForSelector('#rimgBox .rimg-codes button', { timeout: 5000 }).catch(() => {});
+      const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#rimgBox .rimg-codes button')]; const n = bs.map(b => b.textContent).join(','), hits = document.querySelectorAll('#rimgBox .rimg-hit').length;
+        const o = window.doSearch; let q = ''; window.doSearch = () => { q = $('keyword').value; }; if (bs[0]) bs[0].click(); window.doSearch = o; $('keyword').value = ''; return { n, hits, q }; });
+      check('📷 캡처로 찾기: 품번 버튼 → 그 품번 검색', shown && r.n === '🗂 MIDV-402 검색,🗂 NGOD-135 검색' && r.hits === 1 && r.q === 'MIDV-402', JSON.stringify({ shown, ...r })); }
 
     // v22.4·22.5: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 정식판·무수정 유출판 카드 (노모 켜면 무수정 먼저)
     { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('midv-402-uncensored-leak', true); _msvHas.set('midv-402-english-subtitle', false);
