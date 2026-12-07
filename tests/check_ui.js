@@ -39,6 +39,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       x.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${W.length}` }, body: W.subarray(a, e + 1) });
     });
     await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
+    await p.route(/\/meta\?c=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify(/MIDV-402/.test(x.request().url()) ? { ok: true, code: 'MIDV-402', title: 't', date: '2023-07-04', mins: 120, maker: 'ムーディーズ', label: 'MOODYZ DIVA', series: '', director: 'D', acts: [{ ja: '宮下玲奈', en: 'Lena Miyashita' }], tags: ['女教師'], cover: '' } : { ok: false }) }));
     await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
     await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
@@ -107,6 +108,14 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('재생 화면: 조작 줄·장면·비슷한 영상·더보기 순서', /player pvm-ctl .*pvm-scenes pvm-row pvm-sim pvm-more/.test(order), order);
     { const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#pvModal .pvm-ctl .jump')]; const v = document.querySelector('#pvModal video'); v.currentTime = 5; bs.find(b => b.textContent === '30 ⏩').click(); const t = v.currentTime; return { names: bs.map(b => b.textContent).join(','), t: Math.round(t) }; });
       check('재생 창: ⏪30 ⏪10 10⏩ 30⏩ (30 ⏩ → 35초)', r.names.startsWith('⏪ 30,⏪ 10,10 ⏩,30 ⏩') && r.t === 35, JSON.stringify(r)); }
+    // v23.3: 🎞 품번 정보 — 제목에 품번 있으면 배우·출시일 · 배우 누르면 그 이름 검색
+    { const r = await p.evaluate(async f => { const keep = pvList; pvList = [{ ...f[0], title: 'MIDV-402 teacher test' }, f[1]]; openPvModal(0);
+        for (let i = 0; i < 30 && document.querySelector('#pvModal .pvm-info')?.hidden !== false; i++) await new Promise(ok => setTimeout(ok, 100));
+        const b = document.querySelector('#pvModal .pvm-info-row button'), h = (document.querySelector('#pvModal .pvm-info-h') || {}).textContent;
+        const o = window.doSearch, oc = window.closePvModal; let q = ''; window.doSearch = () => { q = $('keyword').value; }; window.closePvModal = () => {}; if (b) b.click(); window.doSearch = o; window.closePvModal = oc; $('keyword').value = '';
+        const none = (pvList = [{ ...f[0], title: 'no code here' }], openPvModal(0), !document.querySelector('#pvModal .pvm-info'));
+        pvList = keep; openPvModal(0); return { h, q, none }; }, fake);
+      check('🎞 품번 정보: 배우·출시일 · 배우 누르면 검색 · 품번 없으면 안 보임', /MIDV-402.*2023-07-04.*120분/.test(r.h || '') && r.q === '宮下玲奈' && r.none, JSON.stringify(r)); }
     check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
     await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click());
     { const st = () => p.evaluate(() => ({ now: pvNow, t: (document.querySelector('.pvm-title') || {}).textContent, want: (pvList[pvNow] || {}).title }));

@@ -182,6 +182,17 @@ finally:
     S.urllib.request.urlopen = _uo
 eq('📷 캡처로 찾기: 품번·페이지 (1순위 품번 페이지 먼저 · 한자 띄어쓰기 붙임)', (ri['codes'], ri['hits'][0]['host'], ri['hits'][-1]['title'], ri['hits'][-1]['href']),
    (['MIDV-402'], 'b.example', 'NGOD-135 中文字幕', 'https://a.example/1'))
+# 8.2: 🎞 품번 정보 (r18.dev) · 美少女 장르는 성인 장르라 괜찮음 · 盗撮은 안 보여 줌
+R18 = {'dvd_id=abc-123/json': '{"content_id":"abc123"}', 'combined=abc123/json': json.dumps({'dvd_id': 'ABC-123', 'title_ja': 'テスト', 'release_date': '2024-01-02', 'runtime_mins': 120, 'maker_name_ja': 'M', 'label_name_ja': 'L',
+       'actresses': [{'name_kanji': '花子', 'name_romaji': 'Hanako'}], 'categories': [{'name_ja': '美少女'}, {'name_ja': '巨乳'}]}),
+       'dvd_id=abc-124/json': '{"content_id":"abc124"}', 'combined=abc124/json': json.dumps({'dvd_id': 'ABC-124', 'title_ja': 'x', 'categories': [{'name_ja': '盗撮・のぞき'}]})}
+S.fetch = lambda u, *a: (200, R18.get(u.split('/-/')[1], ''), u) if u.split('/-/')[1] in R18 else (404, '', u)
+try:
+    S._meta_cache.clear(); mt = [S.meta_of(c) for c in ('ABC-123', 'abc-124', 'XYZ-100', 'FC2-PPV-1')]
+finally:
+    S.fetch = _f; S._meta_cache.clear()
+eq('🎞 품번 정보', [(m.get('ok'), m.get('why'), m.get('acts'), m.get('tags'), m.get('date')) for m in mt],
+   [(True, None, [{'ja': '花子', 'en': 'Hanako'}], ['美少女', '巨乳'], '2024-01-02'), (False, 'hidden', None, None, None), (False, 'none', None, None, None), (False, 'code', None, None, None)])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

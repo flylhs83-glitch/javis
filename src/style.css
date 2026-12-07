@@ -788,3 +788,10 @@
 .rimg-hit { display: flex; flex-direction: column; text-decoration: none; color: inherit; padding: 4px 0; border-bottom: 1px solid #8882; }
 .rimg-hit .rimg-t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rimg-hit small { opacity: .6; font-size: 11px; }
+
+/* v23.3: 🎞 품번 정보 */
+.pvm-info { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #8881; font-size: 13px; }
+.pvm-info-h { margin-bottom: 6px; } .pvm-info-h span { opacity: .75; }
+.pvm-info-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pvm-info-row button { padding: 4px 10px; font-size: 13px; }
+.pvm-info-sub { opacity: .75; font-size: 12px; margin-top: 2px; }

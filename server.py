@@ -1068,6 +1068,45 @@ def rimg_search(img):
     return {'ok': True, 'codes': codes, 'hits': hits[:20]}
 
 
+# 8.2: 🎞 품번 정보 — r18.dev(FANZA 공식 정보를 모아 둔 곳)의 공개 JSON: 배우·출시일·길이·제작사·레이블·시리즈·감독·장르
+_R18 = 'https://r18.dev/videos/vod/movies/detail/-/'
+_meta_cache = OrderedDict()
+
+
+def _r18(path):
+    code, body, _ = fetch(_R18 + path, 'en-US,en;q=0.9')
+    return json.loads(body) if code == 200 and body.lstrip().startswith('{') else None
+
+
+def meta_of(code):
+    code = (code or '').strip().lower()
+    if not re.fullmatch(r'[a-z0-9]{2,8}-\d{2,6}', code):
+        return {'ok': False, 'why': 'code'}
+    hit = _meta_cache.get(code)
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    a = _r18('dvd_id=' + code + '/json')
+    d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
+    if not d:
+        out = {'ok': False, 'why': 'none'}
+    else:
+        cats = [c.get('name_ja') or c.get('name_en') or '' for c in d.get('categories') or []]
+        if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in ((y or '').replace('美少女', '') for y in [d.get('title_ja'), d.get('title_en')] + cats)):   # 美少女 = '예쁜 여자' 장르 이름 (성인 배우)
+            out = {'ok': False, 'why': 'hidden'}
+        else:
+            out = {'ok': True, 'code': (d.get('dvd_id') or code).upper(), 'title': d.get('title_ja') or d.get('title_en') or '',
+                   'date': d.get('release_date') or '', 'mins': d.get('runtime_mins') or 0,
+                   'maker': d.get('maker_name_ja') or d.get('maker_name_en') or '', 'label': d.get('label_name_ja') or d.get('label_name_en') or '',
+                   'series': d.get('series_name_ja') or d.get('series_name_en') or '',
+                   'director': ' · '.join(x.get('name_kanji') or x.get('name_romaji') or '' for x in d.get('directors') or []),
+                   'acts': [{'ja': x.get('name_kanji') or '', 'en': x.get('name_romaji') or ''} for x in d.get('actresses') or []][:8],
+                   'tags': [x for x in cats if x][:12], 'cover': d.get('jacket_thumb_url') or ''}
+    _meta_cache[code] = (time.time(), out)
+    while len(_meta_cache) > 2000:
+        _meta_cache.popitem(last=False)
+    return out
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -2121,6 +2160,8 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/tags':   # 4.9: 🏷 영상 태그
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
+        if p.path == '/meta':   # 8.2: 🎞 품번 정보
+            return self.send_bytes('application/json', json.dumps(meta_of((urllib.parse.parse_qs(p.query).get('c') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_src(u)).encode())

@@ -799,6 +799,13 @@
 .rimg-hit { display: flex; flex-direction: column; text-decoration: none; color: inherit; padding: 4px 0; border-bottom: 1px solid #8882; }
 .rimg-hit .rimg-t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rimg-hit small { opacity: .6; font-size: 11px; }
+
+/* v23.3: 🎞 품번 정보 */
+.pvm-info { margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: #8881; font-size: 13px; }
+.pvm-info-h { margin-bottom: 6px; } .pvm-info-h span { opacity: .75; }
+.pvm-info-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pvm-info-row button { padding: 4px 10px; font-size: 13px; }
+.pvm-info-sub { opacity: .75; font-size: 12px; margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -6988,8 +6995,33 @@ function openPvModal(idx) {
   more.open = store.get('ms.pvMore', false);
   more.addEventListener('toggle', () => store.set('ms.pvMore', more.open));
   more.append(Object.assign(document.createElement('summary'), { textContent: '⋯ 더보기 (작은 화면 · 소리로 찾기 · 태그 · 비슷한 거 · 사이트)' }), pipBox, sndRow, playerExtras(c, nav), site);
-  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, ...[cosmosLink(c.title)].filter(Boolean), similarBox(idx), more,
+  m.replaceChildren(bar, pl, ...(ctl ? [ctl] : []), timeRow, scenes, row, ...[metaBox(c), cosmosLink(c.title)].filter(Boolean), similarBox(idx), more,
     Object.assign(document.createElement('p'), { className: 'hint', textContent: '🔊 휴대폰은 음소거로 시작해요. 플레이어의 스피커를 눌러 소리를 켜세요. 재생이 안 되면 위 링크로 사이트에서 여세요.' }));
+}
+// v23.3: 🎞 품번 정보 — 제목에 품번이 있으면 서버(r18.dev)에서 배우·출시일·길이·제작사·시리즈·장르를 받아 보여 줌 · 배우·시리즈는 누르면 그 말로 검색
+const _metaGot = new Map();
+function metaBox(c) {
+  const code = SRV82 && findCodes(String(c.title || '')).find(x => /^[a-z0-9]{2,8}-\d{2,6}$/i.test(x));
+  if (!code) return null;
+  const box = Object.assign(document.createElement('div'), { className: 'pvm-info', hidden: true });
+  const el = (t, cl, x) => Object.assign(document.createElement(t), { className: cl || '', textContent: x || '' });
+  const find = w => { closePvModal(); $('keyword').value = w; $('keyword').dispatchEvent(new Event('input')); doSearch(); };
+  const draw = r => {
+    if (!r || !r.ok) return;
+    const head = el('div', 'pvm-info-h'); head.append(el('b', '', '🎞 ' + r.code), ' ', el('span', '', [r.date, r.mins ? r.mins + '분' : '', r.maker, r.label !== r.maker ? r.label : ''].filter(Boolean).join(' · ')));
+    const out = [head];
+    if (r.acts.length) { const row = el('div', 'pvm-info-row'); row.append('👩 ');
+      r.acts.forEach(a => { const nm = (a.ja || a.en).replace(/[（(].*$/, '').trim(), b = Object.assign(el('button', 'secondary', nm + (a.en && a.ja ? ' · ' + a.en : '')), { type: 'button', title: nm + ' 검색' }); b.addEventListener('click', () => find(nm)); row.append(b); });
+      out.push(row); }
+    if (r.series) { const b = Object.assign(el('button', 'secondary', '📚 ' + r.series), { type: 'button', title: '시리즈 검색' }); b.addEventListener('click', () => find(r.series)); const row = el('div', 'pvm-info-row'); row.append(b); out.push(row); }
+    if (r.director) out.push(el('div', 'pvm-info-sub', '🎥 ' + r.director));
+    if (r.tags.length) out.push(el('div', 'pvm-info-sub', '🏷 ' + r.tags.join(' · ')));
+    box.replaceChildren(...out); box.hidden = false;
+  };
+  const k = code.toUpperCase();
+  if (_metaGot.has(k)) draw(_metaGot.get(k));
+  else fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(r => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, r); draw(r); }).catch(() => {});
+  return box;
 }
 /* v19.9: 🔁 비슷한 영상 — 재생 화면 아래에 지금 결과 중 닮은 영상 카드 (배우 같음 3 · 사전 말 2 · 일본어 말 2 · 태그 1점)
    바로 뜨게 이미 받은 결과에서만 고름 · 앱 안에서 재생되는 것 먼저 · 누르면 그 영상으로 · 닮은 게 적으면 나머지 결과로 채움 */
