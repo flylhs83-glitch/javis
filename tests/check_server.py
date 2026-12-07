@@ -7,7 +7,7 @@
 품번 모음 합치기 · 한글 설명 건너뛰는 제목 · 🔧 검색 주소 고치기(가짜 성공 거르기) · 영상 주소 요청 제한.
 거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
 """
-import urllib.parse, importlib.util
+import time, urllib.parse, importlib.util
 import json
 import os
 import sys
@@ -168,6 +168,18 @@ eq('Fyptt: 영상 창 안의 mp4를 서버 중계', urllib.parse.parse_qs(urllib
 R34 = '<a class="th" href="/video/1/a/" title="Test one"><div data-preview="/get_file/1/1_preview.mp4/"><img class="thumb rd-lz" src="data:image/gif;base64,R0" data-rd-src="https://rule34video.com/contents/1/1.jpg"></div></a>'
 p_ = S.P('https://rule34video.com/search/x/'); p_.feed(R34); it = p_.items['https://rule34video.com/video/1/a/']
 eq('Rule34Video: 나중에 그려지는 썸네일·미리보기', (it['thumb'], it['pv']), ('https://rule34video.com/contents/1/1.jpg', 'https://rule34video.com/get_file/1/1_preview.mp4/'))
+# 8.1: 라이브 캠 — SinParty 분류 맞춤 · CAM4 모르는 태그(기본 목록 그대로)는 결과 없음
+S._sp_cats.update(at=time.time(), cats={'asian': 'asian', 'bigtits': 'bigtits', 'mature': 'mature'})
+eq('SinParty 분류 맞춤', [S.sp_category(x) for x in ('Asian', 'big-boobs', 'milf', 'xyz', 'teen')], ['asian', 'bigtits', 'mature', None, None])
+_jh = S.judge_html
+CAMS = {'/female': ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], '/female/xyz': ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], '/female/asian': ['k', 'l', 'm', 'n', 'a', 'b']}
+S.judge_html = lambda u, lang=None: {'st': 'yes', 'items': [{'href': h} for h in CAMS[urllib.parse.urlsplit(u).path]]}
+try:
+    S._cam4_base['at'] = 0
+    cm = (S.judge_cam4('https://www.cam4.com/female/asian')['st'], S.judge_cam4('https://www.cam4.com/female/xyz')['st'])
+finally:
+    S.judge_html = _jh; S._cam4_base['at'] = 0
+eq('CAM4: 모르는 태그는 결과 없음', cm, ('yes', 'no'))
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

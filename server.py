@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.0'
+SERVER_VERSION = '8.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1030,6 +1030,71 @@ def judge_fanssoku(url):   # 7.8: myfans 속보 — 크리에이터 본인이 X�
     return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 8.0: 라이브 캠 — SinParty(공개 목록 API · 분류로 찾음) · CAM4(태그 주소 · 모르는 말이면 기본 목록이 그대로 나와서 '결과 없음'으로)
+_SP_API = 'https://api.sinparty.com/v2/web/live-cams/'
+_sp_cats = {'at': 0, 'cats': {}}
+
+
+def _sp_json(u):
+    code, body, _ = fetch(u, 'en-US,en;q=0.9')
+    return json.loads(body) if code == 200 and body.lstrip().startswith('{') else None
+
+
+def sp_category(q):
+    if time.time() - _sp_cats['at'] > 86400:
+        d = _sp_json(_SP_API + 'list/filters') or {}
+        cats = ((d.get('data') or {}).get('filters') or {}).get('category', {}).get('girls') or []
+        if cats:
+            _sp_cats['cats'] = {re.sub(r'[^a-z0-9]', '', c.lower()): c for c in cats if c != 'teen'}   # 18~19세 분류는 안 씀
+            _sp_cats['at'] = time.time()
+    k = re.sub(r'[^a-z0-9]', '', q.lower())
+    al = {'bigboobs': 'bigtits', 'boobs': 'bigtits', 'hugeboobs': 'hugetits', 'smallboobs': 'smalltits', 'milf': 'mature', 'kpop': 'kpop', 'korean': 'kpop', 'japanese': 'asian', 'chinese': 'asian', 'thai': 'asian', 'cosplay': 'anime'}
+    return _sp_cats['cats'].get(k) or _sp_cats['cats'].get(al.get(k, '')) or _sp_cats['cats'].get(k.rstrip('s'))
+
+
+def judge_sinparty(url):
+    sp = urlsplit(url)
+    q = urllib.parse.unquote_plus(sp.path.split('/category/', 1)[1].strip('/')) if '/category/' in sp.path else ''
+    cat = sp_category(q) if q else ''
+    if q and not cat:
+        return {'st': 'no', 'why': 'text'}
+    d = _sp_json(_SP_API + 'web-rtc/girls?per_page=100&gender%5B%5D=f' + ('&category%5B%5D=' + urllib.parse.quote(cat) if cat else ''))
+    rows = ((d or {}).get('data') or {}).get('items') or []
+    items = []
+    for x in rows:
+        if x.get('slug'):
+            it = {'href': 'https://sinparty.com/' + x['slug'], 'title': x.get('title') or x['slug'], 'thumb': x.get('thumbnail_url') or ''}
+        elif x.get('Nickname'):
+            it = {'href': 'https://sinparty.com/live/' + x['Nickname'].lower(), 'title': x['Nickname'], 'thumb': x.get('Snapshot') or x.get('Thumbnail') or ''}
+        else:
+            continue
+        if (x.get('age') or x.get('Age') or 99) < 20 or KO_SKIP_MINOR.search(it['title']):   # 18~19세는 뺌
+            continue
+        it['title'] = '🔴 ' + it['title']
+        items.append(it)
+    if not items:
+        return {'st': 'no', 'why': 'text'} if d else None
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
+_cam4_base = {'at': 0, 'hrefs': set()}
+
+
+def judge_cam4(url):
+    r = judge_html(url)
+    if r.get('st') != 'yes' or urlsplit(url).path.rstrip('/') in ('', '/female'):
+        return r
+    if time.time() - _cam4_base['at'] > 600:
+        b = judge_html(f'{urlsplit(url).scheme}://{urlsplit(url).netloc}/female')
+        _cam4_base['hrefs'] = {it['href'] for it in (b.get('items') or [])[:12]}
+        _cam4_base['at'] = time.time()
+    mine = {it['href'] for it in (r.get('items') or [])[:12]}
+    if _cam4_base['hrefs'] and len(mine & _cam4_base['hrefs']) >= 9:   # 모르는 태그 → 기본 목록 그대로
+        return {'st': 'no', 'why': 'text'}
+    return r
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -1107,6 +1172,16 @@ def judge(url, lang=None):
             r = None
         if r:
             return r
+    h0 = (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.')
+    if h0 == 'sinparty.com':
+        try:
+            r = judge_sinparty(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if h0.endswith('cam4.com'):
+        return judge_cam4(url)
     if re.search(r'/rss/?$', urllib.parse.urlsplit(url).path):
         try:
             r = judge_rss(url)
