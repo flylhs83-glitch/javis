@@ -610,6 +610,8 @@ window.addEventListener('popstate', () => {
 let watchNow = null, autoNextTimer = 0;
 let recentWatch = store.get('ms.recentWatch', []);   // 🕘 최근 본 영상 (이어서 다시 열기)
 let badSites = store.get('ms.badSites', {});         // 사이트 → [바로 닫은 횟수, 마지막 시각]
+let chanSubs = store.get('ms.subs', []);   // v23.3: 📺 구독한 업로더·채널 [{n 이름, p 최신 영상 목록 주소, s 사이트}]
+const CHAN_HOST = /(?:^|\.)(?:xvideos|pornhub|eporner|youporn|redtube|xhamster)\.com$/i;
 let followActs = store.get('ms.follow', []);         // ⭐ 따라가는 배우 (한글 이름)
 const BAD_MS = 24 * 3600e3;
 const isBadSite = name => { const b = badSites[name]; return !!b && b[0] >= 2 && Date.now() - b[1] < BAD_MS; };
@@ -671,6 +673,17 @@ function playerExtras(c, nav) {
   for (const [ko] of titleActs(c.title).slice(0, 2)) {
     const on = followActs.includes(ko);
     box.append(mk((on ? '⭐ ' : '☆ ') + ko + (on ? ' 따라가는 중' : ' 따라가기'), b => { const v = toggleFollow(ko); b.textContent = (v ? '⭐ ' : '☆ ') + ko + (v ? ' 따라가는 중' : ' 따라가기'); b.classList.toggle('on', v); }, on));
+  }
+  if (SRV82 && CHAN_HOST.test(hostOf(c.href))) {   // v23.3: 📺 이 영상 올린 사람 구독 (서버가 영상 페이지에서 찾음)
+    const cb = mk('📺 올린 사람 찾는 중…', () => {}); cb.disabled = true; box.append(cb);
+    fetch('/chan?u=' + encodeURIComponent(c.href)).then(x => x.json()).then(r => {
+      if (!r.ok) { cb.remove(); return; }
+      const lab = () => { const on = chanSubs.some(x => x.p === r.page); cb.textContent = '📺 ' + r.name + (on ? ' 구독 중' : ' 구독'); cb.classList.toggle('on', on); };
+      cb.disabled = false; lab();
+      cb.onclick = () => { const on = chanSubs.some(x => x.p === r.page);
+        chanSubs = on ? chanSubs.filter(x => x.p !== r.page) : [{ n: r.name, p: r.page, s: r.site }, ...chanSubs].slice(0, 12);
+        store.set('ms.subs', chanSubs); lab(); };
+    }).catch(() => cb.remove());
   }
   armAutoNext(sec, nav);
   return box;

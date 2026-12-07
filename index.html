@@ -5858,7 +5858,7 @@ async function checkResults() {
 const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/", "www.nuvid.club": "/", "anyporn.com": "/popular/", "www.anysex.com": "/most-popular/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
-let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
+let trendActs = false, trendSubs = false;   // v23.3: 📺 구독 새 영상만   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
 const trendActive = () => trendOn && RES_OK && !$('english').value.trim() && !koOnly();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
@@ -5896,6 +5896,12 @@ function buildTrend() {
   const sites = trendSites(ids);
   const src = [], seenU = new Set();
   const push = (s, u, tag) => { if (u && !seenU.has(u) && !isBlockedNow(u)) { seenU.add(u); src.push([s.name, s.name, u, tag]); } };
+  const subSite = p => ALL_SITES.find(x => !isHidden(x) && hostOf(baseOf(x)) === hostOf(p));
+  if (trendSubs && chanSubs.length) {   // v23.3: 📺 구독한 업로더 최신 영상 (최대 12명)
+    for (const c of chanSubs) { const s = subSite(c.p); if (s) push(s, c.p, '📺 ' + c.n); }
+    trendCombos = [];
+    return src;
+  }
   if (trendActs && followActs.length) {   // ⭐ 배우 신작: 따라가는 배우 최대 8명 × 사이트 4곳 · 사이트 최신순
     if (!ACT_RE) actressHits([]);
     filterOverride = { sort: 'new', dur: 0, hd: false };
@@ -5929,6 +5935,8 @@ function buildTrend() {
     const pool = trendSites(a[2] ? ['javLinks'] : ['intlLinks']).filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 3);
     for (const s of pool) push(s, siteHref(s, a[1] + (nomo && a[2] ? ' uncensored' : ''), a[2] || null, nomo), '⭐ ' + ko);
   }
+  // v23.3: 📺 구독한 업로더 (최대 3명, 돌아가며)
+  for (let k = 0; k < Math.min(3, chanSubs.length); k++) { const c = chanSubs[(k + trendSeed) % chanSubs.length], s = subSite(c.p); if (s) push(s, c.p, '📺 ' + c.n); }
   // ② 시간대 조합: 조합마다 사이트 몇 곳씩 나눠서 (같은 사이트에 조합이 몰리지 않게)
   trendCombos = pickTrendCombos();
   const big = sites.filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 18);
@@ -5967,7 +5975,7 @@ async function trendRun() {
 }
 // v16.0: ⚡ 바로 뜨는 첫 화면 — 지금 뜨는 결과를 저장해 두고, 다음에 앱을 열면 그걸 먼저 보여준 뒤 뒤에서 새로 받음
 const TREND_CACHE_MS = 24 * 3600e3;
-const trendCond = () => [trendActs ? 'acts' : '', curRegionKey(), $('nomo').checked ? 1 : 0, $('leakOn').checked ? 1 : 0].join('|');
+const trendCond = () => [trendActs ? 'acts' : trendSubs ? 'subs' : '', curRegionKey(), $('nomo').checked ? 1 : 0, $('leakOn').checked ? 1 : 0].join('|');
 function saveTrendCache() {
   const data = {};
   for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
@@ -6006,7 +6014,8 @@ function trendBar() {
   const urls = [...new Set(trendSrc.map(x => x[2]))], wait = urls.filter(u => (resInfo[u] || {}).st === 'wait').length;
   const ok = urls.filter(u => (resInfo[u] || {}).st === 'yes').length, re = urls.filter(u => (resInfo[u] || {}).re === resRun).length;
   const cond = [$('nomo').checked && '🇯🇵 노모', $('leakOn').checked && '流出'].filter(Boolean).join(' + ');
-  if (trendActs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `⭐ 따라가는 배우 신작 · ${followActs.slice(0, 8).join(' · ')} · 사이트 최신순` }));
+  if (trendSubs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `📺 구독 새 영상 · ${chanSubs.map(c => c.n).join(' · ')}` }));
+  else if (trendActs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `⭐ 따라가는 배우 신작 · ${followActs.slice(0, 8).join(' · ')} · 사이트 최신순` }));
   else bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `🔥 지금 뜨는 ${{ all: '', kr: '🇰🇷', jp: '🇯🇵', cn: '🇨🇳', sea: '🌏', lat: '🌎', ee: '🇪🇺' }[curRegionKey()] || ''}${cond ? ' · ' + cond : ''} · ${trendSlot()[0]} 조합` }));
   const row = Object.assign(document.createElement('div'), { className: 'cs' });
   for (const c of trendCombos) {
@@ -6016,11 +6025,15 @@ function trendBar() {
   }
   const sh = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle', textContent: '🎲 다시 섞기' });
   sh.addEventListener('click', () => startTrend(true));
-  if (!trendActs) row.append(sh);
+  if (!trendActs && !trendSubs) row.append(sh);
   const ab = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle' + (trendActs ? ' on' : ''), textContent: trendActs ? '🔥 지금 뜨는으로' : '⭐ 배우 신작' + (followActs.length ? ` (${followActs.length})` : ''),
     title: followActs.length ? '따라가는 배우들의 새 작품만 모아 보기' : '재생 창에서 ☆ 따라가기를 누른 배우가 여기 모여요' });
-  ab.addEventListener('click', () => { if (!followActs.length && !trendActs) { ab.textContent = '재생 창에서 ☆ 배우 따라가기를 먼저 눌러 주세요'; return; } trendActs = !trendActs; startTrend(false, true); });
-  row.append(ab);
+  ab.addEventListener('click', () => { if (!followActs.length && !trendActs) { ab.textContent = '재생 창에서 ☆ 배우 따라가기를 먼저 눌러 주세요'; return; } trendActs = !trendActs; trendSubs = false; startTrend(false, true); });
+  if (!trendSubs) row.append(ab);
+  const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle' + (trendSubs ? ' on' : ''), textContent: trendSubs ? '🔥 지금 뜨는으로' : '📺 구독' + (chanSubs.length ? ` (${chanSubs.length})` : ''),
+    title: chanSubs.length ? '구독한 업로더들의 새 영상만 모아 보기' : '재생 창 ⋯ 더보기에서 📺 구독을 누른 업로더가 여기 모여요' });
+  sb.addEventListener('click', () => { if (!chanSubs.length && !trendSubs) { sb.textContent = '재생 창 ⋯ 더보기에서 📺 구독을 먼저 눌러 주세요'; return; } trendSubs = !trendSubs; trendActs = false; startTrend(false, true); });
+  if (!trendActs) row.append(sb);
   if (followActs.length) row.append(Object.assign(document.createElement('span'), { className: 'fol', textContent: '⭐ ' + followActs.slice(0, 3).join(' · ') }));
   bar.append(row, Object.assign(document.createElement('div'), { className: 'st', textContent: wait ? `가져오는 중… ${urls.length - wait}/${urls.length}곳` : re ? `⚡ 지난번 결과 먼저 보여줌 · 새로 받는 중… ${re}곳 남음` : `${ok}곳에서 가져옴 · 인기 목록은 3시간마다 새로 · 본 영상은 뒤로` }));
   return bar;
@@ -6671,6 +6684,8 @@ window.addEventListener('popstate', () => {
 let watchNow = null, autoNextTimer = 0;
 let recentWatch = store.get('ms.recentWatch', []);   // 🕘 최근 본 영상 (이어서 다시 열기)
 let badSites = store.get('ms.badSites', {});         // 사이트 → [바로 닫은 횟수, 마지막 시각]
+let chanSubs = store.get('ms.subs', []);   // v23.3: 📺 구독한 업로더·채널 [{n 이름, p 최신 영상 목록 주소, s 사이트}]
+const CHAN_HOST = /(?:^|\.)(?:xvideos|pornhub|eporner|youporn|redtube|xhamster)\.com$/i;
 let followActs = store.get('ms.follow', []);         // ⭐ 따라가는 배우 (한글 이름)
 const BAD_MS = 24 * 3600e3;
 const isBadSite = name => { const b = badSites[name]; return !!b && b[0] >= 2 && Date.now() - b[1] < BAD_MS; };
@@ -6732,6 +6747,17 @@ function playerExtras(c, nav) {
   for (const [ko] of titleActs(c.title).slice(0, 2)) {
     const on = followActs.includes(ko);
     box.append(mk((on ? '⭐ ' : '☆ ') + ko + (on ? ' 따라가는 중' : ' 따라가기'), b => { const v = toggleFollow(ko); b.textContent = (v ? '⭐ ' : '☆ ') + ko + (v ? ' 따라가는 중' : ' 따라가기'); b.classList.toggle('on', v); }, on));
+  }
+  if (SRV82 && CHAN_HOST.test(hostOf(c.href))) {   // v23.3: 📺 이 영상 올린 사람 구독 (서버가 영상 페이지에서 찾음)
+    const cb = mk('📺 올린 사람 찾는 중…', () => {}); cb.disabled = true; box.append(cb);
+    fetch('/chan?u=' + encodeURIComponent(c.href)).then(x => x.json()).then(r => {
+      if (!r.ok) { cb.remove(); return; }
+      const lab = () => { const on = chanSubs.some(x => x.p === r.page); cb.textContent = '📺 ' + r.name + (on ? ' 구독 중' : ' 구독'); cb.classList.toggle('on', on); };
+      cb.disabled = false; lab();
+      cb.onclick = () => { const on = chanSubs.some(x => x.p === r.page);
+        chanSubs = on ? chanSubs.filter(x => x.p !== r.page) : [{ n: r.name, p: r.page, s: r.site }, ...chanSubs].slice(0, 12);
+        store.set('ms.subs', chanSubs); lab(); };
+    }).catch(() => cb.remove());
   }
   armAutoNext(sec, nav);
   return box;

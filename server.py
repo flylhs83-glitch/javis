@@ -1107,6 +1107,59 @@ def meta_of(code):
     return out
 
 
+# 8.2: 📺 업로더·채널 구독 — 영상 페이지에서 올린 사람(채널) 찾기 → 그 사람의 최신 영상 목록 주소 (미리보기는 /check가 읽음)
+CHAN_RULES = [
+    (re.compile(r'(?:^|\.)xvideos\.com$'), re.compile(r'<li class="main-uploader"><a href="/([A-Za-z0-9_-]+)"[^>]*>.*?<span class="name">(?:<span[^>]*></span>)?\s*([^<]+)</span>', re.S),
+     lambda b, slug: f'{b}/profiles/{slug}/videos/new/0'),
+    (re.compile(r'(?:^|\.)pornhub\.com$'), re.compile(r'<span class="usernameWrapper">\s*<a href="(/(?:channels|model|users|pornstar)/[^"]+)"[^>]*>([^<]+)</a>'),
+     lambda b, path: b + path + ('/videos?o=da' if path.startswith('/channels/') else '/videos?o=mr')),
+    (re.compile(r'(?:^|\.)eporner\.com$'), re.compile(r'<li class="vit-uploader"><a href="(/profile/[^"/]+)/?"[^>]*>([^<]+)</a>'),
+     lambda b, path: b + path + '/uploaded-videos/'),
+    (re.compile(r'(?:^|\.)youporn\.com$'), re.compile(r'<div class="submitByLink">\s*<a href="(/(?:amateur|channel|pornstar|uservids)/[^"]+)">([^<]+)</a>'),
+     lambda b, path: b + path),
+    (re.compile(r'(?:^|\.)redtube\.com$'), re.compile(r'<div class="video_uploader_name">\s*<a href="(/(?:channels|amateur|users)/[^"]+)"()|<a class="author-title-text\s*" href="(/(?:amateur|channels)/[^"]+)">([^<]+)</a>'),
+     lambda b, path: b + path),
+    (re.compile(r'(?:^|\.)xhamster\.com$'), re.compile(r'href="https://xhamster\.com(/(?:channels|creators)/[^"/?#]+)"()'),
+     lambda b, path: b + path + '/newest'),
+]
+
+
+def chan_of(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower()
+    rule = next((r for r in CHAN_RULES if r[0].search(host)), None)
+    if not rule or not host_ok(url):
+        return {'ok': False, 'why': 'site'}
+    code, page, final = fetch(url)
+    if code != 200:
+        return {'ok': False, 'why': str(code)}
+    m = rule[1].search(page)
+    if not m:
+        return {'ok': False, 'why': 'none'}
+    g = [x for x in m.groups() if x is not None]
+    path, name = (g + ['', ''])[:2]
+    if not path and len(g) > 2:
+        path, name = g[2], g[3]
+    name = H.unescape(name or '').strip() or path.rstrip('/').rsplit('/', 1)[-1].replace('-', ' ')
+    base = f'{sp.scheme}://{sp.netloc}'
+    return {'ok': True, 'name': name[:40], 'page': rule[2](base, path), 'site': host.removeprefix('www.')}
+
+
+def judge_xvchan(url):   # XVideos 업로더 최신 영상 — 목록이 POST로만 나옴 (JSON)
+    req = urllib.request.Request(url, data=b'', headers={'User-Agent': UA, 'X-Requested-With': 'XMLHttpRequest'})
+    d = json.loads(urllib.request.urlopen(req, timeout=20).read(BODY_MAX))
+    items = []
+    for v in d.get('videos') or []:
+        eid, slug = v.get('eid'), (v.get('u') or '').rstrip('/').rsplit('/', 1)[-1]
+        if not eid:
+            continue
+        items.append({'href': f'https://www.xvideos.com/video.{eid}/{slug}', 'title': H.unescape(v.get('tf') or v.get('t') or ''), 'thumb': v.get('i') or '', 'dur': (v.get('d') or '').replace(' min', ':00') if re.fullmatch(r'\d+ min', v.get('d') or '') else ''})
+    if not items:
+        return {'st': 'no', 'why': 'text'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -1184,6 +1237,11 @@ def judge(url, lang=None):
             r = None
         if r:
             return r
+    if re.match(r'https://www\.xvideos\.com/profiles/[A-Za-z0-9_-]+/videos/new/\d+$', url):   # 8.2: 📺 구독한 XVideos 업로더
+        try:
+            return judge_xvchan(url)
+        except Exception:
+            return {'st': 'unk', 'why': 'err'}
     if re.search(r'/rss/?$', urllib.parse.urlsplit(url).path):
         try:
             r = judge_rss(url)
@@ -2160,6 +2218,13 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/tags':   # 4.9: 🏷 영상 태그
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
+        if p.path == '/chan':   # 8.2: 📺 이 영상 올린 사람
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            try:
+                res = chan_of(u)
+            except Exception:
+                res = {'ok': False, 'why': 'err'}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
         if p.path == '/meta':   # 8.2: 🎞 품번 정보
             return self.send_bytes('application/json', json.dumps(meta_of((urllib.parse.parse_qs(p.query).get('c') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/src':   # 4.1: 🎬 영상 파일 주소

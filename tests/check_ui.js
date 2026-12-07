@@ -40,6 +40,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     });
     await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
     await p.route(/\/meta\?c=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify(/MIDV-402/.test(x.request().url()) ? { ok: true, code: 'MIDV-402', title: 't', date: '2023-07-04', mins: 120, maker: 'ムーディーズ', label: 'MOODYZ DIVA', series: '', director: 'D', acts: [{ ja: '宮下玲奈', en: 'Lena Miyashita' }], tags: ['女教師'], cover: '' } : { ok: false }) }));
+    await p.route(/\/chan\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: 'Uploader', page: 'https://www.xvideos.com/profiles/upl/videos/new/0', site: 'xvideos.com' }) }));
     await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
     await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
@@ -116,6 +117,13 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         const none = (pvList = [{ ...f[0], title: 'no code here' }], openPvModal(0), !document.querySelector('#pvModal .pvm-info'));
         pvList = keep; openPvModal(0); return { h, q, none }; }, fake);
       check('🎞 품번 정보: 배우·출시일 · 배우 누르면 검색 · 품번 없으면 안 보임', /MIDV-402.*2023-07-04.*120분/.test(r.h || '') && r.q === '宮下玲奈' && r.none, JSON.stringify(r)); }
+    // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
+    { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
+        let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));
+        const t0 = b && b.textContent; if (b) b.click(); const t1 = b && b.textContent, n = chanSubs.length;
+        trendSubs = true; const src = buildTrend(); trendSubs = false; const u = src.map(x => x[2] + '|' + x[3]).join();
+        chanSubs = keep; store.set('ms.subs', keep); return { t0, t1, n, u }; });
+      check('📺 업로더 구독: 버튼 → 구독 중 · 구독 모아 보기에 그 목록', r.t0 === '📺 Uploader 구독' && r.t1 === '📺 Uploader 구독 중' && r.n === 1 && r.u === 'https://www.xvideos.com/profiles/upl/videos/new/0|📺 Uploader', JSON.stringify(r)); }
     check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
     await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click());
     { const st = () => p.evaluate(() => ({ now: pvNow, t: (document.querySelector('.pvm-title') || {}).textContent, want: (pvList[pvNow] || {}).title }));

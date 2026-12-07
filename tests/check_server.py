@@ -193,6 +193,24 @@ finally:
     S.fetch = _f; S._meta_cache.clear()
 eq('🎞 품번 정보', [(m.get('ok'), m.get('why'), m.get('acts'), m.get('tags'), m.get('date')) for m in mt],
    [(True, None, [{'ja': '花子', 'en': 'Hanako'}], ['美少女', '巨乳'], '2024-01-02'), (False, 'hidden', None, None, None), (False, 'none', None, None, None), (False, 'code', None, None, None)])
+# 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
+CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
+      'https://www.pornhub.com/view_video.php?viewkey=1': '<span class="usernameWrapper"> <a href="/channels/oops-family" data-x="1">Oops Family</a>',
+      'https://www.eporner.com/video-a/b/': '<li class="vit-uploader"><a href="/profile/Space66/" title="Uploader">Space66</a></li>'}
+S.fetch = lambda u, *a: (200, CH.get(u, ''), u); _ho = S.host_ok; S.host_ok = lambda u: True
+try:
+    chs = [S.chan_of(u) for u in CH] + [S.chan_of('https://example.com/v/1')]
+finally:
+    S.fetch = _f; S.host_ok = _ho
+eq('📺 업로더 찾기', [(c.get('name'), c.get('page')) for c in chs], [('Naughty One', 'https://www.xvideos.com/profiles/naughty-1/videos/new/0'), ('Oops Family', 'https://www.pornhub.com/channels/oops-family/videos?o=da'),
+   ('Space66', 'https://www.eporner.com/profile/Space66/uploaded-videos/'), (None, None)])
+_uo = S.urllib.request.urlopen
+S.urllib.request.urlopen = lambda req, timeout=0: _R(json.dumps({'videos': [{'eid': 'ab1', 'u': '/prof-video-click/upload/n/ab1/hot_wife', 'tf': 'Hot wife', 'i': 'https://t/1.jpg', 'd': '18 min'}]}).encode())
+try:
+    xv = S.judge('https://www.xvideos.com/profiles/naughty-1/videos/new/0')
+finally:
+    S.urllib.request.urlopen = _uo
+eq('📺 XVideos 업로더 목록', [(i['href'], i['title'], i['dur']) for i in xv['items']], [('https://www.xvideos.com/video.ab1/hot_wife', 'Hot wife', '18:00')])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
