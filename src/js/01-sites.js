@@ -199,8 +199,6 @@ const SITES = {
     { name: 'XGroovy',   mirrors: ['https://xgroovy.com'],      search: '{base}/search/?q={q}' },   // v9.8: 독일 방문 상위 (Semrush 2026-11)
     { name: 'PornDroids', mirrors: ['https://www.porndroids.com'], search: '{base}/search/?q={q}' },   // v9.8: 프랑스 방문 상위 (Semrush 2026-11)
     { name: 'PornTrex',  mirrors: ['https://www.porntrex.com'], search: '{base}/search/{q}/' },
-    { name: 'SinParty', mirrors: ['https://sinparty.com'], search: '{base}/category/{dash}' },   // v23.2 사용자 요청 · 🔴 라이브 캠 (분류로 찾음: asian·bigtits·anal 등 · 모르는 말은 결과 없음)
-    { name: 'CAM4', mirrors: ['https://www.cam4.com'], search: '{base}/female/{dash}' },   // v23.2 사용자 요청 · 🔴 라이브 캠 (태그로 찾음 · 모르는 말은 결과 없음)
     { name: 'Rule34Video', mirrors: ['https://rule34video.com'], search: '{base}/search/{dash}/' },   // v23.1 사용자 요청 · 게임·애니 캐릭터 3D·애니 (움직이는 미리보기 · 앱 안 재생)
     { name: 'Fyptt', mirrors: ['https://fyptt.to'], search: '{base}/?s={q}' },   // v23.1 사용자 요청 · 틱톡식 짧은 세로 영상 (앱 안 재생)
     { name: 'SxyPrn',    mirrors: ['https://sxyprn.com'],       search: '{base}/{dash}.html' },
@@ -243,7 +241,7 @@ const SITE_DESC = {
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
   'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
-  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'SinParty': '🔴 라이브 캠 · 분류 검색', 'CAM4': '🔴 라이브 캠 · 태그 검색', 'Fyptt': '틱톡식 짧은 세로 영상',
+  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
   'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };
