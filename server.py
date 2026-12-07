@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '7.9'
+SERVER_VERSION = '8.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -49,7 +49,7 @@ VIDEO_HREF = re.compile(
 SKIP_HREF = re.compile(
     r'/(?:categor|tags?/|pornstar|model|channel|users?/|members?/|profile|login|signup|register|premium'
     r'|upload|search|playlist|gallery|photo|album|live|cams?/|dmca|terms|privacy|faq|contact|lang|cat/|c/|genres?/|makers?/|actress|series/|labels?/|directors?/|information/|porno/)', re.I)   # 3.0: porno/ = Yaeby 분류 페이지
-THUMB_ATTRS = ('data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'data-mediumthumb', 'data-poster',
+THUMB_ATTRS = ('data-rd-src', 'data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'data-mediumthumb', 'data-poster',
                'data-lazy-src', 'data-preview', 'poster', 'data-srcset', 'srcset', 'src')
 # 3.0: 썸네일 전용 이름표 — 주소에 .jpg 같은 확장자가 없어도 썸네일로 인정 (YouPorn·RedTube 계열은 확장자 없는 주소)
 THUMB_SURE = ('data-thumb_url', 'data-thumb', 'data-mediumthumb', 'data-poster', 'poster', 'data-srcset', 'srcset')
@@ -1658,9 +1658,10 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
+    (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
@@ -1840,6 +1841,21 @@ def video_src(url):
             cands = sorted({x.replace('&amp;', '&') for x in rx.findall(html_)}, key=lambda x: -int(re.search(r'-(\d+)p\.mp4', x).group(1)))
             if cands:
                 out = {'st': 'ok', 'kind': 'mp4', 'src': cands[0]}
+                break
+            continue
+        if kind == 'frame':   # 8.0: 페이지 → 영상 창(iframe) → 그 안의 mp4 → 서버 중계 (Fyptt)
+            m = rx[0].search(html_)
+            if not m:
+                continue
+            try:
+                c2, h2, _ = fetch(H.unescape(m.group(1)))
+            except Exception:
+                continue
+            m = c2 == 200 and rx[1].search(h2.replace('&amp;', '&'))
+            if m:
+                u2 = m.group(1)
+                _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+                out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
                 break
             continue
         m = rx.search(html_.replace('\\/', '/').replace('\\u0026', '&').replace('&amp;', '&'))

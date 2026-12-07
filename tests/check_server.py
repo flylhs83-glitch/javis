@@ -156,6 +156,18 @@ finally:
 eq('myfans 속보: 카드·미리보기 · 줄뿐인 제목은 태그로', [(x['title'], x['href'], x['pv']) for x in fs['items']],
    [('素人 · ハメ撮り', 'https://fans-sokuhou.com/v/1/', 'https://video.twimg.com/a/1.mp4'), ('本編 & 予告', 'https://fans-sokuhou.com/v/2/', 'https://video.twimg.com/a/2.mp4')])
 eq('미리보기 중계 허락: Pornhub·XGroovy', [bool(S.vproxy_ok(h)) for h in ('ew.phncdn.com', 'preview.xgroovy.com', 'ev-ph.ypncdn.com', 'evil.example.com')], [True, True, True, False])
+# 8.0: Fyptt — 페이지 → 영상 창(iframe) → mp4 · Rule34Video 나중에 그려지는 썸네일(data-rd-src)
+FYP = {'https://fyptt.to/1/x/': '<iframe width="1" src="https://fyptt.to/fypttstr.php?fileid=AB&#038;mainurl=1%2Fx"></iframe>',
+       'https://fyptt.to/fypttstr.php?fileid=AB&mainurl=1%2Fx': '<source src="https://stream.fyptt.to/AB.mp4?token=t&amp;expires=9" type="video/mp4">'}
+S.fetch = lambda u, *a: (200, FYP.get(u, ''), u); _ho = S.host_ok; S.host_ok = lambda u: True
+try:
+    S._src_cache.clear(); fy = S.video_src('https://fyptt.to/1/x/')
+finally:
+    S.fetch = _f; S.host_ok = _ho; S._src_cache.clear()
+eq('Fyptt: 영상 창 안의 mp4를 서버 중계', urllib.parse.parse_qs(urllib.parse.urlsplit(fy.get('src', '')).query).get('u'), ['https://stream.fyptt.to/AB.mp4?token=t&expires=9'])
+R34 = '<a class="th" href="/video/1/a/" title="Test one"><div data-preview="/get_file/1/1_preview.mp4/"><img class="thumb rd-lz" src="data:image/gif;base64,R0" data-rd-src="https://rule34video.com/contents/1/1.jpg"></div></a>'
+p_ = S.P('https://rule34video.com/search/x/'); p_.feed(R34); it = p_.items['https://rule34video.com/video/1/a/']
+eq('Rule34Video: 나중에 그려지는 썸네일·미리보기', (it['thumb'], it['pv']), ('https://rule34video.com/contents/1/1.jpg', 'https://rule34video.com/get_file/1/1_preview.mp4/'))
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
