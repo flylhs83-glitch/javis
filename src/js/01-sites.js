@@ -202,6 +202,10 @@ const SITES = {
     { name: 'PornTrex',  mirrors: ['https://www.porntrex.com'], search: '{base}/search/{q}/' },
     { name: 'Rule34Video', mirrors: ['https://rule34video.com'], search: '{base}/search/{dash}/' },   // v23.1 사용자 요청 · 게임·애니 캐릭터 3D·애니 (움직이는 미리보기 · 앱 안 재생)
     { name: 'Fyptt', mirrors: ['https://fyptt.to'], search: '{base}/?s={q}' },   // v23.1 사용자 요청 · 틱톡식 짧은 세로 영상 (앱 안 재생)
+    // v23.9 사용자 요청 · 폰 시험: 여기선 Cloudflare 확인 화면이라 검색 주소·미리보기 확인 못 함 → 폰 서버가 통과하면 미리보기 · 검색 주소가 틀리면 🔧 자동 고치기가 찾음
+    { name: 'iXXX', mirrors: ['https://www.ixxx.com'], search: '{base}/search/{q}/' },
+    { name: 'TubeSafari', mirrors: ['https://www.tubesafari.com'], search: '{base}/search/{q}/' },
+    { name: 'Tik.porn', mirrors: ['https://tik.porn'], search: '{base}/search?q={q}' },
     { name: 'SxyPrn',    mirrors: ['https://sxyprn.com'],       search: '{base}/{dash}.html' },
     { name: 'Motherless', mirrors: ['https://motherless.com'],    search: '{base}/term/videos/{q}' },
     // v23.6 사용자 요청 · 사용자 업로드 익스트림 · v23.7 미리보기 켬 (서버 8.5: 이 3곳만 voyeur·sleep 제목 숨김)
@@ -247,7 +251,7 @@ const SITE_DESC = {
   'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
-  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
+  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'TubeSafari': '🧪 폰 시험 · 여러 튜브 통합검색', 'Tik.porn': '🧪 폰 시험 · 틱톡식 짧은 영상', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };
 Object.assign(SITE_DESC, {
