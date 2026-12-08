@@ -209,10 +209,11 @@ function jaQuery() {
   if (!$('jaOn').checked || !parts.length) return null;
   if ($('english').value.trim() !== partsToEnglish()) return null;   // 직접 수정됨
   // 일본어 태그가 없는 한글 단어는 뺌 (일본어 검색에 영어가 섞이면 결과가 거의 0). 품번·직접 쓴 영어는 유지
-  const words = parts.filter(p => JA_DICT[p.src] || !HANGUL_RE.test(p.src))
-    .map(p => JA_DICT[p.src] || p.opts[p.sel]).join(' ').split(' ').filter(Boolean);
+  const runs = locRuns(JA_DICT);   // v24.5: 영어로 친 말도 일본어로 (big tits → 巨乳)
+  const words = runs.filter(([v, [p]]) => v || !HANGUL_RE.test(p.src))
+    .map(([v, run]) => v || run.map(p => p.opts[p.sel]).join(' ')).join(' ').split(' ').filter(Boolean);
   const q = [...new Set(words)].join(' ');
-  const hasJaTag = parts.some(p => JA_DICT[p.src]);
+  const hasJaTag = runs.some(([v]) => v);
   return /[ぁ-んァ-ン一-龯]/.test(q) || hasJaTag ? q : null;   // 일본어 글자나, SM·NTR·HEYZO처럼 영문 일본 태그가 하나라도 있을 때만
 }
 

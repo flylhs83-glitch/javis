@@ -3,6 +3,26 @@
 // v18.7: 나라 사전 4개도 src/words.tsv 한 표에서 (예전에 흩어져 있던 literal·덧붙이기·빈칸 채우기를 한 줄씩 합침)
 const JA_DICT_BASE = {}, TH_DICT = {}, VI_DICT = {}, ZH_DICT = {};
 for (const [ko, , ja, zh, th, vi] of WORD_ROWS) { if (ja) JA_DICT_BASE[ko] = ja; if (zh) ZH_DICT[ko] = zh; if (th) TH_DICT[ko] = th; if (vi) VI_DICT[ko] = vi; }
+// v24.5: 영어로 직접 친 말(wife·creampie)도 일본어·중국어 사이트에선 그 나라 말로 — 표에서 그 영어가 처음 나오는 한국어 말을 따라감
+const EN_KO = {};
+for (const [ko, en] of WORD_ROWS) if (en) for (const o of en.split('|')) { const k = o.toLowerCase(); if (!(k in EN_KO)) EN_KO[k] = ko; }
+// 영어 여러 단어(big tits)는 묶어서 먼저 찾음 → [[그 나라 말 또는 '', 원래 칩들]]
+function locRuns(dict) {
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (HANGUL_RE.test(p.src) || dict[p.src]) { out.push([dict[p.src] || '', [p]]); continue; }
+    let hit = null;
+    for (let n = Math.min(3, parts.length - i); n >= 1 && !hit; n--) {
+      const run = parts.slice(i, i + n);
+      if (run.some(x => HANGUL_RE.test(x.src))) continue;
+      const v = dict[EN_KO[run.map(x => x.src).join(' ').toLowerCase()]];
+      if (v) hit = [v, run];
+    }
+    if (hit) { out.push(hit); i += hit[1].length - 1; } else out.push(['', [p]]);
+  }
+  return out;
+}
 
 // 🌏 태국어·베트남어 검색어 (동남아 섹션). 미성년·비동의·몰카·유출 쪽 말은 넣지 않음
 // 사전 단어를 그 나라 말로. 그 나라 글자가 하나도 없으면 null (→ 영어 + 나라 이름으로 검색)
@@ -41,7 +61,7 @@ function localQuery(dict) {
 // 🇨🇳 중국어 검색어 (중화권 섹션). 미성년·비동의·몰카 쪽 말은 넣지 않음
 function zhQuery() {
   if (!parts.length || $('english').value.trim().replace(/\s*uncensored$/, '') !== partsToEnglish().replace(/\s*uncensored$/, '')) return null;   // 직접 고친 영어면 영어로
-  const out = [...new Set(parts.map(p => ZH_DICT[p.src] || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '')).filter(Boolean))].join(' ');
+  const out = [...new Set(locRuns(ZH_DICT).map(([v, [p]]) => v || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '')).filter(Boolean))].join(' ');
   return /[\u4e00-\u9fff]/.test(out) ? out : null;
 }
 // 일본 배우는 JAV 사이트에서 일본어 이름으로

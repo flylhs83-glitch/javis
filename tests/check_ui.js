@@ -70,6 +70,12 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         const a = one('유분'), b = one('질ㅆ'), c = one('유부'); $('keyword').value = ''; renderSuggest(); return { a: a.includes('유부녀'), b: b.includes('질싸'), c: c.includes('유부녀') }; });
       check('자동완성: 치는 중인 글자도 (유분 → 유부녀)', r.a && r.b && r.c, JSON.stringify(r)); }
 
+    // v24.5: 영어로 친 말도 일본어·중국어로 (Wife → 人妻 · big tits → 巨乳)
+    { const r = await p.evaluate(() => { const jaOn = $('jaOn').checked; $('jaOn').checked = true;
+        const one = v => { $('keyword').value = v; convert(true); return [jaQuery(), zhQuery()].join('/'); };
+        const o = { a: one('Wife '), b: one('big tits creampie ') }; $('keyword').value = ''; convert(true); $('jaOn').checked = jaOn; return o; });
+      check('영어로 친 말도 일본어·중국어로', r.a === '人妻/人妻' && r.b === '巨乳 中出し/巨乳 内射', JSON.stringify(r)); }
+
     // v22.4·22.5: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 정식판·무수정 유출판 카드 (노모 켜면 무수정 먼저)
     { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('midv-402-uncensored-leak', true); _msvHas.set('midv-402-english-subtitle', false);
         ['abcd-123', 'abcd-123-uncensored-leak', 'abcd-123-english-subtitle'].forEach(k => _msvHas.set(k, false));
