@@ -403,7 +403,7 @@ function simTabs(c, idx) {
   const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
   const actsAll = [...ACTRESSES_JP, ...ACTRESSES_WEST];
   const acts = titleActs(c.title + ' ' + tagsOf(c.href).join(' ') + ' ' + kw).map(a => actsAll.find(x => x[0] === a[0])).filter(Boolean).slice(0, 2);
-  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return site ? [here, site] : [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
+  if (!code && !acts.length) { here.label = '🔁 비슷한 영상'; const ts = site ? [here, site] : [here]; (ts.find(t => t.id === store.get('ms.simTab', '')) || here).first = true; return ts; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
   if (acts.length) tabs.push({ id: 'act', label: '👩 ' + acts[0][0], note: `${acts.map(a => a[0]).join(' · ')}의 다른 영상 (앱 안 재생 먼저)`, empty: '이 배우의 다른 영상을 못 찾았어요',
     load: async () => {
       const [ko, en, jp] = acts[0], re = actRe(acts[0]);   // v23.4: 별명도

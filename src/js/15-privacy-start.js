@@ -218,7 +218,7 @@ renderUserDict();
 renderMirrorUI();
 renderChips();
 render();
-updateNavFav(); updateNavActive();
+updateNavFav(); requestAnimationFrame(updateNavActive);   // v24.1: 첫 화면 그린 뒤에 (처음 레이아웃 계산을 앞당기지 않게)
 renderTabs();
 renderPanel();
 renderRelated();

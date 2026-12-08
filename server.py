@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.6'
+SERVER_VERSION = '8.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -22,11 +22,11 @@ UA = ('Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 '
 
 NO_RESULT = re.compile(
     r'no (?:videos?|results?|matches|movies|clips|posts|stories|galleries) (?:were )?found'
-    r'|(?:^|\D)0 (?:results|matches)\b|(?:^|\D)0 videos? (?:found|for|match)|found 0 videos|nothing (?:was )?found|did not match any'
+    r'|(?<!\d)0 (?:results|matches)\b|(?<!\d)0 videos? (?:found|for|match)|found 0 videos|nothing (?:was )?found|did not match any'
     r'|no video match|\(no results?\)|no results for|sorry,? (?:we )?(?:could ?n.t|did ?n.t) find|we couldn.t find'
     r'|there (?:are|were) no (?:videos|results)|your search .{0,40}? returned no'
     r'|검색\s*결과가\s*없|결과가\s*없습니다|見つかりませんでした|該当する.{0,20}?ありません'
-    r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件', re.I)
+    r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件')   # 8.7: 소문자로 바꾼 글에 씀 (re.I보다 2배 빠름)
 # VPN 출구 국가에서 막힌 화면 (Pornhub 계열 등: 지역 법 때문에 접속 차단 · 연령 인증 강제)
 GEO_BLOCK = re.compile(r'(?:has been|is) disabled in your (?:state|country|region)|not available in your (?:country|region|state)'
                        r'|access to (?:this site|pornhub|our site) (?:has been|is) (?:disabled|restricted|blocked)'
@@ -1244,12 +1244,12 @@ def related_of(url):
     if m:
         try:
             for v in json.loads(m.group(1)):
-                if v.get('u'):
+                if isinstance(v, dict) and v.get('u'):
                     it = {'href': urljoin(base, v['u']), 'title': H.unescape(v.get('tf') or v.get('t') or ''), 'thumb': v.get('i') or '', 'dur': v.get('d') or ''}
                     if v.get('ipu'):
                         it['pv'] = v['ipu']
                     items.append(it)
-        except ValueError:
+        except (ValueError, TypeError, AttributeError):
             items = []
     if not items:
         host = (sp.hostname or '').lower().removeprefix('www.')
@@ -1366,7 +1366,7 @@ def judge(url, lang=None):
             a = api_search(url)
         except Exception:
             a = None
-        if a and (a['st'] == 'yes' or r.get('st') == 'unk'):
+        if a and a['st'] == 'yes':   # API도 못 찾으면 원래 결과(막힘 등) 그대로
             return a
     # 6.10: SunPorno — 검색 주소(/s/)는 접속 검사로 막혀도 태그 주소(/tags/…/)는 열려 있음 → 전체 말 태그 → 첫 단어 태그
     sp = urllib.parse.urlsplit(url)
@@ -1435,7 +1435,7 @@ def judge_html(url, lang=None):
         return {'st': 'unk', 'code': code}
     body = re.sub(r'<script\b.*?</script>|<style\b.*?</style>', ' ', html, flags=re.S | re.I)
     text = re.sub(r'<[^>]+>', ' ', body)
-    if NO_RESULT.search(text, 0, 400_000):          # 휴대폰 CPU 절약: 앞부분만 확인 (안내 문구는 위쪽에 있음)
+    if NO_RESULT.search(text[:400_000].lower()):          # 휴대폰 CPU 절약: 앞부분만 확인 (안내 문구는 위쪽에 있음)
         return {'st': 'no', 'why': 'text'}
     items = preview_items(html, final or url)
     hid = _last_hidden.get(final or url, 0)

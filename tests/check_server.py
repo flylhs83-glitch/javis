@@ -239,6 +239,12 @@ eq('공식 API: 막히면 대신', [[(i['href'], i['title'], i['dur'], i.get('pv
    [[('https://www.eporner.com/video-a1/b/', 'Epo one & two', '1:01:08', 'https://static-ca-cdn.eporner.com/thumbs/static4/1/19/192/19225047/19225047-preview.mp4')],
     [('https://www.pornhub.com/view_video.php?viewkey=p1', 'Ph straight', '14:29', '')], [('https://www.redtube.com/1', 'Rt one', '6:00', '')]])
 eq('공식 API: 화면이 되면 안 씀', ap_ok.get('api'), None)
+S.urllib.request.urlopen = lambda req, timeout=0: _R(b'{"videos": []}'); S.judge_html = lambda u, lang=None: {'st': 'unk', 'why': 'blocked', 'code': 403}
+try:
+    ap_ko = S.judge('https://www.eporner.com/search/%ED%95%9C%EA%B5%AD/')
+finally:
+    S.urllib.request.urlopen = _uo; S.judge_html = _jh
+eq('공식 API: API도 못 찾으면 막힘 그대로', (ap_ko.get('st'), ap_ko.get('why')), ('unk', 'blocked'))
 # 8.5: 익스트림 3곳만 voyeur 숨김 (8.6: sleep 뺌) · 다른 사이트는 그대로
 its = lambda: [{'title': t, 'thumb': 'https://i/%d.jpg' % i, 'href': 'h%d' % i} for i, t in enumerate(['Pissing Voyeured girl', 'wife slept on sofa', 'Sleeping beauty x', 'normal amateur'])]
 eq('익스트림 3곳만 몰카(voyeur) 숨김', ([x['href'] for x in S.screen(its(), 'https://www.heavy-r.com/search/a.html')], [x['href'] for x in S.screen(its(), 'https://www.xvideos.com/?k=a')]), (['h1', 'h2', 'h3'], ['h0', 'h1', 'h2', 'h3']))

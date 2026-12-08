@@ -495,7 +495,7 @@ function renderSuggest() {
     const starts = keys.filter(k => k.startsWith(last) && k !== last);
     const lt = typingMid(last) ? lettersOf(last) : '';
     const mid = lt ? keys.filter(k => !k.startsWith(last) && choOf(k[0]) === choOf(last[0]) && lettersOf(k).startsWith(lt)) : [];
-    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
+    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last) && !mid.includes(k));
     list = [...starts.sort((a, b) => a.length - b.length), ...mid.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
   }
   box.replaceChildren(...list.map(k => {

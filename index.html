@@ -2912,7 +2912,7 @@ const WORD_ROWS = [
 ["아스카키라라","","","明日花绮罗","",""],
 ["하시모토아리나","","","桥本有菜","",""],
 ["시이나소라","","","椎名空","",""],
-["카와키타사이카","","","河北彩花","",""],
+["카와키타사이카","","","河北彩伽","",""],
 ["아마츠카모에","","","天使萌","",""],
 ["사쿠라마나","","","纱仓真菜","",""],
 ["요시자와아키호","","","吉沢明歩","",""],
@@ -3091,7 +3091,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '24.0', APP_DATE = '2026-12-08';
+const APP_VERSION = '24.1', APP_DATE = '2026-12-08';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5390,7 +5390,7 @@ function renderSuggest() {
     const starts = keys.filter(k => k.startsWith(last) && k !== last);
     const lt = typingMid(last) ? lettersOf(last) : '';
     const mid = lt ? keys.filter(k => !k.startsWith(last) && choOf(k[0]) === choOf(last[0]) && lettersOf(k).startsWith(lt)) : [];
-    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
+    const contains = keys.filter(k => !k.startsWith(last) && k.includes(last) && !mid.includes(k));
     list = [...starts.sort((a, b) => a.length - b.length), ...mid.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
   }
   box.replaceChildren(...list.map(k => {
@@ -7218,7 +7218,7 @@ function simTabs(c, idx) {
   const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
   const actsAll = [...ACTRESSES_JP, ...ACTRESSES_WEST];
   const acts = titleActs(c.title + ' ' + tagsOf(c.href).join(' ') + ' ' + kw).map(a => actsAll.find(x => x[0] === a[0])).filter(Boolean).slice(0, 2);
-  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return site ? [here, site] : [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
+  if (!code && !acts.length) { here.label = '🔁 비슷한 영상'; const ts = site ? [here, site] : [here]; (ts.find(t => t.id === store.get('ms.simTab', '')) || here).first = true; return ts; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
   if (acts.length) tabs.push({ id: 'act', label: '👩 ' + acts[0][0], note: `${acts.map(a => a[0]).join(' · ')}의 다른 영상 (앱 안 재생 먼저)`, empty: '이 배우의 다른 영상을 못 찾았어요',
     load: async () => {
       const [ko, en, jp] = acts[0], re = actRe(acts[0]);   // v23.4: 별명도
@@ -9998,7 +9998,7 @@ renderUserDict();
 renderMirrorUI();
 renderChips();
 render();
-updateNavFav(); updateNavActive();
+updateNavFav(); requestAnimationFrame(updateNavActive);   // v24.1: 첫 화면 그린 뒤에 (처음 레이아웃 계산을 앞당기지 않게)
 renderTabs();
 renderPanel();
 renderRelated();
