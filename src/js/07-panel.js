@@ -462,6 +462,16 @@ function renderKwChips() {
 // v18.2: 초성 (가 → ㄱ) · 순위는 패널에서 앞에 있는 말(많이 쓰는 말)일수록 먼저
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const choOf = w => [...w].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+// v23.5: 치는 중인 글자도 맞춰 줌 (유분 → 유부녀 · 미캄 → 미카미) — hangul-search-js 방식: 글자를 자모로 풀어서 앞부분 비교
+const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+const JSPLIT = { 'ㅘ': 'ㅗㅏ', 'ㅙ': 'ㅗㅐ', 'ㅚ': 'ㅗㅣ', 'ㅝ': 'ㅜㅓ', 'ㅞ': 'ㅜㅔ', 'ㅟ': 'ㅜㅣ', 'ㅢ': 'ㅡㅣ', 'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+const _letters = new Map();
+const lettersOf = w => { let r = _letters.get(w); if (r != null) return r;
+  r = [...w].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; if (c < 0 || c >= 11172) return JSPLIT[ch] || ch;
+    const v = JUNG[Math.floor(c % 588 / 28)], t = JONG[c % 28].trim(); return CHO[Math.floor(c / 588)] + (JSPLIT[v] || v) + (JSPLIT[t] || t); }).join('');
+  if (_letters.size < 20000) _letters.set(w, r); return r; };
+// 마지막 글자가 받침이 있거나 자모만 있으면 '치는 중'일 수 있음 (가 → 간 · 유부 → 유분)
+const typingMid = w => { const ch = w.slice(-1), c = ch.charCodeAt(0) - 0xAC00; return (c >= 0 && c < 11172) ? c % 28 > 0 : /[ㄱ-ㅣ]/.test(ch); };
 let _wordRank = null;
 const wordRankMap = () => _wordRank || (_wordRank = new Map(PANEL_GROUPS.flatMap(g => g.subs.flatMap(s => s[1])).map((w, i) => [w, i]).reverse()));
 function renderSuggest() {
@@ -483,8 +493,10 @@ function renderSuggest() {
     list = [...exact.sort(byRank), ...more.sort(byRank)].slice(0, 12);
   } else {
     const starts = keys.filter(k => k.startsWith(last) && k !== last);
+    const lt = typingMid(last) ? lettersOf(last) : '';
+    const mid = lt ? keys.filter(k => !k.startsWith(last) && choOf(k[0]) === choOf(last[0]) && lettersOf(k).startsWith(lt)) : [];
     const contains = keys.filter(k => !k.startsWith(last) && k.includes(last));
-    list = [...starts.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
+    list = [...starts.sort((a, b) => a.length - b.length), ...mid.sort((a, b) => a.length - b.length), ...contains].slice(0, 12);
   }
   box.replaceChildren(...list.map(k => {
     const b = document.createElement('button');

@@ -65,6 +65,11 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     { const r = await p.evaluate(() => ['Mikami Yua new', '三上悠亞 无码', 'Hibiki Ootsuki', '河北彩花 旧作', '河北彩伽 新作', 'Lana Rhodes', 'random title'].map(t => (titleActs(t)[0] || [''])[0]).join(','));
       check('배우 별명: 같은 배우로 알아봄', r === '미카미 유아,미카미 유아,오츠키 히비키,카와키타 사이카,카와키타 사이카,라나 로즈,', r); }
 
+    // v23.5: 치는 중인 글자도 자동완성 (유분 → 유부녀 · 질ㅆ → 질싸)
+    { const r = await p.evaluate(() => { const one = v => { $('keyword').value = v; renderSuggest(); return [...$('suggest').querySelectorAll('button')].map(b => b.firstChild.textContent); };
+        const a = one('유분'), b = one('질ㅆ'), c = one('유부'); $('keyword').value = ''; renderSuggest(); return { a: a.includes('유부녀'), b: b.includes('질싸'), c: c.includes('유부녀') }; });
+      check('자동완성: 치는 중인 글자도 (유분 → 유부녀)', r.a && r.b && r.c, JSON.stringify(r)); }
+
     // v22.4·22.5: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 정식판·무수정 유출판 카드 (노모 켜면 무수정 먼저)
     { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('midv-402-uncensored-leak', true); _msvHas.set('midv-402-english-subtitle', false);
         ['abcd-123', 'abcd-123-uncensored-leak', 'abcd-123-english-subtitle'].forEach(k => _msvHas.set(k, false));

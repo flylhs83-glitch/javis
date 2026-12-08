@@ -221,6 +221,24 @@ finally:
     S.fetch = _f; S.host_ok = _ho; S._rel_cache.clear()
 eq('🌐 관련 영상', [[(i['href'], i['title'], i.get('pv', '')) for i in r['items']] for r in rl],
    [[('https://www.xvideos.com/video.r1/a', 'Rel A', 'https://t/1.mp4')], [('https://www.pornhub.com/view_video.php?viewkey=r2', 'Other one video', '')]])
+# 8.4: 공식 API — 화면이 막히면 Eporner·Pornhub·RedTube API로 (한글 등 API가 못 찾으면 원래 결과 그대로)
+API = {'eporner.com': {'videos': [{'url': 'https://www.eporner.com/video-a1/b/', 'title': 'Epo one &amp; two', 'length_sec': 3668, 'default_thumb': {'src': 'https://static-ca-cdn.eporner.com/thumbs/static4/1/19/192/19225047/8_360.jpg'}}]},
+       'pornhub.com': {'videos': [{'url': 'https://www.pornhub.com/view_video.php?viewkey=p1', 'title': 'Ph straight', 'duration': '14:29', 'default_thumb': 'https://t/p1.jpg', 'segment': 'straight'},
+                                  {'url': 'https://www.pornhub.com/view_video.php?viewkey=p2', 'title': 'Ph other seg', 'duration': '1:00', 'default_thumb': 'https://t/p2.jpg', 'segment': 'gay'}]},
+       'redtube.com': {'videos': [{'video': {'url': 'https://www.redtube.com/1', 'title': 'Rt one', 'duration': '6:00', 'default_thumb': 'https://t/r.jpg'}}]}}
+_uo = S.urllib.request.urlopen; _jh = S.judge_html
+S.urllib.request.urlopen = lambda req, timeout=0: _R(json.dumps(next(v for k, v in API.items() if k in req.full_url)).encode())
+S.judge_html = lambda u, lang=None: {'st': 'unk', 'why': 'blocked', 'code': 403}
+try:
+    ap = [S.judge(u) for u in ('https://www.eporner.com/search/asian%20wife/', 'https://www.pornhub.com/video/search?search=asian', 'https://www.redtube.com/?search=asian')]
+    S.judge_html = lambda u, lang=None: {'st': 'yes', 'n': 9, 'items': []}
+    ap_ok = S.judge('https://www.eporner.com/search/asian/')
+finally:
+    S.urllib.request.urlopen = _uo; S.judge_html = _jh
+eq('공식 API: 막히면 대신', [[(i['href'], i['title'], i['dur'], i.get('pv', '')) for i in r['items']] for r in ap],
+   [[('https://www.eporner.com/video-a1/b/', 'Epo one & two', '1:01:08', 'https://static-ca-cdn.eporner.com/thumbs/static4/1/19/192/19225047/19225047-preview.mp4')],
+    [('https://www.pornhub.com/view_video.php?viewkey=p1', 'Ph straight', '14:29', '')], [('https://www.redtube.com/1', 'Rt one', '6:00', '')]])
+eq('공식 API: 화면이 되면 안 씀', ap_ok.get('api'), None)
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

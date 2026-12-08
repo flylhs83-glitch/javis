@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.3'
+SERVER_VERSION = '8.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1160,6 +1160,61 @@ def judge_xvchan(url):   # XVideos 업로더 최신 영상 — 목록이 POST로
     return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 8.4: 공식 API로 검색 — Eporner(v2 API) · Pornhub·RedTube(웹마스터 API)
+#   화면(HTML)이 막히거나(지역·연령 인증·접속 검사) 결과를 못 읽을 때만 대신 씀 · 한글 검색은 API가 못 찾아서 화면이 먼저
+def _api_json(u):
+    req = urllib.request.Request(u, headers={'User-Agent': UA, 'Accept': 'application/json'})
+    return json.loads(urllib.request.urlopen(req, timeout=20).read(BODY_MAX))
+
+
+def _hms(sec):
+    try:
+        s = int(sec)
+    except (TypeError, ValueError):
+        return ''
+    return f'{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}' if s >= 3600 else f'{s // 60}:{s % 60:02d}'
+
+
+def api_search(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower().removeprefix('www.')
+    qs = urllib.parse.parse_qs(sp.query)
+    items = []
+    if host == 'eporner.com':
+        m = re.match(r'/search/([^/]+)/(?:(\d+)/)?$', sp.path)
+        if not m:
+            return None
+        d = _api_json('https://www.eporner.com/api/v2/video/search/?' + urllib.parse.urlencode(
+            {'query': urllib.parse.unquote_plus(m.group(1)), 'per_page': 60, 'page': m.group(2) or 1, 'thumbsize': 'big', 'order': 'most-popular', 'gay': 0, 'lq': 1, 'format': 'json'}))
+        for v in d.get('videos') or []:
+            th = (v.get('default_thumb') or {}).get('src') or ''
+            it = {'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': th, 'dur': _hms(v.get('length_sec'))}
+            m2 = _EPO_PV.search(th)
+            if m2:
+                it['pv'] = m2.group(1).replace('static-key-cdn', 'static-ca-cdn') + '/' + m2.group(2) + '-preview.mp4'
+            items.append(it)
+    elif host == 'pornhub.com' and sp.path == '/video/search' and qs.get('search'):
+        a = {'search': qs['search'][0], 'page': (qs.get('page') or ['1'])[0], 'thumbsize': 'large'}   # 분류(아마추어)까지 넘기면 검색어와 상관없는 게 섞여서 검색어만
+        d = _api_json('https://www.pornhub.com/webmasters/search?' + urllib.parse.urlencode(a))
+        for v in d.get('videos') or []:
+            if v.get('segment') not in (None, '', 'straight'):
+                continue
+            items.append({'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': v.get('default_thumb') or v.get('thumb') or '', 'dur': v.get('duration') or ''})
+    elif host == 'redtube.com' and qs.get('search'):
+        d = _api_json('https://api.redtube.com/?' + urllib.parse.urlencode(
+            {'data': 'redtube.Videos.searchVideos', 'output': 'json', 'search': qs['search'][0], 'page': (qs.get('page') or ['1'])[0], 'thumbsize': 'big'}))
+        for w in d.get('videos') or []:
+            v = w.get('video') or {}
+            items.append({'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': v.get('default_thumb') or v.get('thumb') or '', 'dur': v.get('duration') or ''})
+    else:
+        return None
+    items = [i for i in items if i['href'].startswith('https://') and len(i['title']) >= 4]
+    if not items:
+        return {'st': 'no', 'why': 'text', 'api': 1}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {}), 'api': 1}
+
+
 # 8.3: 🌐 사이트 추천 관련 영상 — 영상 페이지에 사이트가 넣어 둔 '관련 영상' (XVideos·XNXX는 페이지 안 JSON · 나머지는 페이지의 영상 카드)
 _rel_cache = OrderedDict()
 _XV_REL = re.compile(r'video_related=(\[.*?\]);')
@@ -1298,6 +1353,13 @@ def judge(url, lang=None):
         if r:
             return r
     r = judge_html(url, lang)
+    if r.get('st') != 'yes' and r.get('why') != '404':   # 8.4: 화면이 막히거나 못 읽으면 공식 API로
+        try:
+            a = api_search(url)
+        except Exception:
+            a = None
+        if a and (a['st'] == 'yes' or r.get('st') == 'unk'):
+            return a
     # 6.10: SunPorno — 검색 주소(/s/)는 접속 검사로 막혀도 태그 주소(/tags/…/)는 열려 있음 → 전체 말 태그 → 첫 단어 태그
     sp = urllib.parse.urlsplit(url)
     if r.get('st') != 'yes' and (sp.hostname or '').lower().endswith('sunporno.com') and sp.path.startswith('/s/'):
