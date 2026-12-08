@@ -193,6 +193,17 @@ finally:
     S.fetch = _f; S._meta_cache.clear()
 eq('🎞 품번 정보', [(m.get('ok'), m.get('why'), m.get('acts'), m.get('tags'), m.get('date')) for m in mt],
    [(True, None, [{'ja': '花子', 'en': 'Hanako'}], ['美少女', '巨乳'], '2024-01-02'), (False, 'hidden', None, None, None), (False, 'none', None, None, None), (False, 'code', None, None, None)])
+# 9.0: r18.dev가 막히면 JavBus로 (제목 앞 품번·끝 배우 이름 떼기 · 꾸밈 장르 빼기 · 盗撮은 안 보여 줌)
+JB = {'https://www.javbus.com/ABC-200': '<h3>ABC-200 テスト作品 花子 太郎</h3><a class="bigImage" href="/pics/cover/x_b.jpg"><p><span class="header">識別碼:</span> <span style="color:#CC0000;">ABC-200</span></p><p><span class="header">發行日期:</span> 2024-01-02</p><p><span class="header">長度:</span> 120分鐘</p><p><span class="header">製作商:</span> <a href="/s">M</a></p>'
+      '<span class="genre"><label><input type="checkbox"><a href="/g">巨乳</a></label></span><span class="genre"><label><input type="checkbox"><a href="/g">高畫質</a></label></span><div class="star-name"><a href="/s1" title="太郎">太郎</a></div><div class="star-name"><a href="/s2" title="花子">花子</a></div>',
+      'https://www.javbus.com/ABC-201': '<h3>ABC-201 x</h3><span class="genre"><label><input type="checkbox"><a href="/g">盗撮・のぞき</a></label></span>'}
+_r = S._r18; S._r18 = lambda p: None; S.fetch = lambda u, *a: (200, JB[u], u) if u in JB else (404, '', u)
+try:
+    S._meta_cache.clear(); jb = [S.meta_of(c) for c in ('ABC-200', 'ABC-201', 'ABC-202')]
+finally:
+    S.fetch = _f; S._r18 = _r; S._meta_cache.clear()
+eq('🎞 품번 정보 JavBus로 대신', [(m.get('ok'), m.get('why'), m.get('code'), m.get('title'), m.get('date'), m.get('mins'), m.get('maker'), m.get('tags'), [a['ja'] for a in m.get('acts') or []]) for m in jb],
+   [(True, None, 'ABC-200', 'テスト作品', '2024-01-02', 120, 'M', ['巨乳'], ['太郎', '花子']), (False, 'hidden', None, None, None, None, None, None, []), (False, 'none', None, None, None, None, None, None, [])])
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
       'https://www.pornhub.com/view_video.php?viewkey=1': '<span class="usernameWrapper"> <a href="/channels/oops-family" data-x="1">Oops Family</a>',

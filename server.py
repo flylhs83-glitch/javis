@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.9'
+SERVER_VERSION = '9.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -835,7 +835,7 @@ def _iri(u):   # 7.8: 주소에 일본어·한글이 그대로 있으면 %로 (�
 
 
 # 8.8: 버튼 하나짜리 성인 확인 — 사람이 [18세 이상] 누를 때 사이트가 남기는 표시를 같이 보냄 (나이 인증·신분증 요구는 해당 없음)
-AGE_COOKIES = {}   # 8.9: PornTube는 유료(Bang!)라 뺌 · 버튼 하나짜리 확인 사이트가 생기면 여기에 '주소': '표시'
+AGE_COOKIES = {'javbus.com': 'age=verified; dv=1'}   # 8.9: PornTube는 유료(Bang!)라 뺌 · 9.0: JavBus(품번 정보 대신 채우기)
 
 
 def age_cookie(host):
@@ -1106,10 +1106,16 @@ def meta_of(code):
     hit = _meta_cache.get(code)
     if hit and time.time() - hit[0] < 86400:
         return hit[1]
-    a = _r18('dvd_id=' + code + '/json')
-    d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
-    if not d:
-        out = {'ok': False, 'why': 'none'}
+    try:
+        a = _r18('dvd_id=' + code + '/json')
+        d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
+    except Exception:
+        d = None
+    if not d:   # 9.0: r18.dev가 막히거나 없으면 JavBus로 대신
+        try:
+            out = meta_javbus(code)
+        except Exception:
+            out = {'ok': False, 'why': 'none'}
     else:
         cats = [c.get('name_ja') or c.get('name_en') or '' for c in d.get('categories') or []]
         if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in ((y or '').replace('美少女', '') for y in [d.get('title_ja'), d.get('title_en')] + cats)):   # 美少女 = '예쁜 여자' 장르 이름 (성인 배우)
@@ -1126,6 +1132,34 @@ def meta_of(code):
     while len(_meta_cache) > 2000:
         _meta_cache.popitem(last=False)
     return out
+
+
+# 9.0: 🎞 품번 정보 대신 채우기 — JavBus 작품 페이지 (버튼 하나짜리 성인 확인은 AGE_COOKIES가 넘김)
+_JB_P = re.compile(r'<span class="header">([^<:]+):</span>\s*(?:<(?:a|span)\b[^>]*>)?([^<]*)')
+_JB_G = re.compile(r'<span class="genre"><label><input[^>]*><a [^>]*>([^<]+)</a>')
+_JB_S = re.compile(r'<div class="star-name"><a [^>]*title="([^"]+)"')
+
+
+def meta_javbus(code):
+    st, page, _ = fetch('https://www.javbus.com/' + code.upper(), 'ja,en;q=0.8')
+    m = re.search(r'<h3>([^<]+)</h3>', page or '') if st == 200 else None
+    if not m:
+        return {'ok': False, 'why': 'none'}
+    info = {k.strip(): H.unescape(v).strip() for k, v in _JB_P.findall(page)}
+    acts = [H.unescape(x) for x in _JB_S.findall(page)][:8]
+    tags = [H.unescape(x) for x in _JB_G.findall(page) if x not in ('高畫質', '數位馬賽克', '單體作品', 'DMM獨家')][:12]
+    title = H.unescape(m.group(1)).strip()
+    title = re.sub(r'^' + re.escape(info.get('識別碼') or code.upper()) + r'\s*', '', title, flags=re.I)
+    tail = re.compile(r'\s*(?:' + '|'.join(map(re.escape, acts)) + r')\s*$') if acts else None
+    while tail and tail.search(title) and len(tail.sub('', title)) >= 4:   # 끝에 붙은 배우 이름들 (순서 상관없이)
+        title = tail.sub('', title)
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in (y.replace('美少女', '') for y in [title] + tags)):
+        return {'ok': False, 'why': 'hidden'}
+    cv = re.search(r'<a class="bigImage" href="([^"]+)"', page)
+    mins = re.match(r'\d+', info.get('長度', ''))
+    return {'ok': True, 'code': info.get('識別碼') or code.upper(), 'title': title, 'date': info.get('發行日期', ''), 'mins': int(mins.group(0)) if mins else 0,
+            'maker': info.get('製作商', ''), 'label': info.get('發行商', ''), 'series': info.get('系列', ''), 'director': info.get('導演', ''),
+            'acts': [{'ja': a, 'en': ''} for a in acts], 'tags': tags, 'cover': urljoin('https://www.javbus.com/', cv.group(1)) if cv else '', 'src': 'javbus'}
 
 
 # 8.2: 📺 업로더·채널 구독 — 영상 페이지에서 올린 사람(채널) 찾기 → 그 사람의 최신 영상 목록 주소 (미리보기는 /check가 읽음)
