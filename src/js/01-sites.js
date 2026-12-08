@@ -87,7 +87,8 @@ const SITES = {
     { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
-    // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · JavQuick(검색 고장) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
+    { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
+    // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
     { name: 'JavHDPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.javhdporn.net'], search: '{base}/?s={q}' },   // v10.0 · 검색 실측 (일본어 143 · 영어 141 · 품번 됨)
@@ -246,7 +247,7 @@ const SITE_DESC = {
   'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
-  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
+  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };
 Object.assign(SITE_DESC, {

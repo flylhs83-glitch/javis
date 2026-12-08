@@ -1,5 +1,12 @@
 # 변경 기록
 
+## 화면 23.8 (2026-12-08)
+- 예전에 못 붙인 곳 다시 확인 (사용자 요청)
+  - ➕ **JavQuick**: 검색 주소가 `/search?q=`로 바뀌어 이제 됨 · 미리보기 (영어·일본어·품번)
+  - 그대로: iXXX·TubeSafari·Hanime1·Iwara·HentaiHaven·Tik.porn(Cloudflare) · MGStage(유료·403) · JavBus(작품 정보만) · BJ you·KBJ7(접속 안 됨) · POVKOREA(로그인)
+  - 연결만 그대로: PornTube·Avple(막힘) · BrutalJAV(검색어와 상관없이 같은 3개) · 딸튜브 일본(접속 안 됨)
+  - 안 넣음: TokyoMotion·好色·85PO(미성년 쪽) · Twivideo·왕부랄·한국 야동 사이트(유출·몰래 찍은 영상 중심)
+
 ## 서버 8.5 · 화면 23.7 (2026-12-08)
 - 🎞 PervertTube · Heavy-R · eFukt **미리보기 켬** (사용자 요청)
   - 이 3곳 미리보기에만 제목에 **voyeur(몰카)·sleep(자는 사람)** 이 있으면 숨김 — 종류마다 1개씩 (사용자 허락 · 다른 사이트 거르는 말은 그대로)
