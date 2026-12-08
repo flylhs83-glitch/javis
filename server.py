@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.8'
+SERVER_VERSION = '8.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -835,7 +835,7 @@ def _iri(u):   # 7.8: 주소에 일본어·한글이 그대로 있으면 %로 (�
 
 
 # 8.8: 버튼 하나짜리 성인 확인 — 사람이 [18세 이상] 누를 때 사이트가 남기는 표시를 같이 보냄 (나이 인증·신분증 요구는 해당 없음)
-AGE_COOKIES = {'porntube.com': 'av=1'}
+AGE_COOKIES = {}   # 8.9: PornTube는 유료(Bang!)라 뺌 · 버튼 하나짜리 확인 사이트가 생기면 여기에 '주소': '표시'
 
 
 def age_cookie(host):

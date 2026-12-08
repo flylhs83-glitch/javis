@@ -248,7 +248,9 @@ eq('공식 API: API도 못 찾으면 막힘 그대로', (ap_ko.get('st'), ap_ko.
 # 8.5: 익스트림 3곳만 voyeur 숨김 (8.6: sleep 뺌) · 다른 사이트는 그대로
 its = lambda: [{'title': t, 'thumb': 'https://i/%d.jpg' % i, 'href': 'h%d' % i} for i, t in enumerate(['Pissing Voyeured girl', 'wife slept on sofa', 'Sleeping beauty x', 'normal amateur'])]
 eq('익스트림 3곳만 몰카(voyeur) 숨김', ([x['href'] for x in S.screen(its(), 'https://www.heavy-r.com/search/a.html')], [x['href'] for x in S.screen(its(), 'https://www.xvideos.com/?k=a')]), (['h1', 'h2', 'h3'], ['h0', 'h1', 'h2', 'h3']))
-eq('성인 확인 버튼 표시 (PornTube만)', [S.age_cookie(h) for h in ('www.porntube.com', 'porntube.com', 'notporntube.com', 'www.xvideos.com')], ['av=1', 'av=1', '', ''])
+S.AGE_COOKIES['example-age.com'] = 'av=1'
+eq('성인 확인 버튼 표시 (적힌 사이트만)', [S.age_cookie(h) for h in ('www.example-age.com', 'example-age.com', 'notexample-age.com', 'www.xvideos.com')], ['av=1', 'av=1', '', ''])
+S.AGE_COOKIES.clear()
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
