@@ -239,9 +239,9 @@ eq('공식 API: 막히면 대신', [[(i['href'], i['title'], i['dur'], i.get('pv
    [[('https://www.eporner.com/video-a1/b/', 'Epo one & two', '1:01:08', 'https://static-ca-cdn.eporner.com/thumbs/static4/1/19/192/19225047/19225047-preview.mp4')],
     [('https://www.pornhub.com/view_video.php?viewkey=p1', 'Ph straight', '14:29', '')], [('https://www.redtube.com/1', 'Rt one', '6:00', '')]])
 eq('공식 API: 화면이 되면 안 씀', ap_ok.get('api'), None)
-# 8.5: 익스트림 3곳만 voyeur·sleep(slept) 숨김 · 다른 사이트는 그대로
+# 8.5: 익스트림 3곳만 voyeur 숨김 (8.6: sleep 뺌) · 다른 사이트는 그대로
 its = lambda: [{'title': t, 'thumb': 'https://i/%d.jpg' % i, 'href': 'h%d' % i} for i, t in enumerate(['Pissing Voyeured girl', 'wife slept on sofa', 'Sleeping beauty x', 'normal amateur'])]
-eq('익스트림 3곳만 몰카·수면 숨김', ([x['href'] for x in S.screen(its(), 'https://www.heavy-r.com/search/a.html')], [x['href'] for x in S.screen(its(), 'https://www.xvideos.com/?k=a')]), (['h3'], ['h0', 'h1', 'h2', 'h3']))
+eq('익스트림 3곳만 몰카(voyeur) 숨김', ([x['href'] for x in S.screen(its(), 'https://www.heavy-r.com/search/a.html')], [x['href'] for x in S.screen(its(), 'https://www.xvideos.com/?k=a')]), (['h1', 'h2', 'h3'], ['h0', 'h1', 'h2', 'h3']))
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──

@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.5'
+SERVER_VERSION = '8.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -393,8 +393,8 @@ def hid_kind(m):
 _TITLE_JUNK = re.compile(r'^(?:Thumbnail for|Anteprima del video:|Preview (?:of|for)|Watch)\s+|\s+-\s+Owner LuxureTV$', re.I)
 
 
-# 8.5: 사용자 업로드 익스트림 3곳 — 이 사이트들 미리보기에만 몰카(voyeur)·자는 사람(sleep) 한 개씩 (사용자 허락 · 다른 사이트는 그대로)
-SITE_HIDE = (re.compile(r'(?:^|\.)(?:perverttube\.com|heavy-r\.com|efukt\.com)$'), re.compile(r'voyeur|sle(?:ep|pt)', re.I))
+# 8.5: 사용자 업로드 익스트림 3곳 — 이 사이트들 미리보기에만 몰카(voyeur) 한 단어 (8.6: 사용자 결정으로 sleep 뺌 · 다른 사이트는 그대로)
+SITE_HIDE = (re.compile(r'(?:^|\.)(?:perverttube\.com|heavy-r\.com|efukt\.com)$'), re.compile(r'voyeur', re.I))
 
 
 def screen(items, base):

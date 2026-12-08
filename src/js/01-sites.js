@@ -208,7 +208,7 @@ const SITES = {
     { name: 'Tik.porn', mirrors: ['https://tik.porn'], search: '{base}/search?q={q}' },
     { name: 'SxyPrn',    mirrors: ['https://sxyprn.com'],       search: '{base}/{dash}.html' },
     { name: 'Motherless', mirrors: ['https://motherless.com'],    search: '{base}/term/videos/{q}' },
-    // v23.6 사용자 요청 · 사용자 업로드 익스트림 · v23.7 미리보기 켬 (서버 8.5: 이 3곳만 voyeur·sleep 제목 숨김)
+    // v23.6 사용자 요청 · 사용자 업로드 익스트림 · v23.7 미리보기 켬 (서버 8.5~: 이 3곳만 voyeur 제목 숨김)
     { name: 'PervertTube', mirrors: ['https://www.perverttube.com'], search: '{base}/search/{dash}/' },
     { name: 'Heavy-R', mirrors: ['https://www.heavy-r.com'], search: '{base}/search/{q}.html' },
     { name: 'eFukt', mirrors: ['https://efukt.com'], search: '{base}/search/{q}/' },   // 여기선 지역 차단이라 검색 주소 확인 못 함
