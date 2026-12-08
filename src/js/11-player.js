@@ -393,14 +393,18 @@ function simTabs(c, idx) {
     here.note = scored.length && scored[0][0] > 0 ? '' : '닮은 게 없어 다른 결과를 보여 드려요';
     return scored.slice(0, 96).map(r => ({ ...pvList[r[4]], _j: r[4] }));
   } };
+  // v23.4: 🌐 사이트 추천 — 그 영상 페이지에 사이트가 넣어 둔 관련 영상 (서버 8.3+)
+  const site = SRV83 && /^https?:/.test(c.href || '') ? { id: 'site', label: '🌐 사이트 추천', note: `${c.label || c.site || '이 사이트'}가 이 영상과 관련 있다고 고른 영상`, empty: '이 사이트는 관련 영상을 안 줘요',
+    load: async () => { const r = await fetch('/related?u=' + encodeURIComponent(c.href)).then(x => x.json());
+      const sn = c.site || c.label || ''; return (r.items || []).filter(x => x.href && x.title && !(pvOwnOnly && !canPlayIn(x.href))).map(x => ({ ...x, site: sn, label: c.label || sn, sites: [sn] })); } } : null;
   const kw = $('keyword').value || '';
   const code = (findCodes(c.title)[0] || findCodes(kw)[0] || '').toUpperCase();
   const actsAll = [...ACTRESSES_JP, ...ACTRESSES_WEST];
   const acts = titleActs(c.title + ' ' + tagsOf(c.href).join(' ') + ' ' + kw).map(a => actsAll.find(x => x[0] === a[0])).filter(Boolean).slice(0, 2);
-  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
+  if (!code && !acts.length) { here.first = true; here.label = '🔁 비슷한 영상'; return site ? [here, site] : [here]; }   // 품번·배우가 없는 영상은 예전처럼 한 묶음
   if (acts.length) tabs.push({ id: 'act', label: '👩 ' + acts[0][0], note: `${acts.map(a => a[0]).join(' · ')}의 다른 영상 (앱 안 재생 먼저)`, empty: '이 배우의 다른 영상을 못 찾았어요',
     load: async () => {
-      const [ko, en, jp] = acts[0], re = new RegExp([en, jp, en.split(' ').reverse().join(' ')].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i');
+      const [ko, en, jp] = acts[0], re = actRe(acts[0]);   // v23.4: 별명도
       const ls = await Promise.all([...SIM_PLAY.map(n => simFetch(n, en)), simFetch('123AV', jp || en), simFetch('nJAV', jp || en)]);
       return simMerge(ls, c, x => (!code || !x.title.toUpperCase().includes(code)) && (!SIM_PLAY.includes(x.site) || re.test(x.title + ' ' + x.href)));
     } });
@@ -437,6 +441,7 @@ function simTabs(c, idx) {
       return out.sort((a, b) => b[0] - a[0]).slice(0, 48).map(([, it]) => ({ href: '#code-' + it.codes[0], code: it.codes[0], title: it.ko || it.title, thumb: it.thumb || '' }));
     } });
   tabs.push(here);
+  if (site) tabs.push(site);
   const want = store.get('ms.simTab', '');
   (tabs.find(t => t.id === want) || tabs[0]).first = true;
   return tabs;
@@ -676,7 +681,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '8.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '8.3';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -685,7 +690,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

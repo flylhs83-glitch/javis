@@ -232,7 +232,7 @@ async function loadMorePages() {
 // ── 👩 결과 속 배우 ── 미리보기 제목에 나온 배우 이름(사전 70명)을 모아 칩으로
 let ACT_RE = null;
 function actressHits(cards) {
-  if (!ACT_RE) ACT_RE = [...ACTRESSES_JP, ...ACTRESSES_WEST].map(([ko, en, jp]) => [ko, new RegExp('\\b' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), jp]);
+  if (!ACT_RE) ACT_RE = [...ACTRESSES_JP, ...ACTRESSES_WEST].map(a => [a[0], actRe(a), a[2]]);   // v23.4: 별명·뒤집은 이름·중국어 표기도
   const kw = $('keyword').value.replace(/\s/g, '');
   const hit = [];
   for (const [ko, re, jp] of ACT_RE) {

@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.2'
+SERVER_VERSION = '8.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1160,6 +1160,54 @@ def judge_xvchan(url):   # XVideos 업로더 최신 영상 — 목록이 POST로
     return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 8.3: 🌐 사이트 추천 관련 영상 — 영상 페이지에 사이트가 넣어 둔 '관련 영상' (XVideos·XNXX는 페이지 안 JSON · 나머지는 페이지의 영상 카드)
+_rel_cache = OrderedDict()
+_XV_REL = re.compile(r'video_related=(\[.*?\]);')
+
+
+def related_of(url):
+    sp = urlsplit(url)
+    if sp.scheme not in ('http', 'https') or not host_ok(url):
+        return {'ok': False, 'why': 'site'}
+    hit = _rel_cache.get(url)
+    if hit and time.time() - hit[0] < 1800:
+        return hit[1]
+    code, page, final = fetch(url)
+    if code != 200:
+        return {'ok': False, 'why': str(code)}
+    base, me = f'{sp.scheme}://{sp.netloc}', url.split('#')[0].rstrip('/')
+    items = []
+    m = _XV_REL.search(page)
+    if m:
+        try:
+            for v in json.loads(m.group(1)):
+                if v.get('u'):
+                    it = {'href': urljoin(base, v['u']), 'title': H.unescape(v.get('tf') or v.get('t') or ''), 'thumb': v.get('i') or '', 'dur': v.get('d') or ''}
+                    if v.get('ipu'):
+                        it['pv'] = v['ipu']
+                    items.append(it)
+        except ValueError:
+            items = []
+    if not items:
+        host = (sp.hostname or '').lower().removeprefix('www.')
+        seen = set()
+        for it in preview_items(page, final or url):
+            h2 = it['href'].split('#')[0].rstrip('/')
+            t = (it.get('title') or '').strip().lower()
+            if h2 == me or not t or t in seen or re.search(r'\.(?:jpe?g|png|webp|gif)$', h2, re.I):
+                continue
+            if (urlsplit(h2).hostname or '').lower().removeprefix('www.') != host or not VIDEO_HREF.search(urlsplit(h2).path + ('?' + urlsplit(h2).query if urlsplit(h2).query else '')):
+                continue
+            seen.add(t)
+            items.append(it)
+    items = screen([it for it in items if it['href'].split('#')[0].rstrip('/') != me], url)[:40] if items else []
+    out = {'ok': bool(items), 'items': items}
+    _rel_cache[url] = (time.time(), out)
+    while len(_rel_cache) > 500:
+        _rel_cache.popitem(last=False)
+    return out
+
+
 def judge_madou(url):
     code, html, final = fetch(url)
     if code != 200:
@@ -2222,6 +2270,13 @@ class Handler(SimpleHTTPRequestHandler):
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             try:
                 res = chan_of(u)
+            except Exception:
+                res = {'ok': False, 'why': 'err'}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
+        if p.path == '/related':   # 8.3: 🌐 사이트 추천 관련 영상
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            try:
+                res = related_of(u)
             except Exception:
                 res = {'ok': False, 'why': 'err'}
             return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())

@@ -41,6 +41,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
     await p.route(/\/meta\?c=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify(/MIDV-402/.test(x.request().url()) ? { ok: true, code: 'MIDV-402', title: 't', date: '2023-07-04', mins: 120, maker: 'ムーディーズ', label: 'MOODYZ DIVA', series: '', director: 'D', acts: [{ ja: '宮下玲奈', en: 'Lena Miyashita' }], tags: ['女教師'], cover: '' } : { ok: false }) }));
     await p.route(/\/chan\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: 'Uploader', page: 'https://www.xvideos.com/profiles/upl/videos/new/0', site: 'xvideos.com' }) }));
+    await p.route(/\/related\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ href: 'https://www.xvideos.com/video.rel1/a', title: 'Related one', thumb: '' }, { href: 'https://www.xvideos.com/video.rel2/b', title: 'Related two', thumb: '' }] }) }));
     await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
     await p.goto(`http://127.0.0.1:${PORT}/`); await p.waitForTimeout(1500);
     const fake = Array.from({ length: 8 }, (_, i) => ({ href: `https://www.xvideos.com/video${1000 + i}/test_${i}`, title: `Test wife creampie ${i}`, site: 'XVideos', label: 'XVideos', sites: ['XVideos'], alts: [], dur: '1:00', thumb: '' }));
@@ -59,6 +60,10 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#rimgBox .rimg-codes button')]; const n = bs.map(b => b.textContent).join(','), hits = document.querySelectorAll('#rimgBox .rimg-hit').length;
         const o = window.doSearch; let q = ''; window.doSearch = () => { q = $('keyword').value; }; if (bs[0]) bs[0].click(); window.doSearch = o; $('keyword').value = ''; return { n, hits, q }; });
       check('📷 캡처로 찾기: 품번 버튼 → 그 품번 검색', shown && r.n === '🗂 MIDV-402 검색,🗂 NGOD-135 검색' && r.hits === 1 && r.q === 'MIDV-402', JSON.stringify({ shown, ...r })); }
+
+    // v23.4: 배우 별명 — 뒤집은 이름·장음 표기·중국어 표기·바뀐 이름도 같은 배우
+    { const r = await p.evaluate(() => ['Mikami Yua new', '三上悠亞 无码', 'Hibiki Ootsuki', '河北彩花 旧作', '河北彩伽 新作', 'Lana Rhodes', 'random title'].map(t => (titleActs(t)[0] || [''])[0]).join(','));
+      check('배우 별명: 같은 배우로 알아봄', r === '미카미 유아,미카미 유아,오츠키 히비키,카와키타 사이카,카와키타 사이카,라나 로즈,', r); }
 
     // v22.4·22.5: MissAV(Cloudflare)는 표지 서버로 품번 확인 → 정식판·무수정 유출판 카드 (노모 켜면 무수정 먼저)
     { const r = await p.evaluate(() => { _msvHas.set('midv-402', true); _msvHas.set('midv-402-uncensored-leak', true); _msvHas.set('midv-402-english-subtitle', false);
@@ -124,6 +129,13 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         trendSubs = true; const src = buildTrend(); trendSubs = false; const u = src.map(x => x[2] + '|' + x[3]).join();
         chanSubs = keep; store.set('ms.subs', keep); return { t0, t1, n, u }; });
       check('📺 업로더 구독: 버튼 → 구독 중 · 구독 모아 보기에 그 목록', r.t0 === '📺 Uploader 구독' && r.t1 === '📺 Uploader 구독 중' && r.n === 1 && r.u === 'https://www.xvideos.com/profiles/upl/videos/new/0|📺 Uploader', JSON.stringify(r)); }
+    // v23.4: 🌐 사이트 추천 탭 — 그 영상 페이지의 관련 영상
+    { const r = await p.evaluate(async () => { const tb = [...document.querySelectorAll('#pvModal .sim-tab')]; const t = tb.find(b => b.textContent.startsWith('🌐 사이트 추천'));
+        const names = tb.map(b => b.textContent.split(' ')[0]).join(','); if (!t) return { names };
+        t.click(); for (let i = 0; i < 30 && !document.querySelector('#pvModal .pvm-sim-card[href*="rel1"]'); i++) await new Promise(ok => setTimeout(ok, 100));
+        const cards = [...document.querySelectorAll('#pvModal .pvm-sim-card')].map(a => a.title).join('|');
+        store.set('ms.simTab', ''); document.querySelector('#pvModal .sim-tab').click(); return { names, cards }; });
+      check('🌐 사이트 추천 탭: 관련 영상 카드', r.cards === 'Related one|Related two', JSON.stringify(r)); }
     check('비슷한 영상: 카드 7개 (지금 영상 빼고)', await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card').length) === 7);
     await p.evaluate(() => document.querySelectorAll('#pvModal .pvm-sim-card')[0].click());
     { const st = () => p.evaluate(() => ({ now: pvNow, t: (document.querySelector('.pvm-title') || {}).textContent, want: (pvList[pvNow] || {}).title }));

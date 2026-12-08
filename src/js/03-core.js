@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '23.3', APP_DATE = '2026-12-07';
+const APP_VERSION = '23.4', APP_DATE = '2026-12-07';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -69,7 +69,7 @@ const ACTRESSES_WEST = [
 const ACTRESSES_JP = [
   ['미카미 유아', 'Yua Mikami', '三上悠亜'], ['아오이 소라', 'Sora Aoi', '蒼井そら'], ['하타노 유이', 'Yui Hatano', '波多野結衣'],
   ['츠보미', 'Tsubomi', 'つぼみ'], ['아스카 키라라', 'Kirara Asuka', '明日花キララ'], ['하시모토 아리나', 'Arina Hashimoto', '橋本ありな'],
-  ['시이나 소라', 'Sora Shiina', '椎名そら'], ['카와키타 사이카', 'Saika Kawakita', '河北彩花'], ['아마츠카 모에', 'Moe Amatsuka', '天使もえ'],
+  ['시이나 소라', 'Sora Shiina', '椎名そら'], ['카와키타 사이카', 'Saika Kawakita', '河北彩伽'], ['아마츠카 모에', 'Moe Amatsuka', '天使もえ'],
   ['사쿠라 마나', 'Mana Sakura', '紗倉まな'], ['요시자와 아키호', 'Akiho Yoshizawa', '吉沢明歩'], ['오츠키 히비키', 'Hibiki Otsuki', '大槻ひびき'],
   ['아이자와 미나미', 'Minami Aizawa', '相沢みなみ'], ['유메노 아이카', 'Aika Yumeno', '夢乃あいか'], ['키시 아이노', 'Aino Kishi', '希志あいの'],
   ['마츠모토 이치카', 'Ichika Matsumoto', '松本いちか'], ['아라타 아리나', 'Arina Arata', '新有菜'], ['사사키 아키', 'Aki Sasaki', '佐々木あき'],
@@ -79,6 +79,19 @@ const ACTRESSES_JP = [
   ['이시카와 미오', 'Mio Ishikawa', '石川澪'], ['오쿠다 사키', 'Saki Okuda', '奥田咲'], ['하츠카와 미나미', 'Minami Hatsukawa', '初川みなみ'],
   ['미즈노 아사히', 'Asahi Mizuno', '水野朝陽'], ['키자키 제시카', 'Jessica Kizaki', '希崎ジェシカ'],
 ];
+/* v23.4: 배우 별명 (GitHub MDCz의 '배우 별명 묶기'에서 가져온 생각) — 같은 사람을 다르게 쓴 이름도 같은 배우로 알아봄
+   일본 배우는 이름 순서를 뒤집은 것(Mikami Yua)도 자동 · 장음 표기(Ootsuki)·바뀐 이름(河北彩花→河北彩伽)·중국어 사이트 표기(三上悠亞) */
+const ACT_ALIAS = {
+  'Yua Mikami': ['三上悠亞'], 'Sora Aoi': ['蒼井空'], 'Kirara Asuka': ['明日花綺羅'], 'Arina Hashimoto': ['橋本有菜'], 'Sora Shiina': ['椎名空'],
+  'Saika Kawakita': ['河北彩花'], 'Moe Amatsuka': ['天使萌'], 'Mana Sakura': ['紗倉真奈'], 'Akiho Yoshizawa': ['吉澤明步', '吉沢明步'],
+  'Hibiki Otsuki': ['Hibiki Ootsuki', 'Hibiki Ohtsuki', '大槻響'], 'Minami Aizawa': ['相澤南'], 'Aika Yumeno': ['夢乃愛華'], 'Aino Kishi': ['希志愛野'],
+  'Ichika Matsumoto': ['松本一香'], 'Aki Sasaki': ['佐佐木明希'], 'Kana Momonogi': ['桃乃木香奈'], 'Tsukasa Aoi': ['葵司'], 'Yu Shinoda': ['Yuu Shinoda', '篠田優'],
+  'Suzu Honjo': ['Suzu Honjou', '本莊鈴'], 'Karen Kaede': ['楓花戀'], 'Miku Ohashi': ['Miku Oohashi'], 'Mao Hamasaki': ['濱崎真緒'], 'Aoi Kururugi': ['樞木葵'],
+  'Saki Okuda': ['奧田咲'], 'Minami Hatsukawa': ['初川南'], 'Jessica Kizaki': ['希崎傑西卡'],
+  'Lana Rhoades': ['Lana Rhodes'], 'Ana Foxxx': ['Ana Foxx'],
+};
+const actNames = a => [...new Set([a[1], ...(a[2] ? [a[1].split(' ').reverse().join(' ')] : []), a[2], ...(ACT_ALIAS[a[1]] || [])].filter(Boolean))];
+const actRe = a => new RegExp(actNames(a).map(n => { const e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /[a-z]/i.test(n) ? '\\b' + e + '\\b' : e; }).join('|'), 'i');
 const compactKo = ko => ko.replace(/ /g, '');
 const ACTRESS_KEYS = new Set([...ACTRESSES_WEST, ...ACTRESSES_JP].map(a => compactKo(a[0])));
 

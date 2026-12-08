@@ -506,7 +506,7 @@ $('keyword').addEventListener('keydown', e => {
 $('goBtn').addEventListener('pointerdown', e => e.preventDefault());   // 키보드가 먼저 닫혀 화면이 튀지 않게
 $('goBtn').addEventListener('click', () => $('keyword').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
 // v23.3: 📷 캡처로 찾기 — 사진을 줄여서 서버로 → 서버가 Yandex 이미지 검색 → 품번 버튼(누르면 검색) · 같은 사진이 있는 페이지
-var SRV82 = false;
+var SRV82 = false, SRV83 = false;
 $('rimgBtn').addEventListener('click', () => { $('rimgFile').value = ''; $('rimgFile').click(); });
 $('rimgFile').addEventListener('change', async () => {
   const f = $('rimgFile').files[0], box = $('rimgBox');

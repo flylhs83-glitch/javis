@@ -211,6 +211,16 @@ try:
 finally:
     S.urllib.request.urlopen = _uo
 eq('📺 XVideos 업로더 목록', [(i['href'], i['title'], i['dur']) for i in xv['items']], [('https://www.xvideos.com/video.ab1/hot_wife', 'Hot wife', '18:00')])
+# 8.3: 🌐 사이트 추천 관련 영상 — XVideos JSON · 그 밖은 같은 사이트 영상 카드 (자기 자신·그림 주소 빼고)
+RP = {'https://www.xvideos.com/video.me1/x': 'var video_related=[{"u":"/video.r1/a","tf":"Rel A","i":"https://t/1.jpg","d":"5 min","ipu":"https://t/1.mp4"}];',
+      'https://www.pornhub.com/view_video.php?viewkey=me': '<a href="/view_video.php?viewkey=me"><img src="https://t/0.jpg" alt="Myself video"></a><a href="/view_video.php?viewkey=r2"><img src="https://t/2.jpg" alt="Other one video"></a><a href="https://other.example/video/9"><img src="https://t/9.jpg" alt="Elsewhere video"></a><a href="/photo/1.jpg"><img src="https://t/3.jpg" alt="A photo here"></a>'}
+S.fetch = lambda u, *a: (200, RP.get(u, ''), u); _ho = S.host_ok; S.host_ok = lambda u: True
+try:
+    S._rel_cache.clear(); rl = [S.related_of(u) for u in RP]
+finally:
+    S.fetch = _f; S.host_ok = _ho; S._rel_cache.clear()
+eq('🌐 관련 영상', [[(i['href'], i['title'], i.get('pv', '')) for i in r['items']] for r in rl],
+   [[('https://www.xvideos.com/video.r1/a', 'Rel A', 'https://t/1.mp4')], [('https://www.pornhub.com/view_video.php?viewkey=r2', 'Other one video', '')]])
 eq('WordPress: 검색어 없으면 안 함', S.judge_wp('https://wp.example/'), None)
 
 # ── 거르는 말이 미리보기에 적용되는지 (목록 내용은 check_filter.py 담당) ──
