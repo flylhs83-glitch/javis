@@ -186,7 +186,7 @@ const SITES = {
     { name: 'TXXX',      mirrors: ['https://txxx.com'],   // v9.8: www.txxx.com은 넘겨줄 때 검색어를 두 번 붙임 (실측)
           search: '{base}/search/?s={q}' },
     { name: 'HClips',    mirrors: ['https://hclips.com'],       search: '{base}/search/{q}/' },
-    { name: 'PornTube', linkOnly: true, mirrors: ['https://www.porntube.com'] },   // v22.6 사용자 요청 · 4tube 계열 · 검색이 성인 확인 화면으로 넘어가서 연결만
+    { name: 'PornTube', mirrors: ['https://www.porntube.com'], search: '{base}/search?q={q}' },   // v22.6 사용자 요청 · v24.2 🧪 폰 시험: 성인 확인이 버튼 하나(av=1 표시)라 서버 8.8이 같이 보냄 · 여기(미국)는 SFW 화면으로 넘겨서 확인 못 함
     { name: 'Upornia',   mirrors: ['https://upornia.com'],      search: '{base}/search/{q}/' },   // v22.6 사용자 요청 · TXXX 계열 (서버 7.8부터 미리보기·앱 안 재생)
     { name: 'LuxureTV',  mirrors: ['https://luxuretv.com'],     search: '{base}/searchgate.php?q={q}' },   // v10.0 · 유럽 일반 사이트 · 검색 실측 35
     // v10.2 (나라별 상위 사이트 다시 확인 · 실제 검색창으로 찾은 검색 주소 · 첫 화면에 거르는 말 없음 · 실측)
@@ -250,7 +250,7 @@ const SITE_DESC = {
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
   'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
-  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🔗 연결만 · 4tube 계열', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
+  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'PornTube': '🧪 폰 시험 · 4K 프로 작품', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
   'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'TubeSafari': '🧪 폰 시험 · 여러 튜브 통합검색', 'Tik.porn': '🧪 폰 시험 · 틱톡식 짧은 영상', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };

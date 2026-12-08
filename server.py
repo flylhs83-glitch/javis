@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.7'
+SERVER_VERSION = '8.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -834,6 +834,15 @@ def _iri(u):   # 7.8: 주소에 일본어·한글이 그대로 있으면 %로 (�
     return u if u.isascii() else urllib.parse.quote(u, safe=_IRI_SAFE)
 
 
+# 8.8: 버튼 하나짜리 성인 확인 — 사람이 [18세 이상] 누를 때 사이트가 남기는 표시를 같이 보냄 (나이 인증·신분증 요구는 해당 없음)
+AGE_COOKIES = {'porntube.com': 'av=1'}
+
+
+def age_cookie(host):
+    h = (host or '').lower()
+    return next((v for k, v in AGE_COOKIES.items() if h == k or h.endswith('.' + k)), '')
+
+
 def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
     url = _iri(url)
     host = urllib.parse.urlsplit(url).hostname or ''
@@ -841,6 +850,8 @@ def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
         return fetch_old(url, lang)
     headers = {'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
                'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'}
+    if age_cookie(host):
+        headers['Cookie'] = age_cookie(host)
     try:
         code, raw, hd, final = fetch_pooled(url, headers)
         enc = (hd.get('Content-Encoding') or '').lower()
@@ -869,6 +880,8 @@ def fetch_old(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
         'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'})
     host = urllib.parse.urlsplit(url).hostname or ''
+    if age_cookie(host):
+        req.add_header('Cookie', age_cookie(host))
     for attempt in (1, 2):                 # VPN은 가끔 연결이 끊김 → 한 번 더
         try:
             r = urllib.request.urlopen(req, timeout=_tmo(host))
