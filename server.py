@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '8.4'
+SERVER_VERSION = '8.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -393,9 +393,14 @@ def hid_kind(m):
 _TITLE_JUNK = re.compile(r'^(?:Thumbnail for|Anteprima del video:|Preview (?:of|for)|Watch)\s+|\s+-\s+Owner LuxureTV$', re.I)
 
 
+# 8.5: 사용자 업로드 익스트림 3곳 — 이 사이트들 미리보기에만 몰카(voyeur)·자는 사람(sleep) 한 개씩 (사용자 허락 · 다른 사이트는 그대로)
+SITE_HIDE = (re.compile(r'(?:^|\.)(?:perverttube\.com|heavy-r\.com|efukt\.com)$'), re.compile(r'voyeur|sle(?:ep|pt)', re.I))
+
+
 def screen(items, base):
     # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
     out, hidden, kinds = [], 0, {}
+    site_hide = bool(SITE_HIDE[0].search((urlsplit(base).hostname or '').lower())) if '://' in base else False
     for it in items:
         t = _TITLE_JUNK.sub('', it['title']).strip()
         if len(t) >= 4:
@@ -404,6 +409,9 @@ def screen(items, base):
         if m:
             hidden += 1
             k = hid_kind(m); kinds[k] = kinds.get(k, 0) + 1
+            continue
+        if site_hide and SITE_HIDE[1].search(it['title']):
+            hidden += 1; kinds['cam'] = kinds.get('cam', 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)
@@ -1904,9 +1912,10 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
     (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
