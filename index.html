@@ -3319,7 +3319,11 @@ const WORD_ROWS = [
 ["무디즈","Moodyz","ムーディーズ","MOODYZ","Moodyz","Moodyz"],
 ["마돈나","Madonna","マドンナ","玛丹娜","Madonna","Madonna"],
 ["아이디어 포켓","Idea Pocket","アイデアポケット","IdeaPocket","Idea Pocket","Idea Pocket"],
-["완즈","Wanz","ワンズファクトリー","WANZ","Wanz","Wanz"]
+["완즈","Wanz","ワンズファクトリー","WANZ","Wanz","Wanz"],
+["소변","piss|pee","放尿","尿","เยี่ยว","nước tiểu"],
+["뚱뚱","bbw|chubby|fat","ぽっちゃり","胖女","สาวอวบ","mập"],
+["비만","bbw|fat","ぽっちゃり","胖女","สาวอวบ","béo"],
+["스캇","scat","スカトロ","粪便","ขี้","phân"]
 ];
 /* ───────── 기본 사전 (값이 배열이면 동의어, 첫 번째가 기본) ─────────
    v18.7: 사전은 src/words.tsv 한 표에 있음 (한 줄 = 한국어 · 영어 · 일본어 · 중국어 · 태국어 · 베트남어)
@@ -3346,7 +3350,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '26.9', APP_DATE = '2026-12-10';
+const APP_VERSION = '27.0', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
