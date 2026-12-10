@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.7'
+SERVER_VERSION = '9.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -79,7 +79,7 @@ def thumb_of(a, keys=THUMB_ATTRS):
 
 # 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
 PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url',
-           'data-clip', 'data-front-video-preview-src')   # 6.5: YouJizz data-clip
+           'data-clip', 'data-front-video-preview-src', 'data-trailer_url')   # 6.5: YouJizz data-clip · 9.8: Noodlemagazine data-trailer_url
 
 
 _PV_SET = frozenset(PV_KEYS)
@@ -2156,8 +2156,25 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
+    # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
+    (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
+    (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
     (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
+def nuvid_src(url):
+    """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
+    m = re.search(r'/video/(\d+)', urlsplit(url).path)
+    if not m:
+        return {'st': 'no'}
+    d = _api_json(f'https://www.nuvid.com/player_config_json/?vid={m.group(1)}&aid=0&domain_id=0&embed=0&check_speed=0')
+    files = d.get('files') if isinstance(d, dict) else None
+    u2 = files and (files.get('hq') or files.get('lq'))
+    if not u2 or not u2.startswith('https://'):
+        return {'st': 'no'}
+    _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+    return {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+
+
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
 
@@ -2299,9 +2316,9 @@ def video_src(url):
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
-    if rules[0][0] in ('kvs', 'txxx'):
+    if rules[0][0] in ('kvs', 'txxx', 'nuvid'):
         try:
-            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url)
+            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url) if rules[0][0] == 'txxx' else nuvid_src(url)
         except Exception:
             out = {'st': 'err'}
         if out.get('st') == 'ok':
@@ -2314,7 +2331,7 @@ def video_src(url):
     out = {'st': 'no'}
     for kind, rx in rules:
         if kind in ('yj', 'src'):   # 5.9: (주소, 화질) 목록 → 720 이하 중 가장 큰 것 → 서버 중계
-            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/'))}
+            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/').replace('\\u0026', '&'))}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
                 u2 = cands[q]

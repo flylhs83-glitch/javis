@@ -1305,6 +1305,8 @@ const SITES = {
     { name: 'Nuvid',      mirrors: ['https://www.nuvid.club', 'https://www.nuvid.com'], search: '{base}/search/videos/{q}' },
     { name: 'AnyPorn',    mirrors: ['https://anyporn.com'],       search: '{base}/search/{q}/' },
     { name: 'AnySex',     mirrors: ['https://www.anysex.com'],    search: '{base}/search/?q={q}' },
+    // v25.4: yt-dlp가 지원하는 곳 중 우리에게 없던 곳 — 서버 실측 (움직이는 미리보기 · 접속 검사 없음 · 무료 · 우리 플레이어로 재생)
+    { name: 'Noodlemagazine', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -1331,7 +1333,7 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
   'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
@@ -3272,7 +3274,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '25.3', APP_DATE = '2026-12-10';
+const APP_VERSION = '25.4', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7118,7 +7120,7 @@ let watchPct = store.get('ms.pct', {});
 let pvOwnOnly = store.get('ms.pvOwnOnly', false);   // v19.6: ▶ 내 플레이어만   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const ownPlayable = href => RES_OK && ((SRV93 && OWN_93.test(href.replace(/^https?:\/\//, ''))) || /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
-  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))) || (SRV61 && OWN_61.test(href.replace(/^https?:\/\//, ''))) || (SRV62 && OWN_62.test(href.replace(/^https?:\/\//, ''))) || (SRV78 && OWN_78.test(href.replace(/^https?:\/\//, ''))) || (SRV80 && OWN_80.test(href.replace(/^https?:\/\//, ''))) || (SRV85 && OWN_85.test(href.replace(/^https?:\/\//, ''))));
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))) || (SRV61 && OWN_61.test(href.replace(/^https?:\/\//, ''))) || (SRV62 && OWN_62.test(href.replace(/^https?:\/\//, ''))) || (SRV78 && OWN_78.test(href.replace(/^https?:\/\//, ''))) || (SRV80 && OWN_80.test(href.replace(/^https?:\/\//, ''))) || (SRV85 && OWN_85.test(href.replace(/^https?:\/\//, ''))) || (SRV98 && OWN_98.test(href.replace(/^https?:\/\//, ''))));
 // v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
 //   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
 var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
@@ -7127,7 +7129,8 @@ var SRV85 = false;   // v23.7: 8.5부터 PervertTube·Heavy-R 앱 안 재생
 var SRV60 = false, SRV61 = false, SRV62 = false, SRV78 = false, SRV80 = false;   // v22.6: 7.8부터 myfans 속보
 const OWN_85 = /^(?:www\.)?(?:perverttube\.com|heavy-r\.com)\/video\//i;
 const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.3부터 FC2 공식 샘플을 우리 플레이어로
-var SRV93 = false, SRV97 = false;
+var SRV93 = false, SRV97 = false, SRV98 = false;
+const OWN_98 = /^(?:[a-z0-9-]+\.)?(?:nuvid\.(?:com|club)\/video\/\d+|noodlemagazine\.com\/watch\/)/i;   // v25.4: 서버 9.8부터 Nuvid · Noodlemagazine
 const OWN_80 = /^(?:www\.)?(?:rule34video\.com\/video|fyptt\.to\/\d+)\//i;   // v23.1: 8.0부터 Rule34Video · Fyptt
 const OWN_78 = /^(?:www\.)?(?:fans-sokuhou\.com\/v|upornia\.com|vjav\.com)\//i;   // myfans 속보 · Upornia · VJAV
    // v19.5: 6.2부터 PornDroids · XAsiat
@@ -7845,7 +7848,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
