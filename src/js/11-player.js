@@ -539,6 +539,10 @@ function rateButtons(c) {
   const bs = [mk(1, '👍', '좋아요 — 이 영상의 말이 든 카드를 앞으로'), mk(-1, '👎', '별로 — 이 영상은 미리보기 뒤로')];
   return bs;
 }
+/* v25.9: ▦ 카드 크기 — 한 줄에 1장(크게)·2장·3장(작게) · 기억함 */
+let pvCols = store.get('ms.pvCols', 2);
+const applyPvCols = () => { document.body.dataset.pvc = pvCols; };
+applyPvCols();
 function renderPreview() {
   renderPreview0();
   const box = $('pvBox'), old = $('pvTrend');
@@ -686,7 +690,9 @@ function renderPreview0() {
     return b;
   };
   // 지역(전체·일본·중화권·동남아)은 검색창 아래 #regionBar 한 곳에서 고름
-  srow.append(sortSel, chip('', 0), ...[...siteCount.entries()].sort((a, b) => b[1] - a[1]).map(([n, k]) => chip(n, k)));
+  const colBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-cols', textContent: `▦ ${pvCols}장`, title: '한 줄에 카드 몇 장 (누를 때마다 1 → 2 → 3)' });   // v25.9
+  colBtn.addEventListener('click', () => { pvCols = pvCols % 3 + 1; store.set('ms.pvCols', pvCols); applyPvCols(); colBtn.textContent = `▦ ${pvCols}장`; });
+  srow.append(colBtn, sortSel, chip('', 0), ...[...siteCount.entries()].sort((a, b) => b[1] - a[1]).map(([n, k]) => chip(n, k)));
   const acts = actressHitsMemo(cards);
   const arow = document.createElement('div');
   arow.className = 'pv-words pv-acts';

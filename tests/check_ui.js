@@ -325,6 +325,12 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     const own1 = await p.evaluate(() => [...document.querySelectorAll('#pvBox .pv-card')].map(a => a.href));
     check('내 플레이어만: 버튼 개수', /\(4\)/.test(own0), own0);
     check('내 플레이어만: 되는 영상만 · 다른 사이트 주소로 살림', own1.length === 4 && own1.every(h => /xvideos/.test(h)) && own1.includes('https://www.xvideos.com/video9999/alt'), own1);
+    // v25.9: ▦ 카드 크기 1 → 2 → 3장
+    { const r = await p.evaluate(() => { const k = pvCols, g = document.querySelector('#pvBox .pv-grid'), b = document.querySelector('#pvBox .pv-cols'); if (!g || !b) return null;
+        const cols = () => getComputedStyle(g).gridTemplateColumns.split(' ').length, out = [];
+        for (let i = 0; i < 3; i++) { b.click(); out.push([pvCols, cols(), b.textContent]); }
+        pvCols = k; store.set('ms.pvCols', k); applyPvCols(); return out; });
+      check('카드 크기 1·2·3장', r && r.map(x => x[1]).sort().join() === '1,2,3' && r.every(x => x[0] === x[1] && x[2] === `▦ ${x[0]}장`), JSON.stringify(r)); }
     await p.evaluate(() => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); previewData = window.__pd; pvSig = ''; });
 
     // ── v22.0 재생 창: 검색 결과 끝에서 ▶ → 다음 쪽 불러와 이어서 ──

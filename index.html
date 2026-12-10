@@ -845,6 +845,18 @@
 
 /* v25.8: 👍·👎 · ↩ 이전 검색 */
 .pv-rate.on { background: var(--accent, #4a7); color: #fff; }
+/* v25.9: ▦ 카드 크기 */
+body[data-pvc="1"] .pv-grid { grid-template-columns: minmax(0, 1fr); }
+body[data-pvc="3"] .pv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+body[data-pvc="3"] .pv-t { font-size: 11px; }
+body[data-pvc="3"] .pv-gl, body[data-pvc="3"] .pv-s { font-size: 10px; }
+body[data-pvc="3"] .pv-code { font-size: 10.5px; }
+@media (min-width: 600px) { body[data-pvc="1"] .pv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } body[data-pvc="3"] .pv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+body[data-pvc="3"] .pv-th .pv-scene { display: none; }
+body[data-pvc="3"] .pv-dur, body[data-pvc="3"] .pv-multi { font-size: 9.5px; padding: 0 3px; bottom: 2px; }
+body[data-pvc="3"] .pv-dur { right: 2px; } body[data-pvc="3"] .pv-multi { left: 2px; }
+body[data-pvc="3"] .pv-out { font-size: 9.5px; padding: 1px 4px; white-space: nowrap; }
+body[data-pvc="3"] .pv-play { width: 26px; height: 26px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -3314,7 +3326,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '25.8', APP_DATE = '2026-12-10';
+const APP_VERSION = '25.9', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7878,6 +7890,10 @@ function rateButtons(c) {
   const bs = [mk(1, '👍', '좋아요 — 이 영상의 말이 든 카드를 앞으로'), mk(-1, '👎', '별로 — 이 영상은 미리보기 뒤로')];
   return bs;
 }
+/* v25.9: ▦ 카드 크기 — 한 줄에 1장(크게)·2장·3장(작게) · 기억함 */
+let pvCols = store.get('ms.pvCols', 2);
+const applyPvCols = () => { document.body.dataset.pvc = pvCols; };
+applyPvCols();
 function renderPreview() {
   renderPreview0();
   const box = $('pvBox'), old = $('pvTrend');
@@ -8025,7 +8041,9 @@ function renderPreview0() {
     return b;
   };
   // 지역(전체·일본·중화권·동남아)은 검색창 아래 #regionBar 한 곳에서 고름
-  srow.append(sortSel, chip('', 0), ...[...siteCount.entries()].sort((a, b) => b[1] - a[1]).map(([n, k]) => chip(n, k)));
+  const colBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-cols', textContent: `▦ ${pvCols}장`, title: '한 줄에 카드 몇 장 (누를 때마다 1 → 2 → 3)' });   // v25.9
+  colBtn.addEventListener('click', () => { pvCols = pvCols % 3 + 1; store.set('ms.pvCols', pvCols); applyPvCols(); colBtn.textContent = `▦ ${pvCols}장`; });
+  srow.append(colBtn, sortSel, chip('', 0), ...[...siteCount.entries()].sort((a, b) => b[1] - a[1]).map(([n, k]) => chip(n, k)));
   const acts = actressHitsMemo(cards);
   const arow = document.createElement('div');
   arow.className = 'pv-words pv-acts';
