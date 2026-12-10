@@ -73,6 +73,13 @@ pv = S.extract('<a href="https://www.xozilla.com/videos/54567/some-sample-maid-c
                '<div class="img"><img class="thumb" data-original="https://i.xozilla.com/contents/videos_screenshots/54000/54567/300x169/7.jpg" alt="Some sample maid clip"></div></a>', 'https://www.xozilla.com/search/wife/')
 eq('Xozilla 미리보기', pv and pv[0].get('pv'), 'https://www.xozilla.com/get_file/7/ab/54000/54567/54567_vthumb.mp4/')
 
+# ── 10.0: 검색어 강조 칸(<span class='marker'>)이 있으면 짧은 말도 제목에 (VivaTube) ──
+pv = S.extract('<div class="whack"><a href="/video/121273/gorgeous-asian-milf" class="bite"><img src="https://g1.vivpsn.com/media/videos/tmb/121273/320_240/15.jpg" alt="" data-webm="https://g5.vivpsn.com/media/videos/tmb/121273/121273.mp4"> <i class="phase">10:00</i></a>'
+               '<strong><a href="/video/121273/gorgeous-asian-milf"> Gorgeous <span class=\'marker\'>Asian</span> <span class=\'marker\'>MILF</span> in stockings gets filled up by a black <span class=\'marker\'>Wife</span></a></strong></div>', 'https://m.vivatube.com/?search=asian%20milf')
+eq('VivaTube 강조된 말 제목', pv and pv[0]['title'], 'Gorgeous Asian MILF in stockings gets filled up by a black Wife')
+pv = S.extract('<a href="/video/555/some-sample-title/"><img src="https://x.example.com/t.jpg" alt=""><span class="hd">HD</span><span>New</span> Some sample long title</a>', 'https://www.example.com/search/x/')
+eq('강조 칸 없으면 짧은 말 안 붙임', pv and pv[0]['title'], 'Some sample long title')
+
 # ── 6.7: RedGIFs 공식 목록 · WordPress 공개 글 목록 ──
 rg = S.rg_items({'gifs': [{'id': 'happyfoxy', 'duration': 75, 'tags': ['Asian', 'Solo'], 'description': '',
                            'urls': {'poster': 'https://media.redgifs.com/A-poster.jpg', 'sd': 'https://media.redgifs.com/A-mobile.mp4'}},

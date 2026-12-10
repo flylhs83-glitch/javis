@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.9'
+SERVER_VERSION = '10.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -110,6 +110,10 @@ _BG_RE = re.compile(r'background-image\s*:\s*url\([\'"]?([^\'")]+)', re.I)
 _BG_IMG = re.compile(r'\.(?:jpe?g|webp|png)', re.I)
 
 
+_HL_TAGS = ('span', 'b', 'strong', 'em', 'mark')
+_HL_CLS = re.compile(r'marker|highlight|\bhl\b|\bmatch', re.I)
+
+
 class P(HTMLParser):
     def __init__(self, base):
         super().__init__(convert_charrefs=True)
@@ -166,6 +170,8 @@ class P(HTMLParser):
             icon = (a.get('src') or '').lower().split('?')[0].endswith('.svg') or any(str(a.get(k) or '').isdigit() and int(a[k]) <= 40 for k in ('width', 'height'))
             if alt and not icon and len(alt) > len(it['title']):   # 7.3: HD·담기 같은 작은 아이콘 그림 설명은 제목 아님 (PornOne)
                 it['title'] = alt
+        elif self.stack and self.stack[-1] and tag in _HL_TAGS and _HL_CLS.search(a.get('class') or ''):
+            self.items[self.stack[-1]]['hl'] = True   # 10.0: 검색어 강조 칸 (VivaTube <span class='marker'>) — 짧은 조각도 제목에 이어 붙임
         elif self.stack and self.stack[-1]:
             for k in ('data-duration', 'data-time'):
                 if a.get(k) and not self.items[self.stack[-1]]['dur']:
@@ -173,7 +179,12 @@ class P(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == 'a' and self.stack:
-            self.stack.pop()
+            top = self.stack.pop()
+            it = self.items.get(top)
+            if it and it.get('pend'):   # 10.0: 강조 칸이 있던 링크면 끝에 남은 짧은 말도 붙임
+                if it.get('hl') and it['text']:
+                    it['text'] = (it['text'] + ' ' + ' '.join(it['pend']))[:200]
+                it['pend'] = []
 
     def handle_data(self, data):
         if not self.stack or not self.stack[-1]:
@@ -186,7 +197,11 @@ class P(HTMLParser):
         if m and not it['dur']:
             it['dur'] = m.group(0)
         elif len(d) > 8 and not DUR.fullmatch(d):
-            it['text'] = (it['text'] + ' ' + d)[:200]
+            pend = it.get('pend') or []
+            it['text'] = (it['text'] + ' ' + ' '.join((pend if it.get('hl') else []) + [d])).strip()[:200]
+            it['pend'] = []
+        elif not m:
+            it.setdefault('pend', []).append(d)   # 10.0: 짧은 조각은 잠깐 모아 둠 (강조 칸이 있는 링크에서만 씀)
 
     def get(self, href):
         if href not in self.items:
