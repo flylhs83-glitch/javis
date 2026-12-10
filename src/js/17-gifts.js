@@ -11,6 +11,9 @@ function learnByWatch(w, sec) {
   if (!tasteOn || !w || !w.title) return;
   const pct = watchPct[w.href] || 0;
   if (pct >= 70) { for (let i = 0; i < 3; i++) learnFromTitle(w.title); taste.done = (taste.done || 0) + 1; store.set('ms.taste', taste); }
+  if (pct >= 70) { for (const k of titleWords(w.title)) bump(watchW, k);   // v25.7: 👁 미리보기 순서용
+    const ks = Object.keys(watchW); if (ks.length > 300) ks.sort((a, b) => watchW[a].t - watchW[b].t).slice(0, ks.length - 300).forEach(k => delete watchW[k]);
+    store.set('ms.watchW', watchW); }
   else if (w.tv && sec < 6) {   // TV에서 바로 넘김 = 별로 → 그 말 점수를 조금 깎음 (0 아래로는 안 감)
     for (const ko of titleWords(w.title)) { const e = taste.words[ko]; if (e) e.c = Math.max(0, e.c - 0.5); }
     taste.skip = (taste.skip || 0) + 1; store.set('ms.taste', taste);

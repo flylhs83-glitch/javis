@@ -579,7 +579,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -704,13 +704,18 @@ function renderPreview0() {
   pvList = pvListMain = [...unc.cards.slice(0, pvLimit), ...cards];
   const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
     textContent: '🇯🇵 일본 작품이 적어요. "유부녀 질내사정"처럼 더 흔한 단어로 검색하거나, 일본만을 끄고 전체에서 보세요.' }) : null;
-  const dq = pvJp && cards.length < 24 && pvJpAltKey === $('english').value.trim() ? jpDropQuery(pvJpDrop + 1) : null;
+  // v25.7: 🔎 조건 하나 빼고 더 찾기 — 모든 지역 · 결과에 가장 적게 나온 말부터 (일본만은 일본식 표현으로 먼저 넓혀 본 뒤)
+  const qNow = $('english').value.trim(), codeNow = findCodes($('keyword').value).length > 0;
+  const dq = cards.length >= 24 || codeNow || trendActive() ? null : pvJp ? (pvJpAltKey === qNow ? jpDropQuery(pvJpDrop + 1) : null) : dropQuery((pvDrop.key === qNow ? pvDrop.qs.length : 0) + 1);
   const dropBtn = dq ? Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-drop',
     textContent: `🔎 조건 하나 빼고 더 찾기 (빼는 말: ${dq.dropped.join(', ')})` }) : null;
-  if (dropBtn) dropBtn.addEventListener('click', () => { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; dropBtn.disabled = true; checkResults(); });       // 재생 창의 이전/다음 순서
+  if (dropBtn) dropBtn.addEventListener('click', () => { dropBtn.disabled = true;
+    if (pvJp) { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; }
+    else { if (pvDrop.key !== qNow) pvDrop = { key: qNow, qs: [] }; pvDrop.qs.push({ en: dq.en, ja: dq.ja }); }
+    checkResults(); });       // 재생 창의 이전/다음 순서
   const summary = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-summary', textContent: [
     pvOwnOnly ? '▶ 내 플레이어만' : '', pvMin ? `맛보기 ${pvMin}분↓ 제외` : '', +curFilter().dur ? '⏱ 길이 필터' : '', pvHideSeen ? '본 영상 숨김' : '', !pvInline ? '앱 재생 끔' : '', pvBlur ? '흐리게' : '',
-    hidden ? `${hidden}개 숨김 (${hidWhy()})` : '', jpHid ? `🇯🇵 일본 모자이크 ${jpHid}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}${hiddenKinds() ? ` (${hiddenKinds()})` : ''}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
+    hidden ? `${hidden}개 숨김 (${hidWhy()})` : '', jpHid ? `🇯🇵 일본 모자이크 ${jpHid}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', !pvJp && pvDrop.qs.length && pvDrop.key === $('english').value.trim() ? `넓혀 찾음: ${pvDrop.qs.map(q => q.en).join(' / ')}` : '', hidF ? `거른 제목 ${hidF}${hiddenKinds() ? ` (${hiddenKinds()})` : ''}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
   summary.addEventListener('click', () => { pvSetOpen = true; store.set('ms.pvSetOpen', true); pvSig = ''; renderPreview(); });
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',

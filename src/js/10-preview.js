@@ -131,29 +131,57 @@ function jpAltQueries() {   // 자동: 조건은 그대로, 표현만 바꿈 (�
   if ($('nomo').checked && plain) out.push(plain);       // 노모인데 결과가 적으면 無修正 없이 한 번 (유모가 섞일 수 있음)
   return [...new Set(out)].filter(q => q && q !== withUnc(plain)).slice(0, 3);
 }
-// 🔎 '조건 하나 빼고 더 찾기' 버튼: 검색창에 쓴 순서로 뒤에서부터 n개 뺌 · 맨 앞 단어는 항상 남김 · 두 단어보다 줄이지 않음
-function jpDropQuery(n) {
-  const kw = $('keyword').value;
-  const ps = parts.filter(jaOfPart).map(p => [p, kw.indexOf(p.src)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+// 🔎 '조건 하나 빼고 더 찾기' 버튼 · v25.7: 결과에 가장 적게 나온 말부터 뺌 (같으면 뒤에 쓴 말) · 두 단어보다 줄이지 않음 · 모든 지역
+function dropPick(n) {
+  const kw = $('keyword').value, df = pvDf.key === $('english').value.trim() ? pvDf.m : {};
+  const ps = parts.filter(p => (p.opts[p.sel] || '').trim());
   if (ps.length - n < 2) return null;
-  return { q: withUnc([...new Set(ps.slice(0, ps.length - n).map(jaOfPart).join(' ').split(' '))].join(' ')), dropped: ps.slice(ps.length - n).map(p => p.src) };
+  const order = ps.map(p => [p, df[p.src] ?? 1e9, kw.indexOf(p.src)]).sort((a, b) => a[1] - b[1] || b[2] - a[2]).map(x => x[0]);
+  const drop = new Set(order.slice(0, n));
+  return { keep: ps.filter(p => !drop.has(p)), dropped: ps.filter(p => drop.has(p)).map(p => p.src) };
+}
+function jpDropQuery(n) {
+  const r = dropPick(n); if (!r) return null;
+  const ks = r.keep.filter(jaOfPart); if (ks.length < 2) return null;
+  return { q: withUnc([...new Set(ks.map(jaOfPart).join(' ').split(' '))].join(' ')), dropped: r.dropped };
+}
+function dropQuery(n) {   // 전체·중화권·동남아용: 영어·일본어 검색어를 같이 만듦
+  const r = dropPick(n); if (!r) return null;
+  const en = [...new Set(r.keep.map(p => p.opts[p.sel]).join(' ').split(' ').filter(Boolean))].join(' ');
+  const jw = r.keep.map(jaOfPart).filter(Boolean), ja = jw.length ? [...new Set(jw.join(' ').split(' '))].join(' ') : null;
+  return { en, ja, dropped: r.dropped };
+}
+let pvDrop = { key: '', qs: [] };   // 넓혀 찾은 검색어 [{en, ja}] (검색어마다 새로)
+let pvDf = { key: '', m: {} };      // 말마다 결과 제목에 나온 수 (빼는 말 고르기용)
+function dropSources() {   // [표시 이름, 사이트 이름, 검색 주소, true=넓혀 찾음]
+  const query = $('english').value.trim();
+  if (pvJp || pvDrop.key !== query || !pvDrop.qs.length) return [];
+  const nomo = $('nomo').checked, out = [];
+  for (const q of pvDrop.qs) {
+    if (pvCn) cnSources(q.en, q.ja).forEach(x => out.push([...x, true]));
+    else if (pvSea) seaSources(q.en, q.ja).forEach(x => out.push([...x, true]));
+    else ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+      .map((s, i) => [s, siteQuality(s.name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 12)   // 잘 나오던 12곳만 (데이터 절약)
+      .forEach(([s]) => out.push([s.name, s.name, siteHref(s, q.en, q.ja, nomo), true]));
+  }
+  return out;
 }
 let pvJpDrop = 0;
 // 🇨🇳 중화권만: 중화권 섹션 사이트를 중국어로. 큰 튜브(XVideos·XNXX·Eporner 中文)는 중국어 아닌 영상이 섞여서 제목으로 거름(라벨 끝 🇨🇳)
 const CN_TUBES = new Set(['XVideos 中文', 'XNXX 中文', 'Eporner 中文', 'XHamster 中文']);
-function cnSources() {   // [표시 이름, 사이트 이름, 검색 주소]
-  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+function cnSources(query = $('english').value.trim(), ja = jaQuery()) {   // [표시 이름, 사이트 이름, 검색 주소]
+  const nomo = $('nomo').checked;
   if (!query) return [];
   return (SITES.cnLinks || []).filter(s => s.search && !isHidden(s) && s.name !== 'Jable 中文').map(s => [CN_TUBES.has(s.name) ? s.name + ' 🇨🇳' : s.name, s.name, siteHref(s, query, ja, nomo)]);
 }
 // 🌏 동남아만: 나라를 고르면 그 나라 칸만
-function seaSources() {
-  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+function seaSources(query = $('english').value.trim(), ja = jaQuery()) {
+  const nomo = $('nomo').checked;
   if (!query) return [];
   return (SITES[MREG[pvSeaR].sec] || []).filter(s => !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC)).map(s => [s.name, s.name, siteHref(s, query, ja, nomo)]);
 }
 const regionOn = () => pvJp || pvCn || pvSea;
-const regionSources = () => pvJp ? jpSources() : pvCn ? cnSources() : pvSea ? seaSources() : [];
+const regionSources = () => pvJp ? jpSources() : pvCn ? [...cnSources(), ...dropSources()] : pvSea ? [...seaSources(), ...dropSources()] : [];
 function jpSources() {   // [표시 이름, 사이트 이름, 검색 주소]
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   if (!query) return [];
@@ -277,7 +305,8 @@ function previewData() {
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length)
-      .map((x, i) => [x, siteQuality(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);   // v25.2: 결과·미리보기가 잘 나오던 사이트부터 번갈아
+      .map((x, i) => [x, siteQuality(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
+      .concat(dropSources().map(([label, name, u]) => [{ name, label, alt: true }, srcItems(u).filter(keep)]).filter(x => x[1].length));   // v25.2: 잘 나오던 사이트부터 번갈아 · v25.7: 넓혀 찾은 결과는 뒤에
   const cards = [], byKey = new Map();
   const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
   for (const group of [lists.filter(x => !x[0].alt), lists.filter(x => x[0].alt)]) {   // 원래 검색 결과 먼저, 넓혀 찾은 결과는 뒤에
@@ -296,16 +325,19 @@ function previewData() {
   // v11.4 순서: ① 노모·流出 표시 (필터라서 가장 먼저) → ② 그 안에서 검색 주제(지하철·사무실 등)가 제목에 있는 것 → ③ 나머지
   const leak = $('leakOn').checked, core = coreTerms();
   const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_LIKE(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
-  const off = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
+  const low = c => ((c.orig || '') + ' ' + c.title).toLowerCase();
+  const off = c => { const t = low(c); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
   // v25.1: 같은 순위 안에서는 움직이는 미리보기가 있는 카드 먼저 (실측: 카드의 약 28%가 미리보기 없음 · 사이트 번갈아 섞기는 그대로)
   const noPv = c => (c.pv || javFill(c).pv) ? 0 : 1;   // 품번 작품은 javFill이 미리보기를 채움
   // v25.5: 🏅 같은 영상이 여러 사이트에 있으면 먼저 (SearXNG 점수 방식 · 인기 있고 풀버전일 가능성이 큼) — 같은 순위 안에서만 · 3곳 이상은 같게
   const multi = c => -Math.min(3, c.sites.length);
+  const cov = coverageOf(cards, low);   // v25.7: 🎯 검색어를 많이 맞힌 영상 먼저 (BM25 방식 · 드문 말일수록 무겁게)
+  const wb = watchBoostOf();            // v25.7: 👁 오래 본 영상의 말이 든 카드를 같은 순위 안에서 조금 앞으로
   if (core.length || nomo || leak) {
-    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c), multi(c)]).sort((x, y) => x[1] - y[1] || x[4] - y[4] || x[3] - y[3] || x[2] - y[2]).map(x => x[0]);
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c), multi(c), cov(c), wb(c)]).sort((x, y) => x[1] - y[1] || x[5] - y[5] || x[4] - y[4] || x[3] - y[3] || x[6] - y[6] || x[2] - y[2]).map(x => x[0]);
     if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; hidBy.mark += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
-  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i, multi(c)]).sort((x, y) => x[3] - y[3] || x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
+  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i, multi(c), wb(c)]).sort((x, y) => x[3] - y[3] || x[1] - y[1] || x[4] - y[4] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
   if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; hidBy.fc2 += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
@@ -369,6 +401,37 @@ function codeRe(code) {
 const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
   'セックス', 'ハード', '激しい', '無修正', '流出', '做爱', '激烈', '重口', '国产', 'public']);
 let _coreKey = '', _core = [];
+// v25.7: 🎯 말(검색 칸)마다 찾을 표현 — 영어·일본어·중국어 (흔한 말은 뺌)
+function partTerms() {
+  const key = parts.map(p => p.src + p.sel).join('|');
+  if (key === _ptKey) return _pt;
+  _pt = parts.map(p => { const out = new Set(); for (const ph of [p.opts[p.sel], JA_DICT[p.src], ZH_DICT[p.src]]) for (const w of (ph || '').toLowerCase().split(/\s+/)) if (w.length >= 2 && !GENERIC_TERMS.has(w)) out.add(w); return [p.src, [...out]]; }).filter(x => x[1].length);
+  _ptKey = key; return _pt;
+}
+let _ptKey = null, _pt = [];
+// 맞힌 말의 무게 합 / 전체 무게 → 4칸으로 나눔 (칸 안에서는 사이트 번갈아 순서 유지) · 말이 2개 이상일 때만
+function coverageOf(cards, low) {
+  const pt = partTerms(), N = cards.length;
+  pvDf = { key: $('english').value.trim(), m: {} };
+  if (pt.length < 2 || !N) return () => 0;
+  const hit = new Map(cards.map(c => { const t = low(c); return [c, pt.map(([, ws]) => ws.some(w => t.includes(w)))]; }));
+  const df = pt.map((_, j) => cards.reduce((a, c) => a + (hit.get(c)[j] ? 1 : 0), 0));
+  pt.forEach(([src], j) => { pvDf.m[src] = df[j]; });
+  const idf = df.map(d => Math.log(1 + (N - d + 0.5) / (d + 0.5))), tot = idf.reduce((a, b) => a + b, 0) || 1;
+  return c => -Math.round(4 * hit.get(c).reduce((a, h, j) => a + (h ? idf[j] : 0), 0) / tot);
+}
+// v25.7: 👁 끝까지(70%↑) 본 영상 제목의 말 (17-gifts learnByWatch가 기록 · 이 폰에만 · 취향 학습을 끄면 안 씀)
+let watchW = store.get('ms.watchW', {});
+const _wbMemo = new Map();
+function watchBoostOf() {
+  if (!tasteOn || !Object.keys(watchW).length) return () => 0;
+  const q = new Set(parts.map(p => p.src));
+  return c => {
+    let ws = _wbMemo.get(c.title);
+    if (!ws) { ws = titleWords(c.title || ''); if (_wbMemo.size > 3000) _wbMemo.clear(); _wbMemo.set(c.title, ws); }
+    return ws.reduce((a, k) => a + (q.has(k) ? 0 : tScore(watchW[k])), 0) >= 1.5 ? -1 : 0;
+  };
+}
 function coreTerms() {
   const key = parts.map(p => p.src + p.sel).join('|');
   if (key === _coreKey) return _core;

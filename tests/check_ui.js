@@ -204,6 +204,19 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         setRes(keep); $('keyword').value = kw; $('english').value = en; return { multi, minus, chips, back }; });
       check('여러 사이트 먼저 · 빼고 찾기 · 켜진 설정 칩',
         r.multi[0] === 2 && r.minus[0].length === 1 && r.minus[0][0] === 'https://a.example/m3' && r.minus[1] === 2 && !/숙녀|mature/.test(r.minus[2]) && r.chips.includes('➖ 숙녀') && r.back === 3, JSON.stringify(r)); }
+    // v25.7: 🎯 검색어를 많이 맞힌 영상 먼저 · 🔎 빼는 말 = 결과에 가장 적게 나온 말 (모든 지역) · 👁 오래 본 영상의 말이 든 카드 앞으로
+    { const r = await p.evaluate(() => { const keep = { ...resInfo }, kw = $('keyword').value, en = $('english').value, ww = watchW, to = tasteOn; const setRes = o => { for (const k of Object.keys(resInfo)) delete resInfo[k]; Object.assign(resInfo, o); };
+        const ss = ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !STORY_SITES.has(s.name)).slice(0, 2);
+        const run = (q, a, b) => { $('keyword').value = q; convert(true); setRes({ [siteHref(ss[0], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: a }, [siteHref(ss[1], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: b } }); return previewData(); };
+        $('keyword').value = '유부녀 사무실 질내사정'; convert(true); const T = partTerms().map(x => [x[0], x[1][0]]);
+        const d = run('유부녀 사무실 질내사정', [{ href: 'https://a.example/1', title: T[0][1] + ' solo', pv: 'x' }, { href: 'https://a.example/2', title: T[0][1] + ' ' + T[1][1], pv: 'x' }],
+          [{ href: 'https://b.example/3', title: T.map(x => x[1]).join(' '), pv: 'x' }]);
+        const order = d.cards.map(c => c.href), dq = dropQuery(1);
+        tasteOn = true; watchW = {}; const bt = 'nurse uniform clip', k = titleWords(bt)[0]; if (k) watchW[k] = { c: 3, t: Date.now() };
+        const w = run('test', [{ href: 'https://a.example/p', title: 'plain clip', pv: 'x' }, { href: 'https://a.example/n', title: bt, pv: 'x' }], []).cards.map(c => c.href);
+        watchW = ww; tasteOn = to; setRes(keep); $('keyword').value = kw; $('english').value = en; return { T, order, dq, k, w }; });
+      check('많이 맞힌 영상 먼저 · 가장 적게 나온 말 빼기 · 오래 본 말 앞으로',
+        r.T.length === 3 && r.order.join() === 'https://b.example/3,https://a.example/2,https://a.example/1' && r.dq && r.dq.dropped[0] === r.T[2][0] && !r.dq.en.includes(r.T[2][1]) && r.k && r.w[0] === 'https://a.example/n', JSON.stringify(r)); }
     // v25.6: 검색창 안 아이콘 · ⚙ 검색 옵션 접기(요약 줄에 켜진 것) · 결과 위 한 줄(배우·많이 나온 말 줄 따로 없음)
     { const r = await p.evaluate(() => { const hd = $('fHd').checked; const inWrap = ['dictToggle', 'micBtn', 'rimgBtn'].every(id => $(id).closest('.kw-wrap'));
         const s0 = $('optSum').textContent; $('fHd').checked = true; render(); const s1 = $('optSum').textContent; $('fHd').checked = hd; render();

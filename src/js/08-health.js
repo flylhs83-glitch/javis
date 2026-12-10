@@ -255,13 +255,14 @@ async function checkResults() {
   const run = ++resRun;
   pvLimit = 24;
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
+  if (pvDrop.key !== query) pvDrop = { key: query, qs: [] };
   pvPage = 1;
   { const kw = $('keyword').value.trim(); favPrev = favList.includes(kw) && favSnap[kw] ? new Set(favSnap[kw].seen) : null; }
   resTargetPairs().forEach(([u, c]) => { resCtl[u] = c; });
-  { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2])]);
+  { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])]);
     const keys = Object.keys(resInfo);
     if (keys.length > 300) for (const k of keys.slice(0, keys.length - 200)) if (!keep.has(k)) { delete resInfo[k]; delete resCtl[k]; } }
-  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run));
+  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run));
   // ↑ 앞 확인이 중간에 새 확인으로 바뀌면 그때 '확인 중'으로 남은 곳도 다시 맡음 (안 그러면 영영 '확인 중')
   todo.forEach(u => resInfo[u] = { st: 'wait', run });
   // 막힌 사이트는 묻지 않고 바로 '?'로

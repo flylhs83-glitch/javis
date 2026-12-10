@@ -672,7 +672,7 @@ $('tasteOn').addEventListener('change', () => { tasteOn = $('tasteOn').checked; 
 $('tasteOrder').addEventListener('change', () => { store.set('ms.tasteOrder', $('tasteOrder').checked); render(); });
 $('tasteReset').addEventListener('click', () => {
   if (!confirm('학습한 취향을 모두 지울까요?')) return;
-  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); updateTasteInfo(); render(); renderPanel(); renderRelated();
+  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); updateTasteInfo(); render(); renderPanel(); renderRelated();
 });
 updateTasteInfo();
 // v10.8: 재생 창 광고 막기 (실측: 15개 사이트 45개 영상 — 재생기 뜨는 수 그대로 40/45 · 팝업 25번 → 0번)
