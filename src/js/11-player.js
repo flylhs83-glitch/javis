@@ -770,7 +770,18 @@ function renderPreview0() {
   const sumFold = !!crow && !pvSetOpen && !pvSumOpen;
   if (crow && !pvSetOpen) { const ib = Object.assign(document.createElement('button'), { type: 'button', className: 'all pv-info' + (pvSumOpen ? ' on' : ''), textContent: pvSumOpen ? 'ⓘ 접기' : 'ⓘ', title: '숨긴 개수·거른 제목 자세히' });
     ib.addEventListener('click', () => { pvSumOpen = !pvSumOpen; pvSig = ''; renderPreview(); }); crow.prepend(ib); }
-  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
+  // v27.2: 👆 꾹 누르기 안내 (처음 몇 번만 · 멈춰 있는 줄 알기 쉬워서) — [저절로 움직이게]로 바로 바꿀 수 있음
+  let holdTip = null;
+  if (pvMotion && pvHold && grid.querySelector('.pv-th[data-pv]') && store.get('ms.holdTipN', 0) < 8) {
+    holdTip = Object.assign(document.createElement('div'), { className: 'pv-hold-tip', textContent: '👆 카드를 1초 꾹 누르면 미리보기가 움직여요 ' });
+    const auto = Object.assign(document.createElement('button'), { type: 'button', textContent: '저절로 움직이게' });
+    auto.addEventListener('click', () => { pvHold = false; store.set('ms.pvHold', false); store.set('ms.holdTipN', 99); pvSig = ''; renderPreview(); });
+    const x = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕', title: '안내 그만 보기' });
+    x.addEventListener('click', () => { store.set('ms.holdTipN', 99); holdTip.remove(); });
+    holdTip.append(auto, x);
+    if (pvTipSig !== $('english').value) { pvTipSig = $('english').value; store.set('ms.holdTipN', store.get('ms.holdTipN', 0) + 1); }
+  }
+  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(holdTip ? [holdTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
@@ -785,9 +796,12 @@ function renderPreview0() {
       parts.push(more);
     }
   }
+  const keepPv = new Set([..._mNow].map(t => t.dataset.pv).filter(Boolean));   // v27.2: 다시 그려도 움직이던 카드는 계속 움직임
   box.replaceChildren(...parts);
+  if (keepPv.size) playMotion([...box.querySelectorAll('.pv-th')].filter(t => keepPv.has(t.dataset.pv)));
 }
 
+let pvTipSig = '';
 // v14.8: 🏷 영상 태그 (영상 페이지에서 · 서버 4.9) — 품번+노모에서 숨긴 카드의 태그를 확인해서 무수정·유출이면 다시 보이게 · 재생 창 태그 칩
 const tagCache = new Map(), tagWait = new Set();
 const TAG_UNC = /^(?:uncensored|decensored|de-censored|leak(?:ed)?|uncensored leak(?:ed)?|japanese uncensored|無修正|流出|无码|無碼)$/i;

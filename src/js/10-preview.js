@@ -735,14 +735,17 @@ function motionIO() {
   return _mIO;
 }
 // v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
-let _lpT = 0, _lpAt = null, _lpDone = 0;
+let _lpT = 0, _lpAt = null, _lpDone = 0, _lpDown = 0;
 document.addEventListener('pointerdown', e => {
   clearTimeout(_lpT); _lpAt = null;
-  const th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
+  let th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
   if (!th || !th.dataset.pv || e.button > 0) return;
-  _lpAt = [e.clientX, e.clientY];
+  _lpAt = [e.clientX, e.clientY]; _lpDown = Date.now();
+  const pv = th.dataset.pv;
   _lpT = setTimeout(() => {
     _lpDone = Date.now();
+    // v27.2: 누르는 사이 결과가 다시 그려졌으면 (검색 결과가 들어오는 중) 같은 영상의 새 카드로
+    if (!th.isConnected) th = [...document.querySelectorAll('#pvBox .pv-th')].find(t => t.dataset.pv === pv) || th;
     // v23.0: 여러 개 — 꾹 누른 것들이 같이 움직임 (움직이는 걸 다시 꾹 누르면 그것만 멈춤 · 폰이 버벅이지 않게 최대 PV_HOLD_MAX개, 넘으면 먼저 누른 것부터 멈춤)
     if (_mNow.has(th)) stopMotion([..._mNow].filter(t => t !== th));
     else playMotion([...[..._mNow].filter(t => t.isConnected), th].slice(-PV_HOLD_MAX));
@@ -754,7 +757,7 @@ document.addEventListener('pointerup', _lpCancel, { passive: true });
 document.addEventListener('pointercancel', _lpCancel, { passive: true });
 document.addEventListener('pointermove', e => { if (_lpAt && Math.hypot(e.clientX - _lpAt[0], e.clientY - _lpAt[1]) > 12) _lpCancel(); }, { passive: true });
 // 꾹 누른 뒤 손을 뗄 때 생기는 '누름'은 재생 창을 열지 않음 · 폰의 길게 누르기 메뉴(링크 복사 등)도 안 뜨게
-document.addEventListener('click', e => { if (Date.now() - _lpDone < 700 && e.target.closest && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
+document.addEventListener('click', e => { if ((Date.now() - _lpDone < 700 || (_lpDone >= _lpDown && Date.now() - _lpDone < 8000)) && e.target.closest && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
 document.addEventListener('contextmenu', e => { if (pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th')) e.preventDefault(); });
 function markSeen(href) {
   seenMap[href] = Date.now();

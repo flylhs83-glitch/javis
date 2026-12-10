@@ -866,3 +866,5 @@ body[data-pvc="3"] .pv-dur, body[data-pvc="3"] .pv-multi { font-size: 9.5px; pad
 body[data-pvc="3"] .pv-dur { right: 2px; } body[data-pvc="3"] .pv-multi { left: 2px; }
 body[data-pvc="3"] .pv-out { font-size: 9.5px; padding: 1px 4px; white-space: nowrap; }
 body[data-pvc="3"] .pv-play { width: 26px; height: 26px; font-size: 12px; }
+  .pv-hold-tip { margin: 6px 0; padding: 7px 10px; font-size: 13px; color: #ffd27a; background: #2a2210; border: 1px solid #5a4a20; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pv-hold-tip button { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; background: #3a2a10; border: 1px solid #e0a030; color: #ffd27a; }
