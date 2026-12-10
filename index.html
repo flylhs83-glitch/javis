@@ -3372,7 +3372,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.3', APP_DATE = '2026-12-10';
+const APP_VERSION = '27.4', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -8622,7 +8622,7 @@ const BAN_INFO = [
   { title: '① 미리보기에서 숨기는 제목', note: '자비스 서버(3.0)가 영상 제목에 아래 말(영어·일본어·중국어·태국어·베트남어·스페인어·포르투갈어·러시아어·체코어·우크라이나어)이 있으면 미리보기에 보여주지 않아요. 영상 자체가 범죄일 수 있는 것만 걸러요. 한국어로 번역된 제목은 검사하지 않아요.', groups: [
     ['미성년', [['미성년·아동', 'underage, preteen, child, children, kid, kids', '児童'], ['로리', 'loli, lolita, jailbait', 'ロリ'], ['중국어', '未成年, 幼女, 萝莉, 初中, 高中生, 小学', ''], ['태국어', 'มัธยม, ม.ต้น, ม.ปลาย, ประถม, เด็กนักเรียน', ''], ['베트남어', 'học sinh, cấp 2, cấp 3, trẻ em, ấu dâm', ''], ['라틴·동유럽 (언어마다 1개)', 'menor de idade/edad, несовершеннолетн, neplnolet, неповнолітн', '']]],
     ['동물', [['수간 (언어마다 1개)', 'bestiality, 兽交', '獣姦']]],
-    ['강제 (힌디어)', [['힌디어 \'강제로\' 1개 (서버 10.2 · PornID 넣으면서 합의)', 'jabardasti, zabardasti', '']]],
+    ['강제 (힌디어) · PornID에만', [['힌디어 \'강제로\' 1개 (서버 10.3부터 PornID 미리보기에만 · 사용자와 합의)', 'jabardasti, zabardasti', '']]],
     ['몰카', [['몰래카메라 (언어마다 1개)', 'hidden cam, 偷拍, แอบถ่าย, quay lén, câmera escondida, cámara oculta, скрытая камера, skrytá kamera, прихована камера', '盗撮']]],
   ] },
   { title: '② 사전에 넣지 않은 말', note: '한글로 검색창에 쳐도 영어·일본어 검색어로 바꾸지 않아요. (그록이 넣은 옵션·단어는 별도)', groups: [
@@ -8720,9 +8720,9 @@ function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카
 }
 // v17.0: 🔎 숨김 이유 — 종류별 개수만 (미성년·몰카·동물 · 제목·링크는 안 보여줌 · 서버 5.6부터)
 function hiddenKinds() {
-  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0 };
+  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0, force: 0 };
   for (const u of new Set([...urls, ...uncTargets().map(x => x[1])])) for (const [n, c] of Object.entries((resInfo[u] || {}).hidk || {})) if (n in k) k[n] += c;
-  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
+  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal], ['강제', k.force]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
 }
 function openBanList() {
   $('banBox').open = true;

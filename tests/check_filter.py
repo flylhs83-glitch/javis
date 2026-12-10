@@ -24,8 +24,21 @@ if now != base:
 ns = {}
 exec(compile('import re\n' + now.replace('HIDE_TITLE =', 'H ='), 'filter', 'exec'), ns)
 H = ns['H']
-must_hide = ['loli cosplay', 'ロリ', 'ロリ系', '萝莉', '初中生', '初中 女生', 'hidden cam couple', '盗撮', 'bestiality', 'jabardasti xxx video', 'Zabardasti sex']
+must_hide = ['loli cosplay', 'ロリ', 'ロリ系', '萝莉', '初中生', '初中 女生', 'hidden cam couple', '盗撮', 'bestiality']
 must_show = ['teen 18 casting', 'schoolgirl cosplay', 'voyeur roleplay', 'gloryhole 글로리홀', '18歳', 'ゴスロリ留学生23歳', '初中出し']   # 9.7: 오탐 2개 (고스로리 패션 · 初+中出し)
 bad = [t for t in must_hide if not H.search(t)] + [t for t in must_show if H.search(t)]
+# 10.3: 사이트별 거르는 말 — 사이트마다 딱 1개 · 그 사이트에만
+sh = re.search(r'SITE_HIDE = \[(.*?)\n\]', src, re.S)
+if not sh:
+    sys.exit('server.py 에서 SITE_HIDE 를 못 찾음')
+site_rows = [l for l in sh.group(1).splitlines() if l.strip().startswith('(')]
+expect = [('perverttube.com', 'voyeur'), ('pornid.xxx', 'abardasti')]
+if len(site_rows) != len(expect) or any(h not in r.replace('\\', '') or w not in r for (h, w), r in zip(expect, site_rows)):
+    bad.append('사이트별 거르는 말 목록이 합의와 다름')
+for r in site_rows:
+    if r.count("re.compile(") != 2 or '|' in r.split("re.compile(")[2].split(')')[0].replace('[jz]', ''):
+        bad.append('사이트별 거르는 말은 1개씩: ' + r.strip()[:60])
+if H.search('jabardasti xxx video'):
+    bad.append('jabardasti는 PornID에만 (전체 목록에 있으면 안 됨)')
 print('거르는 말: 합의 목록 그대로' if not bad else f'예상과 다름: {bad}')
 sys.exit(1 if bad else 0)

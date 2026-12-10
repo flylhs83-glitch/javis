@@ -10,6 +10,4 @@ HIDE_TITLE = re.compile(
     r'|menor de (?:idade|edad)|несовершеннолетн|neplnolet|неповнолітн'
     r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
     # 동물: 언어마다 1개
-    r'|\bbestiality\b|獣姦|兽交'
-    # 10.2: 힌디어 '강제로' 1개 (PornID 넣으면서 사용자와 합의 · 철자 2가지)
-    r'|\b[jz]abardasti\b', re.I)
+    r'|\bbestiality\b|獣姦|兽交', re.I)
