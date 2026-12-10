@@ -153,6 +153,21 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         const a = one('FC2-PPV-1234569', [{ href: 'https://a.example/v/fc2-ppv-1234569-%E0%A4%A', title: 'FC2 PPV 1234569 test' }]);
         setRes(keep); $('keyword').value = kw; $('english').value = en; return { a }; });
       check('품번 미리보기: 깨진 주소에도 안 멈춤', Array.isArray(r.a) && r.a.length === 1, JSON.stringify(r)); }
+    // v25.1: 사전 빈 말(강사·야간) · 영어 bj는 방송 BJ · 미리보기 되는 카드 먼저 · 🎞 FC2만 · 같은 FC2 번호 묶기 · 🔎 품번 찾기 버튼
+    { const r = await p.evaluate(() => { const keep = { ...resInfo }, kw = $('keyword').value, en = $('english').value, f2 = pvFc2Only; const setRes = o => { for (const k of Object.keys(resInfo)) delete resInfo[k]; Object.assign(resInfo, o); };
+        const s0 = ALL_SITES.find(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !STORY_SITES.has(s.name));
+        const tr = q => { $('keyword').value = q; convert(true); return [$('english').value, jaQuery()]; };
+        const dict = [tr('요가 강사'), tr('간호사 야간'), tr('한국 bj')];
+        const one = (q, items) => { $('keyword').value = q; convert(true); setRes({ [siteHref(s0, $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items } }); try { return previewData().cards.map(c => c.href + (c.sites.length > 1 ? '+' : '')); } catch (e) { return 'ERR ' + e; } };
+        const pvFirst = one('유부녀', [{ href: 'https://a.example/1', title: 'wife one' }, { href: 'https://a.example/2', title: 'wife two', pv: 'https://a.example/2.mp4' }]);
+        const fc = [{ href: 'https://a.example/f1', title: 'FC2-PPV-2222222 wife' }, { href: 'https://a.example/f2', title: 'fc2 ppv 2222222 wife again' }, { href: 'https://a.example/o', title: 'wife other' }];
+        pvFc2Only = false; const all = one('유부녀 fc2', fc); pvFc2Only = true; const only = one('유부녀 fc2', fc); const notFc2Kw = one('유부녀', fc); pvFc2Only = f2;
+        const btn = (pvCard({ href: 'https://a.example/x', title: 'FC2-PPV-3333333 test', site: 'X', sites: ['X'], alts: [] }, 'X').querySelector('.pv-code') || {}).textContent;
+        setRes(keep); $('keyword').value = kw; $('english').value = en; return { dict, pvFirst, all, only, notFc2Kw, btn }; });
+      check('사전 빈 말 · bj · 미리보기 먼저 · FC2만 · FC2 묶기 · 품번 찾기 버튼',
+        /instructor/.test(r.dict[0][0]) && /講師/.test(r.dict[0][1] || '') && /night/.test(r.dict[1][0]) && r.dict[2][1] === '韓国 BJ'
+        && r.pvFirst[0] === 'https://a.example/2' && r.all.length === 2 && r.all.includes('https://a.example/f1') && r.only.length === 1 && r.notFc2Kw.length === 2
+        && /FC2-PPV-3333333/.test(r.btn || ''), JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));

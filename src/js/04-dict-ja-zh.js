@@ -6,6 +6,8 @@ for (const [ko, , ja, zh, th, vi] of WORD_ROWS) { if (ja) JA_DICT_BASE[ko] = ja;
 // v24.5: 영어로 직접 친 말(wife·creampie)도 일본어·중국어 사이트에선 그 나라 말로 — 표에서 그 영어가 처음 나오는 한국어 말을 따라감
 const EN_KO = {};
 for (const [ko, en] of WORD_ROWS) if (en) for (const o of en.split('|')) { const k = o.toLowerCase(); if (!(k in EN_KO)) EN_KO[k] = ko; }
+// v25.1: 한국 사용자가 영어로 친 'bj'는 인터넷 방송 BJ (전엔 사전 첫 줄 '구강'으로 가서 일본 사이트에 '韓国 フェラ'로 검색됐음)
+EN_KO.bj = '인방';
 // 영어 여러 단어(big tits)는 묶어서 먼저 찾음 → [[그 나라 말 또는 '', 원래 칩들]]
 function locRuns(dict) {
   const out = [];

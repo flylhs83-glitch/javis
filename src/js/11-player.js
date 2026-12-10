@@ -549,6 +549,11 @@ function renderPreview0() {
   const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
   st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
   head.append(tg, st);
+  if (fc2Kw()) {   // v25.1: 🎞 FC2만 — 검색어에 fc2가 있을 때 바로 보이는 자리 (보기 모드 · 끄면 그대로)
+    const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvFc2Only ? ' on' : ''), textContent: pvFc2Only ? '✓ 🎞 FC2만' : '🎞 FC2만', title: '제목·주소에 FC2가 있는 영상만 보기' });
+    fb.addEventListener('click', () => { pvFc2Only = !pvFc2Only; store.set('ms.pvFc2Only', pvFc2Only); pvSig = ''; renderPreview(); });
+    head.append(fb);
+  }
   box.classList.toggle('blur', pvBlur);
   if (!pvOpen) { box.replaceChildren(head); return; }
   const uncBox = renderUncPreview();

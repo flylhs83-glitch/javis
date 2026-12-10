@@ -118,6 +118,10 @@ const DECENSOR_WORDS = ['모자이크 제거', 'AI 모자이크 제거'];
 const wantDecensor = () => DECENSOR_WORDS.some(w => $('keyword').value.includes(w));
 const LEAK_TITLE = /流出|\bleak(?:ed|s)?\b|unc(?:ensored)? ?leak/i;   // v11.4: ＋流出 표시
 let pvMarkOnly = store.get('ms.pvMarkOnly', false);   // v11.4: 🔓 무수정(流出) 표시 있는 영상만
+// v25.1: 🎞 FC2만 — 검색어에 fc2를 붙였을 때 제목·주소에 FC2가 있는 영상만 (보기 모드 · 끄면 그대로 · 거르는 말 아님)
+let pvFc2Only = store.get('ms.pvFc2Only', false);
+const fc2Kw = () => /(?:^|[^a-z0-9])fc2(?![0-9])/i.test($('keyword').value) && !findCodes($('keyword').value).length;
+const isFc2Card = c => /fc2/i.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href));
 const withUnc = q => q && $('nomo').checked && !q.includes('無修正') ? q + ' 無修正' : q;
 const jaOfPart = p => JA_DICT[p.src] || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '');
 function jpAltQueries() {   // 자동: 조건은 그대로, 표현만 바꿈 (단어를 몰래 빼지 않음)
@@ -290,11 +294,14 @@ function previewData() {
   const leak = $('leakOn').checked, core = coreTerms();
   const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_LIKE(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
   const off = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
+  // v25.1: 같은 순위 안에서는 움직이는 미리보기가 있는 카드 먼저 (실측: 카드의 약 28%가 미리보기 없음 · 사이트 번갈아 섞기는 그대로)
+  const noPv = c => (c.pv || javFill(c).pv) ? 0 : 1;   // 품번 작품은 javFill이 미리보기를 채움
   if (core.length || nomo || leak) {
-    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i]).sort((x, y) => x[1] - y[1] || noPv(x[0]) - noPv(y[0]) || x[2] - y[2]).map(x => x[0]);
     if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
-  }
+  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
+  if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
     const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
@@ -515,8 +522,19 @@ function pvCard(c, label) {
     heart.classList.toggle('on', !!on);
   });
   th.appendChild(heart);
+  // v25.1: 🔎 제목에 품번(FC2 포함)이 있으면 — 누르면 그 품번으로 검색 (그 작품이 올라온 사이트·공식 정보를 한 번에)
+  let codeBtn = null;
+  { let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
+    const k = findCodes(`${c.title || ''} ${path.replace(/[\/]/g, ' ')}`)[0];
+    if (k && !findCodes($('keyword').value).some(x => x.toUpperCase() === k.toUpperCase())) {
+      const K = k.toUpperCase();
+      codeBtn = Object.assign(document.createElement('div'), { className: 'pv-code', textContent: `🔎 ${K} 찾기`, title: '이 품번으로 검색 — 올라온 사이트를 모아 봐요' });
+      codeBtn.setAttribute('role', 'button');
+      codeBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('keyword').value = K; clearTimeout(liveTimer); convert(); doSearch(); });
+    } }
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
+    ...(codeBtn ? [codeBtn] : []),
     Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;
 }
