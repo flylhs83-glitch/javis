@@ -590,7 +590,8 @@ function render() {
       const miss = ALL_SITES.find(s => s.name === 'MissAV');
       const l1 = mk('MissAV', cls.unc ? `${baseOf(miss)}/search/${encodeURIComponent(code)}` : `${baseOf(miss)}/${code}`); l1.dataset.site = 'MissAV';
       const l2 = mk('구글 검색', `https://www.google.com/search?q=${encodeURIComponent((cls.ja || 'FC2') + ' ' + code)}`);
-      return [title, note, l1, l2];
+      const info = /^fc2-ppv-/i.test(code) ? metaBox({ title: code }) : null;   // v24.6: FC2 공식 마켓 정보·샘플 (서버 9.2+)
+      return [title, note, l1, l2, ...(info ? [info] : [])];
     }
     const links = ALL_SITES.filter(s => s.code && !isHidden(s)).map(site => {
       const a = document.createElement('a');

@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.1'
+SERVER_VERSION = '9.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1124,15 +1124,18 @@ def _r18(path):
 
 def meta_of(code):
     code = (code or '').strip().lower()
-    if not re.fullmatch(r'[a-z0-9]{2,8}-\d{2,6}', code):
+    f2 = re.fullmatch(r'fc2[-_ ]?(?:ppv[-_ ]?)?(\d{5,8})', code)
+    if f2:   # 9.2: FC2 개인 판매 — 공식 마켓 작품 페이지
+        code = 'fc2-ppv-' + f2.group(1)
+    elif not re.fullmatch(r'[a-z0-9]{2,8}-\d{2,6}', code):
         return {'ok': False, 'why': 'code'}
     hit = _meta_cache.get(code)
     if hit and time.time() - hit[0] < 86400:
         return hit[1]
     try:   # 9.1: FANZA 사이트 자체 정보(원래 출처)를 먼저 · 없으면 r18.dev → JavBus
-        out = meta_fanza(code)
+        out = meta_fc2(f2.group(1)) if f2 else meta_fanza(code)
     except Exception:
-        out = None
+        out = {'ok': False, 'why': 'none'} if f2 else None
     if out:
         d = None
     else:
@@ -1212,6 +1215,67 @@ def meta_fanza(code):
     return {'ok': True, 'code': (d.get('makerContentId') or code).upper(), 'title': title, 'date': date, 'mins': int(d.get('duration') or 0) // 60,
             'maker': nm('maker'), 'label': nm('label'), 'series': nm('series'), 'director': ' · '.join(x.get('name') or '' for x in d.get('directors') or []),
             'acts': [{'ja': a, 'en': ''} for a in acts], 'tags': tags, 'cover': (d.get('packageImage') or {}).get('largeUrl') or '', 'src': 'fanza'}
+
+
+# 9.2: 🎞 FC2 품번 정보 — FC2 공식 마켓 작품 페이지 + 공식 샘플 영상 주소 (검색은 로그인이 필요해 안 함 · 번호로만)
+#      FC2 전용 거르는 말 1개(사용자 승인): 流出 — 다른 사이트엔 안 씀
+FC2_HIDE = re.compile(r'流出')
+_FC2 = 'https://adult.contents.fc2.com'
+_fc2_open = None
+_FC2_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'   # PC 화면에만 작품 정보(JSON)가 있음
+
+
+def _fc2_get(url):
+    # 처음 열면 방문 쿠키만 주고 로그인 화면으로 넘김 → 그 쿠키를 들고 다시 열면 작품 페이지 (로그인은 필요 없음)
+    global _fc2_open
+    if _fc2_open is None:
+        import http.cookiejar
+        _fc2_open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    req = urllib.request.Request(url, headers={'User-Agent': _FC2_UA, 'Accept-Language': 'ja,en;q=0.9', 'Accept': 'text/html,application/json;q=0.9,*/*;q=0.8'})
+    with _fc2_open.open(req, timeout=20) as r:
+        return r.status, r.read(BODY_MAX).decode('utf-8', 'replace'), r.geturl()
+
+
+def meta_fc2(num):
+    page = ''
+    for _ in range(3):
+        st, page, final = _fc2_get(f'{_FC2}/article/{num}/?lang=ja')
+        if st == 200 and f'/article/{num}/' in final:
+            break
+        page = ''
+    ld = None
+    for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+        try:
+            d = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get('@type') == 'Product' and str(d.get('sku') or '') == num:
+            ld = d
+    if not ld or not ld.get('name'):
+        return {'ok': False, 'why': 'none'}
+    title = H.unescape(ld['name']).strip()
+    tags = [H.unescape(x) for x in re.findall(r'data-tag="([^"]+)"', page)][:12]
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) or FC2_HIDE.search(x) for x in [title] + tags):
+        return {'ok': False, 'why': 'hidden'}
+    date = re.search(r'販売日\s*:\s*(\d{4})/(\d{2})/(\d{2})', page)
+    dur = re.search(r'class="items_article_info">(\d+):(\d{2})(?::(\d{2}))?<', page)
+    mins = 0
+    if dur:
+        a, b, c = int(dur.group(1)), int(dur.group(2)), dur.group(3)
+        mins = a * 60 + b if c else a + (1 if b >= 30 else 0)
+    seller = re.search(r'data-pdp-seller-profile-link[^>]*>.*?<h4><a [^>]*>([^<]+)</a>', page, re.S)
+    cover = re.search(r'<meta property="og:image" content="(https://[^"]+)"', page)
+    out = {'ok': True, 'code': 'FC2-PPV-' + num, 'title': title, 'date': '-'.join(date.groups()) if date else '', 'mins': mins,
+           'maker': H.unescape(seller.group(1)).strip() if seller else '', 'label': '', 'series': '', 'director': '', 'acts': [], 'tags': tags,
+           'cover': cover.group(1) if cover else '', 'src': 'fc2'}
+    try:   # 공식 샘플 영상 (사이트 재생기가 쓰는 주소)
+        st, body, _ = _fc2_get(f'{_FC2}/api/v2/videos/{num}/sample')
+        sp = json.loads(body).get('path') if st == 200 else ''
+        if sp and re.match(r'https://video\d*\.fc2\.com/[^\s"]+\.mp4', sp):
+            out['sample'] = sp
+    except (ValueError, AttributeError):
+        pass
+    return out
 
 
 # 9.0: 🎞 품번 정보 대신 채우기 — JavBus 작품 페이지 (버튼 하나짜리 성인 확인은 AGE_COOKIES가 넘김)

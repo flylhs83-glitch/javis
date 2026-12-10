@@ -8,7 +8,7 @@
 거르는 말 목록 자체는 tests/check_filter.py 가 따로 지킴 (여기서는 '적용되는지'만 봄).
 """
 import time, urllib.parse, importlib.util
-import json
+import json, re
 import os
 import sys
 
@@ -233,6 +233,24 @@ try:
 finally:
     S.fetch = _f; S._rel_cache.clear()
 eq('🔁 TXXX 계열 관련 영상', (tr, tn), ({'ok': True, 'items': [{'href': 'https://vjav.com/videos/7/a-b/', 'title': 'A & B', 'thumb': 'https://vjav.com/s/7.jpg', 'dur': '10:00', 'pv': 'https://p.example/7_tr.mp4'}]}, None))
+# 9.2: 🎞 FC2 품번 정보 — 공식 마켓 페이지(JSON 작품 정보) + 공식 샘플 · FC2 전용 거르는 말 流出 (다른 사이트엔 안 씀)
+def _pg(n, name, tag):
+    return (f'<script type="application/ld+json">{json.dumps({"@type": "Product", "sku": n, "name": name})}</script><meta property="og:image" content="https://s.fc2.com/c.jpg">'
+            f'<a class="tag" data-tag="{tag}">{tag}</a><p>販売日 : 2026/01/06</p><p class="items_article_info">17:03</p><span data-pdp-seller-profile-link></span><h4><a href="/u/">GS</a></h4>')
+F2 = {'1234567': _pg('1234567', 'テスト作品', '巨乳'), '1234568': _pg('1234568', '素人 流出', '巨乳'), '1234569': _pg('1234569', 'x', '盗撮')}
+def _f2g(u):
+    n = re.search(r'/(?:article|videos)/(\d+)/', u).group(1)
+    if '/sample' in u:
+        return 200, json.dumps({'path': 'https://video29.fc2.com/up/a/b.mp4?mid=1'}), u
+    return (200, F2[n], u) if n in F2 else (200, '<title>見つかりません</title>', u)
+_g2 = S._fc2_get; S._fc2_get = _f2g
+try:
+    S._meta_cache.clear(); f2 = [S.meta_of(c) for c in ('FC2-PPV-1234567', 'fc2-1234568', 'FC2PPV-1234569', 'fc2-ppv-7654321')]
+finally:
+    S._fc2_get = _g2; S._meta_cache.clear()
+eq('🎞 FC2 품번 정보 · 流出은 FC2에서만 거름', [f2[0] and (f2[0].get('code'), f2[0].get('title'), f2[0].get('date'), f2[0].get('mins'), f2[0].get('maker'), f2[0].get('tags'), f2[0].get('sample'))] + [(m.get('ok'), m.get('why')) for m in f2[1:]],
+   [('FC2-PPV-1234567', 'テスト作品', '2026-01-06', 17, 'GS', ['巨乳'], 'https://video29.fc2.com/up/a/b.mp4?mid=1'), (False, 'hidden'), (False, 'hidden'), (False, 'none')])
+eq('流出은 다른 사이트 거르기에 안 씀', bool(S.HIDE_TITLE.search('素人 流出')), False)
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
       'https://www.pornhub.com/view_video.php?viewkey=1': '<span class="usernameWrapper"> <a href="/channels/oops-family" data-x="1">Oops Family</a>',

@@ -248,7 +248,7 @@ function openPvModal(idx) {
 // v23.3: 🎞 품번 정보 — 제목에 품번이 있으면 서버(r18.dev)에서 배우·출시일·길이·제작사·시리즈·장르를 받아 보여 줌 · 배우·시리즈는 누르면 그 말로 검색
 const _metaGot = new Map();
 function metaBox(c) {
-  const code = SRV82 && findCodes(String(c.title || '')).find(x => /^[a-z0-9]{2,8}-\d{2,6}$/i.test(x));
+  const code = SRV82 && findCodes(String(c.title || '')).find(x => /^(?:[a-z0-9]{2,8}-\d{2,6}|fc2-ppv-\d{5,8})$/i.test(x));   // v24.6: FC2도 (서버 9.2+)
   if (!code) return null;
   const box = Object.assign(document.createElement('div'), { className: 'pvm-info', hidden: true });
   const el = (t, cl, x) => Object.assign(document.createElement(t), { className: cl || '', textContent: x || '' });
@@ -263,6 +263,10 @@ function metaBox(c) {
     if (r.series) { const b = Object.assign(el('button', 'secondary', '📚 ' + r.series), { type: 'button', title: '시리즈 검색' }); b.addEventListener('click', () => find(r.series)); const row = el('div', 'pvm-info-row'); row.append(b); out.push(row); }
     if (r.director) out.push(el('div', 'pvm-info-sub', '🎥 ' + r.director));
     if (r.tags.length) out.push(el('div', 'pvm-info-sub', '🏷 ' + r.tags.join(' · ')));
+    if (r.sample && /^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) {   // v24.6: FC2 공식 샘플 영상 (사이트가 주는 맛보기)
+      const b = Object.assign(el('button', 'secondary', '▶ 공식 샘플 영상'), { type: 'button' }), row = el('div', 'pvm-info-row'); row.append(b);
+      b.addEventListener('click', () => { const v = Object.assign(document.createElement('video'), { src: r.sample, controls: true, autoplay: true, playsInline: true, className: 'pvm-info-sample' }); v.style.width = '100%'; row.replaceChildren(v); });
+      out.push(row); }
     box.replaceChildren(...out); box.hidden = false;
   };
   const k = code.toUpperCase();
@@ -683,7 +687,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '8.5';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9
+const NEED_SERVER = '9.2';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
