@@ -199,12 +199,7 @@ function renderResBar() {
   urls.forEach(u => { const r = resInfo[u]; if (r) c[r.st]++; });
   const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: c.wait ? `확인 중… ${urls.length - c.wait}/${urls.length}` : '다시 확인' });
   btn.disabled = !!c.wait;
-  btn.addEventListener('click', () => {
-    if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
-    urls.forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
-    for (const h in blockedHosts) delete blockedHosts[h];
-    checkResults();
-  });
+  btn.addEventListener('click', () => resRecheck(urls));
   const info = document.createElement('span');
   info.textContent = !RES_OK ? '결과 확인은 자비스 서버로 열 때만 돼요'
     : (c.yes + c.no + c.unk) ? `사이트 ✅ ${c.yes} · ❌ ${c.no} · ? ${c.unk}` : '';
@@ -216,6 +211,16 @@ function renderResBar() {
     textContent: net >= 5 && net >= c.yes
       ? `⚠ 사이트 ${net}곳에 연결이 안 돼요. VPN이 켜져 있는지, VPN 앱에서 Termux를 빼 두지 않았는지(분할 터널링) 확인하세요.`
       : `🌐 VPN 위치에서 막힌 사이트 ${geo}곳 (Pornhub 계열 등). VPN 국가를 바꾸면 보일 수 있어요.` }) : null;
-  box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
+  // v26.8: 확인이 다 끝나고 안내할 것도 없으면 이 줄은 접고, 숫자·↻는 미리보기 제목 줄에 붙임 (첫 화면에 카드가 더 보이게)
+  const fold = RES_OK && !c.wait && !tip && !!$('pvBox').querySelector('.pv-head');
+  resHeadInfo = fold && info.textContent ? `✅${c.yes} ❌${c.no} ?${c.unk}` : '';
+  box.replaceChildren(...(fold ? [] : [info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : [])]));
   schedulePreview();
+}
+let resHeadInfo = '';
+function resRecheck(urls) {
+  if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
+  (urls || [...new Set(resTargets())]).forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
+  for (const h in blockedHosts) delete blockedHosts[h];
+  checkResults();
 }

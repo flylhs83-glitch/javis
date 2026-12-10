@@ -617,8 +617,9 @@ function doSearch() {
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
   recordHistory(); pushSearchStep();
+  { const n = store.get('ms.nSearch', 0); if (n < 3) store.set('ms.nSearch', n + 1); }   // v26.8: 처음 안내 문장은 검색 3번까지만
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
-  setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
+  setTimeout(() => { const t = $('resBar').childElementCount ? $('resBar') : $('pvBox'), r = t.getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo(t); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }
 // 타이핑하면 0.4초 뒤 자동 변환 (Enter 안 눌러도 됨)
 let liveTimer;

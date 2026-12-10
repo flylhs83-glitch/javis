@@ -305,7 +305,7 @@ function previewData() {
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length)
-      .map((x, i) => [x, siteQuality(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
+      .map((x, i) => [x, siteQuality(x[0].name) + siteWatchW(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
       .concat(dropSources().map(([label, name, u]) => [{ name, label, alt: true }, srcItems(u).filter(keep)]).filter(x => x[1].length));   // v25.2: 잘 나오던 사이트부터 번갈아 · v25.7: 넓혀 찾은 결과는 뒤에
   const cards = [], byKey = new Map();
   const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
@@ -466,6 +466,8 @@ function coverageOf(cards, low) {
 }
 // v25.7: 👁 끝까지(70%↑) 본 영상 제목의 말 (17-gifts learnByWatch가 기록 · 이 폰에만 · 취향 학습을 끄면 안 씀)
 let watchW = store.get('ms.watchW', {});
+let watchSite = store.get('ms.watchSite', {});   // v26.8: 사이트 → {c 끝까지 본 수, t}
+const siteWatchW = name => tasteOn && watchSite[baseName(name)] ? Math.min(0.25, 0.05 * watchSite[baseName(name)].c) : 0;   // 한 번에 +0.05 · 최대 +0.25 (잘 나오는 사이트 점수 0~1 위에 조금만)
 const _wbMemo = new Map();
 function watchBoostOf() {
   if (!tasteOn || !Object.keys(watchW).length) return () => 0;

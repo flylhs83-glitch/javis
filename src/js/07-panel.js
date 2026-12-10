@@ -542,7 +542,7 @@ function quickPicks() {
   group('💾 내 조합', myCombos.map(c => ({ kw: c.kw, name: c.name, combo: c })));
   group('📌 즐겨찾기', favList.map(k => ({ kw: k })));
   if (histOn) group('🕘 최근 검색', histList.map(h => ({ kw: typeof h === 'string' ? h : (h && h.kw) || '' })));
-  if (!out.length) out.push(Object.assign(document.createElement('div'), { className: 'qp-label',
+  if (!out.length && store.get('ms.nSearch', 0) < 3) out.push(Object.assign(document.createElement('div'), { className: 'qp-label',
     textContent: '단어를 쓰고 🔍 버튼(또는 키보드 엔터)을 누르면 바로 검색돼요. 📌 즐겨찾기·💾 내 조합은 여기 떠요.' }));
   return out;
 }
@@ -672,7 +672,7 @@ $('tasteOn').addEventListener('change', () => { tasteOn = $('tasteOn').checked; 
 $('tasteOrder').addEventListener('change', () => { store.set('ms.tasteOrder', $('tasteOrder').checked); render(); });
 $('tasteReset').addEventListener('click', () => {
   if (!confirm('학습한 취향을 모두 지울까요?')) return;
-  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); updateTasteInfo(); render(); renderPanel(); renderRelated();
+  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); watchSite = {}; store.set('ms.watchSite', {}); updateTasteInfo(); render(); renderPanel(); renderRelated();
 });
 updateTasteInfo();
 // v10.8: 재생 창 광고 막기 (실측: 15개 사이트 45개 영상 — 재생기 뜨는 수 그대로 40/45 · 팝업 25번 → 0번)

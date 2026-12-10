@@ -574,6 +574,7 @@ function pvChips() {
   if (pvSort !== 'mix') out.push([{ hard: '🔥 하드한 순', long: '⏱ 긴 영상부터', short: '⏱ 짧은 영상부터' }[pvSort] || pvSort, () => { pvSort = 'mix'; store.set('ms.pvSort', 'mix'); redo(); }]);
   return out;
 }
+let pvSumOpen = false;   // v26.8: ⓘ 요약 줄 펼침 (이번에만)
 function pvChipRow() {
   const cs = pvChips(); if (!cs.length) return null;
   const row = Object.assign(document.createElement('div'), { className: 'pv-chips' });
@@ -610,7 +611,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, resHeadInfo, pvSumOpen, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -635,7 +636,12 @@ function renderPreview0() {
   tg.addEventListener('click', () => { pvOpen = !pvOpen; store.set('ms.pvOpen', pvOpen); pvSig = ''; renderPreview(); });
   const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
   st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
-  head.append(tg, st);
+  if (resHeadInfo) {   // v26.8: 사이트 확인 결과를 이 줄에 (확인 줄은 접힘) · ↻ 다시 확인
+    const ri = Object.assign(document.createElement('span'), { className: 'pv-res', textContent: resHeadInfo, title: '사이트 결과: 있음 · 없음 · 확인 불가' });
+    const rb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set pv-re', textContent: '↻', title: '사이트 다시 확인' });
+    rb.addEventListener('click', () => resRecheck());
+    head.append(tg, ri, rb, st);
+  } else head.append(tg, st);
   if (fc2Kw()) {   // v25.1: 🎞 FC2만 — 검색어에 fc2가 있을 때 바로 보이는 자리 (보기 모드 · 끄면 그대로)
     const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvFc2Only ? ' on' : ''), textContent: pvFc2Only ? '✓ 🎞 FC2만' : '🎞 FC2만', title: '제목·주소에 FC2가 있는 영상만 보기' });
     fb.addEventListener('click', () => { pvFc2Only = !pvFc2Only; store.set('ms.pvFc2Only', pvFc2Only); pvSig = ''; renderPreview(); });
@@ -760,7 +766,11 @@ function renderPreview0() {
   if (tvBtn) tvBtn.addEventListener('click', () => { tvMode = ''; openTv(); });
   const momBtn = RES_OK && moments.length ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }) : null;   // v18.8
   if (momBtn) momBtn.addEventListener('click', () => openMoments());
-  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
+  // v26.8: 켜진 설정 칩이 있으면 요약 줄은 접고 칩 줄 끝의 ⓘ로 펼침 (칩과 같은 말이 두 번 나와서)
+  const sumFold = !!crow && !pvSetOpen && !pvSumOpen;
+  if (crow && !pvSetOpen) { const ib = Object.assign(document.createElement('button'), { type: 'button', className: 'all pv-info' + (pvSumOpen ? ' on' : ''), textContent: pvSumOpen ? 'ⓘ 접기' : 'ⓘ', title: '숨긴 개수·거른 제목 자세히' });
+    ib.addEventListener('click', () => { pvSumOpen = !pvSumOpen; pvSig = ''; renderPreview(); }); crow.prepend(ib); }
+  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });

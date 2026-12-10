@@ -5,7 +5,7 @@ $('clrGo').addEventListener('click', () => {
   if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); unkLog = {}; store.set('ms.unkLog', {}); renderUnkLog(); }   // v25.2: 자주 빠진 말도 검색어라 같이
   if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); watchPct = {}; store.set('ms.pct', {}); watchPos = {}; store.set('ms.pos', {}); renderRecent(); }
   if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); siteRec = {}; store.set('ms.siteRec', {}); }   // v25.2: 사이트 품질 순서도
-  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); pvRate = {}; store.set('ms.vrate', {}); updateTasteInfo(); }
+  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); watchSite = {}; store.set('ms.watchSite', {}); pvRate = {}; store.set('ms.vrate', {}); updateTasteInfo(); }
   pvSig = ''; renderPreview(); renderPanel();
 });
 const pinHash = v => { let h = 2166136261; for (const ch of 'jv|' + v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };

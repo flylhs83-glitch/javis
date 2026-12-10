@@ -236,6 +236,8 @@
   .pv-box:empty { display: none; }
   .pv-box { margin: 6px 0 10px; }
   .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pv-head .pv-res { flex: 1; min-width: 0; text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* v26.8 */
+  .pv-head .pv-re { flex: none; padding: 6px 10px; }
   .pv-toggle { background: none; border: 0; color: var(--accent2); font-size: 1em; font-weight: 700; padding: 8px 0; text-align: left; }
   .pv-head label { font-size: .82em; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; flex: none; }
   .pv-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
@@ -540,7 +542,7 @@
   .bottom-nav button b { font-size: 19px; line-height: 1; font-weight: 400; }
   .bottom-nav button.on { color: var(--accent2); }
   .bottom-nav .n { font-size: 11px; color: #fff; background: var(--danger); border-radius: 999px; padding: 0 5px; margin-left: 2px; }
-  .hide-btn { bottom: 78px; width: 40px; height: 40px; font-size: 18px; opacity: .55; }
+  .bottom-nav .hide-btn { position: static; flex: 0 0 44px; max-width: 44px; min-height: 54px; width: auto; height: auto; border-radius: 10px; border: 0; box-shadow: none; background: none; font-size: 18px; opacity: .55; }   /* v26.8: 탭바 안 맨 끝 */
   .hide-btn:active { opacity: 1; }
   .sheet { z-index: 70; }
   /* 찜 목록 제목이 길어도 화면이 넓어지지(축소되지) 않게 */
@@ -691,7 +693,7 @@
   .snd-row .snd-state.warn { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #5a1414; color: #fff; font-weight: 600; cursor: pointer; }
   .snd-row .snd-state.ok { color: #7ee2a8; }
   /* v18.6: 📺 자비스 TV · 👆 손가락 조작 */
-  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
+  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 9px 12px; font-size: 14px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
   body.tv-on { overflow: hidden; }
   .tv-mode { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; touch-action: none; }
   .tv-player { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
@@ -814,7 +816,10 @@
 .pvm-info-sub { opacity: .75; font-size: 12px; margin-top: 2px; }
 
 /* v25.5: 🏷 켜진 설정 칩 */
-.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.pv-chips { display: flex; flex-wrap: nowrap; gap: 6px; margin: 6px 0; overflow-x: auto; scrollbar-width: none; }   /* v26.8: 한 줄 (넘치면 옆으로 밀기) */
+.pv-chips::-webkit-scrollbar { display: none; }
+.pv-chips button { flex: none; white-space: nowrap; }
+.pv-chips button.pv-info { padding: 4px 9px; }
 .pv-chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: inherit; }
 .pv-chips button.all { border-style: dashed; opacity: .8; }
 
@@ -1127,8 +1132,8 @@ body[data-pvc="3"] .pv-play { width: 26px; height: 26px; font-size: 12px; }
   <button type="button" data-go="codes"><b>🗂</b>품번</button>
   <button type="button" data-go="fav"><b>♥</b><span>찜<span id="navFavN" class="n" hidden></span></span></button>
   <button type="button" data-go="set"><b>⚙</b>설정</button>
+  <button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>   <!-- v26.8: 떠 있던 🙈를 탭바 안으로 (카드 제목을 가려서) -->
 </nav>
-<button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>
 <div id="cover" class="cover" hidden>탭하면 돌아갑니다</div>
 <div id="calc" class="calc" hidden>   <!-- v15.5: 🙈 가짜 계산기 (= 길게 누르면 돌아옴) -->
   <div class="calc-out" id="calcOut">0</div>
@@ -3340,7 +3345,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '26.7', APP_DATE = '2026-12-10';
+const APP_VERSION = '26.8', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5158,8 +5163,9 @@ function doSearch() {
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
   recordHistory(); pushSearchStep();
+  { const n = store.get('ms.nSearch', 0); if (n < 3) store.set('ms.nSearch', n + 1); }   // v26.8: 처음 안내 문장은 검색 3번까지만
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
-  setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
+  setTimeout(() => { const t = $('resBar').childElementCount ? $('resBar') : $('pvBox'), r = t.getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo(t); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }
 // 타이핑하면 0.4초 뒤 자동 변환 (Enter 안 눌러도 됨)
 let liveTimer;
@@ -5797,7 +5803,7 @@ function quickPicks() {
   group('💾 내 조합', myCombos.map(c => ({ kw: c.kw, name: c.name, combo: c })));
   group('📌 즐겨찾기', favList.map(k => ({ kw: k })));
   if (histOn) group('🕘 최근 검색', histList.map(h => ({ kw: typeof h === 'string' ? h : (h && h.kw) || '' })));
-  if (!out.length) out.push(Object.assign(document.createElement('div'), { className: 'qp-label',
+  if (!out.length && store.get('ms.nSearch', 0) < 3) out.push(Object.assign(document.createElement('div'), { className: 'qp-label',
     textContent: '단어를 쓰고 🔍 버튼(또는 키보드 엔터)을 누르면 바로 검색돼요. 📌 즐겨찾기·💾 내 조합은 여기 떠요.' }));
   return out;
 }
@@ -5927,7 +5933,7 @@ $('tasteOn').addEventListener('change', () => { tasteOn = $('tasteOn').checked; 
 $('tasteOrder').addEventListener('change', () => { store.set('ms.tasteOrder', $('tasteOrder').checked); render(); });
 $('tasteReset').addEventListener('click', () => {
   if (!confirm('학습한 취향을 모두 지울까요?')) return;
-  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); updateTasteInfo(); render(); renderPanel(); renderRelated();
+  taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); watchSite = {}; store.set('ms.watchSite', {}); updateTasteInfo(); render(); renderPanel(); renderRelated();
 });
 updateTasteInfo();
 // v10.8: 재생 창 광고 막기 (실측: 15개 사이트 45개 영상 — 재생기 뜨는 수 그대로 40/45 · 팝업 25번 → 0번)
@@ -6471,12 +6477,7 @@ function renderResBar() {
   urls.forEach(u => { const r = resInfo[u]; if (r) c[r.st]++; });
   const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: c.wait ? `확인 중… ${urls.length - c.wait}/${urls.length}` : '다시 확인' });
   btn.disabled = !!c.wait;
-  btn.addEventListener('click', () => {
-    if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
-    urls.forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
-    for (const h in blockedHosts) delete blockedHosts[h];
-    checkResults();
-  });
+  btn.addEventListener('click', () => resRecheck(urls));
   const info = document.createElement('span');
   info.textContent = !RES_OK ? '결과 확인은 자비스 서버로 열 때만 돼요'
     : (c.yes + c.no + c.unk) ? `사이트 ✅ ${c.yes} · ❌ ${c.no} · ? ${c.unk}` : '';
@@ -6488,8 +6489,18 @@ function renderResBar() {
     textContent: net >= 5 && net >= c.yes
       ? `⚠ 사이트 ${net}곳에 연결이 안 돼요. VPN이 켜져 있는지, VPN 앱에서 Termux를 빼 두지 않았는지(분할 터널링) 확인하세요.`
       : `🌐 VPN 위치에서 막힌 사이트 ${geo}곳 (Pornhub 계열 등). VPN 국가를 바꾸면 보일 수 있어요.` }) : null;
-  box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
+  // v26.8: 확인이 다 끝나고 안내할 것도 없으면 이 줄은 접고, 숫자·↻는 미리보기 제목 줄에 붙임 (첫 화면에 카드가 더 보이게)
+  const fold = RES_OK && !c.wait && !tip && !!$('pvBox').querySelector('.pv-head');
+  resHeadInfo = fold && info.textContent ? `✅${c.yes} ❌${c.no} ?${c.unk}` : '';
+  box.replaceChildren(...(fold ? [] : [info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : [])]));
   schedulePreview();
+}
+let resHeadInfo = '';
+function resRecheck(urls) {
+  if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
+  (urls || [...new Set(resTargets())]).forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
+  for (const h in blockedHosts) delete blockedHosts[h];
+  checkResults();
 }
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.
@@ -6798,7 +6809,7 @@ function previewData() {
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
       .filter(x => x[1].length)
-      .map((x, i) => [x, siteQuality(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
+      .map((x, i) => [x, siteQuality(x[0].name) + siteWatchW(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
       .concat(dropSources().map(([label, name, u]) => [{ name, label, alt: true }, srcItems(u).filter(keep)]).filter(x => x[1].length));   // v25.2: 잘 나오던 사이트부터 번갈아 · v25.7: 넓혀 찾은 결과는 뒤에
   const cards = [], byKey = new Map();
   const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
@@ -6959,6 +6970,8 @@ function coverageOf(cards, low) {
 }
 // v25.7: 👁 끝까지(70%↑) 본 영상 제목의 말 (17-gifts learnByWatch가 기록 · 이 폰에만 · 취향 학습을 끄면 안 씀)
 let watchW = store.get('ms.watchW', {});
+let watchSite = store.get('ms.watchSite', {});   // v26.8: 사이트 → {c 끝까지 본 수, t}
+const siteWatchW = name => tasteOn && watchSite[baseName(name)] ? Math.min(0.25, 0.05 * watchSite[baseName(name)].c) : 0;   // 한 번에 +0.05 · 최대 +0.25 (잘 나오는 사이트 점수 0~1 위에 조금만)
 const _wbMemo = new Map();
 function watchBoostOf() {
   if (!tasteOn || !Object.keys(watchW).length) return () => 0;
@@ -7939,6 +7952,7 @@ function pvChips() {
   if (pvSort !== 'mix') out.push([{ hard: '🔥 하드한 순', long: '⏱ 긴 영상부터', short: '⏱ 짧은 영상부터' }[pvSort] || pvSort, () => { pvSort = 'mix'; store.set('ms.pvSort', 'mix'); redo(); }]);
   return out;
 }
+let pvSumOpen = false;   // v26.8: ⓘ 요약 줄 펼침 (이번에만)
 function pvChipRow() {
   const cs = pvChips(); if (!cs.length) return null;
   const row = Object.assign(document.createElement('div'), { className: 'pv-chips' });
@@ -7975,7 +7989,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, resHeadInfo, pvSumOpen, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -8000,7 +8014,12 @@ function renderPreview0() {
   tg.addEventListener('click', () => { pvOpen = !pvOpen; store.set('ms.pvOpen', pvOpen); pvSig = ''; renderPreview(); });
   const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
   st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
-  head.append(tg, st);
+  if (resHeadInfo) {   // v26.8: 사이트 확인 결과를 이 줄에 (확인 줄은 접힘) · ↻ 다시 확인
+    const ri = Object.assign(document.createElement('span'), { className: 'pv-res', textContent: resHeadInfo, title: '사이트 결과: 있음 · 없음 · 확인 불가' });
+    const rb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set pv-re', textContent: '↻', title: '사이트 다시 확인' });
+    rb.addEventListener('click', () => resRecheck());
+    head.append(tg, ri, rb, st);
+  } else head.append(tg, st);
   if (fc2Kw()) {   // v25.1: 🎞 FC2만 — 검색어에 fc2가 있을 때 바로 보이는 자리 (보기 모드 · 끄면 그대로)
     const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvFc2Only ? ' on' : ''), textContent: pvFc2Only ? '✓ 🎞 FC2만' : '🎞 FC2만', title: '제목·주소에 FC2가 있는 영상만 보기' });
     fb.addEventListener('click', () => { pvFc2Only = !pvFc2Only; store.set('ms.pvFc2Only', pvFc2Only); pvSig = ''; renderPreview(); });
@@ -8125,7 +8144,11 @@ function renderPreview0() {
   if (tvBtn) tvBtn.addEventListener('click', () => { tvMode = ''; openTv(); });
   const momBtn = RES_OK && moments.length ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }) : null;   // v18.8
   if (momBtn) momBtn.addEventListener('click', () => openMoments());
-  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
+  // v26.8: 켜진 설정 칩이 있으면 요약 줄은 접고 칩 줄 끝의 ⓘ로 펼침 (칩과 같은 말이 두 번 나와서)
+  const sumFold = !!crow && !pvSetOpen && !pvSumOpen;
+  if (crow && !pvSetOpen) { const ib = Object.assign(document.createElement('button'), { type: 'button', className: 'all pv-info' + (pvSumOpen ? ' on' : ''), textContent: pvSumOpen ? 'ⓘ 접기' : 'ⓘ', title: '숨긴 개수·거른 제목 자세히' });
+    ib.addEventListener('click', () => { pvSumOpen = !pvSumOpen; pvSig = ''; renderPreview(); }); crow.prepend(ib); }
+  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
@@ -8674,7 +8697,7 @@ const NAV = {
   set: () => { $('toolsBox').open = true; $('setBox').open = true; goTo($('setBox')); },
   codes: () => { $('codesBox').open = true; goTo($('codesBox')); },   // v12.7
 };
-document.querySelectorAll('#bottomNav button').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
+document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
 function updateNavFav() {
   const n = window.__watchExport ? window.__watchExport().length : 0;
   $('navFavN').hidden = !n; $('navFavN').textContent = n;
@@ -8688,7 +8711,7 @@ function updateNavActive() {
   if (y >= pos(document.querySelector('h2[data-target="intlLinks"]'))) cur = 'sites';
   if ($('playerBox').classList.contains('open') && y >= pos(document.querySelector('h2[data-target="playerBox"]'))) cur = 'fav';
   if (y >= pos('toolsBox')) cur = 'set';
-  document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+  document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
 }
 window.addEventListener('scroll', () => { if (!updateNavActive.t) updateNavActive.t = requestAnimationFrame(() => { updateNavActive.t = 0; updateNavActive(); }); }, { passive: true });
 
@@ -9881,7 +9904,7 @@ function tvShow(i) {
   clearTimeout(tvTimer); tvKeep = false;
   finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
-  watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
+  watchNow = { href: c.href, title: c.title, site: c.label || c.site || '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
   const v = makeOwnVideo(c, () => { if (my !== tvTok) return;
     if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
@@ -10227,7 +10250,8 @@ function learnByWatch(w, sec) {
   if (pct >= 70) { for (let i = 0; i < 3; i++) learnFromTitle(w.title); taste.done = (taste.done || 0) + 1; store.set('ms.taste', taste); }
   if (pct >= 70) { for (const k of titleWords(w.title)) bump(watchW, k);   // v25.7: 👁 미리보기 순서용
     const ks = Object.keys(watchW); if (ks.length > 300) ks.sort((a, b) => watchW[a].t - watchW[b].t).slice(0, ks.length - 300).forEach(k => delete watchW[k]);
-    store.set('ms.watchW', watchW); }
+    store.set('ms.watchW', watchW);
+    if (w.site) { bump(watchSite, baseName(w.site)); store.set('ms.watchSite', watchSite); } }   // v26.8: 🏠 끝까지 본 영상이 나온 사이트 (SearXNG처럼 사이트마다 무게)
   else if (w.tv && sec < 6) {   // TV에서 바로 넘김 = 별로 → 그 말 점수를 조금 깎음 (0 아래로는 안 감)
     for (const ko of titleWords(w.title)) { const e = taste.words[ko]; if (e) e.c = Math.max(0, e.c - 0.5); }
     taste.skip = (taste.skip || 0) + 1; store.set('ms.taste', taste);
@@ -10449,7 +10473,7 @@ $('clrGo').addEventListener('click', () => {
   if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); unkLog = {}; store.set('ms.unkLog', {}); renderUnkLog(); }   // v25.2: 자주 빠진 말도 검색어라 같이
   if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); watchPct = {}; store.set('ms.pct', {}); watchPos = {}; store.set('ms.pos', {}); renderRecent(); }
   if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); siteRec = {}; store.set('ms.siteRec', {}); }   // v25.2: 사이트 품질 순서도
-  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); pvRate = {}; store.set('ms.vrate', {}); updateTasteInfo(); }
+  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); watchSite = {}; store.set('ms.watchSite', {}); pvRate = {}; store.set('ms.vrate', {}); updateTasteInfo(); }
   pvSig = ''; renderPreview(); renderPanel();
 });
 const pinHash = v => { let h = 2166136261; for (const ch of 'jv|' + v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };

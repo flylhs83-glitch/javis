@@ -126,7 +126,7 @@ const NAV = {
   set: () => { $('toolsBox').open = true; $('setBox').open = true; goTo($('setBox')); },
   codes: () => { $('codesBox').open = true; goTo($('codesBox')); },   // v12.7
 };
-document.querySelectorAll('#bottomNav button').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
+document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
 function updateNavFav() {
   const n = window.__watchExport ? window.__watchExport().length : 0;
   $('navFavN').hidden = !n; $('navFavN').textContent = n;
@@ -140,7 +140,7 @@ function updateNavActive() {
   if (y >= pos(document.querySelector('h2[data-target="intlLinks"]'))) cur = 'sites';
   if ($('playerBox').classList.contains('open') && y >= pos(document.querySelector('h2[data-target="playerBox"]'))) cur = 'fav';
   if (y >= pos('toolsBox')) cur = 'set';
-  document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+  document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
 }
 window.addEventListener('scroll', () => { if (!updateNavActive.t) updateNavActive.t = requestAnimationFrame(() => { updateNavActive.t = 0; updateNavActive(); }); }, { passive: true });
 

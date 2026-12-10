@@ -225,6 +225,8 @@
   .pv-box:empty { display: none; }
   .pv-box { margin: 6px 0 10px; }
   .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pv-head .pv-res { flex: 1; min-width: 0; text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* v26.8 */
+  .pv-head .pv-re { flex: none; padding: 6px 10px; }
   .pv-toggle { background: none; border: 0; color: var(--accent2); font-size: 1em; font-weight: 700; padding: 8px 0; text-align: left; }
   .pv-head label { font-size: .82em; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; flex: none; }
   .pv-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
@@ -529,7 +531,7 @@
   .bottom-nav button b { font-size: 19px; line-height: 1; font-weight: 400; }
   .bottom-nav button.on { color: var(--accent2); }
   .bottom-nav .n { font-size: 11px; color: #fff; background: var(--danger); border-radius: 999px; padding: 0 5px; margin-left: 2px; }
-  .hide-btn { bottom: 78px; width: 40px; height: 40px; font-size: 18px; opacity: .55; }
+  .bottom-nav .hide-btn { position: static; flex: 0 0 44px; max-width: 44px; min-height: 54px; width: auto; height: auto; border-radius: 10px; border: 0; box-shadow: none; background: none; font-size: 18px; opacity: .55; }   /* v26.8: 탭바 안 맨 끝 */
   .hide-btn:active { opacity: 1; }
   .sheet { z-index: 70; }
   /* 찜 목록 제목이 길어도 화면이 넓어지지(축소되지) 않게 */
@@ -680,7 +682,7 @@
   .snd-row .snd-state.warn { display: block; margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #5a1414; color: #fff; font-weight: 600; cursor: pointer; }
   .snd-row .snd-state.ok { color: #7ee2a8; }
   /* v18.6: 📺 자비스 TV · 👆 손가락 조작 */
-  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 12px; font-size: 15px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
+  .tv-open { display: block; width: 100%; margin: 6px 0; padding: 9px 12px; font-size: 14px; font-weight: 700; border-radius: 12px; border: 0; color: #fff; background: linear-gradient(90deg, #ff3d6e, #ff8a3d); }
   body.tv-on { overflow: hidden; }
   .tv-mode { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; touch-action: none; }
   .tv-player { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
@@ -803,7 +805,10 @@
 .pvm-info-sub { opacity: .75; font-size: 12px; margin-top: 2px; }
 
 /* v25.5: 🏷 켜진 설정 칩 */
-.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.pv-chips { display: flex; flex-wrap: nowrap; gap: 6px; margin: 6px 0; overflow-x: auto; scrollbar-width: none; }   /* v26.8: 한 줄 (넘치면 옆으로 밀기) */
+.pv-chips::-webkit-scrollbar { display: none; }
+.pv-chips button { flex: none; white-space: nowrap; }
+.pv-chips button.pv-info { padding: 4px 9px; }
 .pv-chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: inherit; }
 .pv-chips button.all { border-style: dashed; opacity: .8; }
 

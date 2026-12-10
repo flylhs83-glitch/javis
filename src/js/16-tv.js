@@ -29,7 +29,7 @@ function tvShow(i) {
   clearTimeout(tvTimer); tvKeep = false;
   finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
-  watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
+  watchNow = { href: c.href, title: c.title, site: c.label || c.site || '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
   const v = makeOwnVideo(c, () => { if (my !== tvTok) return;
     if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
