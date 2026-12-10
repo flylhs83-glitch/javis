@@ -87,8 +87,8 @@ async function openTv() {
       tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
     });
     const spd = Object.assign(document.createElement('button'), { type: 'button', id: 'tvSpd' });   // v19.3: ⚡ 속도 (1 → 1.5 → 2 → 4)
-    const showSpd = () => { spd.textContent = store.get('ms.rate', 1) + '배'; };
-    spd.addEventListener('click', () => { const r = SPEEDS[(SPEEDS.indexOf(store.get('ms.rate', 1)) + 1) % SPEEDS.length]; store.set('ms.rate', r); if (tvVid) tvVid.playbackRate = tvVid.defaultPlaybackRate = r; showSpd(); tvTip(`⚡ ${r}배`); });
+    const showSpd = () => { spd.textContent = spdOf() + '배'; };
+    spd.addEventListener('click', () => { const r = SPEEDS[(SPEEDS.indexOf(spdOf()) + 1) % SPEEDS.length]; store.set('ms.rate', r); if (tvVid) tvVid.playbackRate = tvVid.defaultPlaybackRate = r; showSpd(); tvTip(`⚡ ${r}배`); });
     showSpd();
     nav.append(star, spd, sleepButton());   // v18.9: 😴
     const chip = Object.assign(document.createElement('button'), { type: 'button', id: 'tvChan', className: 'tv-chan' });   // v19.2: 지금 채널 · 누르면 다음 채널

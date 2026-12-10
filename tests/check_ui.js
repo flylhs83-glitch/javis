@@ -234,6 +234,16 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         thumbSame.clear(); setRes(keep); $('keyword').value = kw; $('english').value = en; return { gl, n0, n1: d.cards.length, msites: m && m.sites.length, last, rb, ub, uk }; });
       check('한국어 뜻 · 이전 검색 · 👍👎 · 썸네일로 묶기',
         r.gl[0].includes('애널') && !r.gl[0].includes('후장') && r.gl[1] === '' && r.gl[2] && r.n0 === 3 && r.n1 === 2 && r.msites === 2 && r.last === 'https://a.example/x1' && r.rb === '👍👎' && r.ub[0] === false && /유부녀/.test(r.ub[1]) && r.uk === '유부녀', JSON.stringify(r)); }
+    // v26.0: 👍·👎 눌렀다 취소하면 학습 기록이 정확히 원래대로
+    { const r = await p.evaluate(() => { const ww = watchW, to = tasteOn, rt = pvRate; tasteOn = true; watchW = {}; pvRate = {};
+        const c = { href: 'https://z.example/r', title: 'nurse uniform office' }, [up, down] = rateButtons(c), snap = () => JSON.stringify(Object.entries(watchW).map(([k, e]) => [k, e.c]));
+        const s0 = snap(); up.click(); const s1 = snap(); down.click(); const s2 = snap(); down.click(); const s3 = snap();
+        watchW = ww; tasteOn = to; pvRate = rt; store.set('ms.watchW', ww); store.set('ms.vrate', rt); return { s0, s1, s2, s3 }; });
+      check('👍·👎 취소하면 원래대로', r.s0 === '[]' && r.s1 !== '[]' && /-1/.test(r.s2) && r.s3 === '[]', JSON.stringify(r)); }
+    // v26.0: 👍 저장이 재생 속도(ms.rate)를 덮지 않음
+    { const r = await p.evaluate(() => { const sp = store.get('ms.rate', 1), rt = pvRate; store.set('ms.rate', 1.5); const [up] = rateButtons({ href: 'https://z.example/s', title: 'x' }); up.click(); up.click();
+        const out = [store.get('ms.rate', 1), spdOf()]; store.set('ms.rate', { a: 1 }); out.push(spdOf()); store.set('ms.rate', sp); pvRate = rt; store.set('ms.vrate', rt); return out; });
+      check('👍가 재생 속도를 안 덮음 · 이상한 속도 값은 1배', r[0] === 1.5 && r[1] === 1.5 && r[2] === 1, JSON.stringify(r)); }
     // v25.6: 검색창 안 아이콘 · ⚙ 검색 옵션 접기(요약 줄에 켜진 것) · 결과 위 한 줄(배우·많이 나온 말 줄 따로 없음)
     { const r = await p.evaluate(() => { const hd = $('fHd').checked; const inWrap = ['dictToggle', 'micBtn', 'rimgBtn'].every(id => $(id).closest('.kw-wrap'));
         const s0 = $('optSum').textContent; $('fHd').checked = true; render(); const s1 = $('optSum').textContent; $('fHd').checked = hd; render();

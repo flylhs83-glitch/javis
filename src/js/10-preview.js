@@ -473,7 +473,7 @@ function watchBoostOf() {
   return c => {
     let ws = _wbMemo.get(c.title);
     if (!ws) { ws = titleWords(c.title || ''); if (_wbMemo.size > 3000) _wbMemo.clear(); _wbMemo.set(c.title, ws); }
-    return ws.reduce((a, k) => a + (q.has(k) ? 0 : tScore(watchW[k])), 0) >= 1.5 ? -1 : 0;
+    const v = ws.reduce((a, k) => a + (q.has(k) ? 0 : tScore(watchW[k])), 0); return v >= 1.5 ? -1 : v <= -1 ? 1 : 0;   // v26.0: 👎 말은 조금 뒤로
   };
 }
 function coreTerms() {

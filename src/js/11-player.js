@@ -200,8 +200,8 @@ function openPvModal(idx) {
   });
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮', () => nav(-1)), fav, btn('⏭', () => nav(1)));
-  if (vid) row.append(momentButton(c, () => vid), sleepButton());
-  row.append(...rateButtons(c));   // v25.8: 👍·👎   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
+  if (vid) row.append(momentButton(c, () => vid), sleepButton());   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
+  row.append(...rateButtons(c));   // v25.8: 👍·👎
   { const t0 = pvSeekOnOpen; pvSeekOnOpen = null;   // v18.9: 🎞 장면 6컷에서 고른 곳부터 · v19.1: 우리 플레이어가 아니어도 바로 지움 (다음 영상에 남지 않게)
     if (vid && t0 != null) vid.addEventListener('loadedmetadata', () => { vid.currentTime = t0; }, { once: true }); }
   // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
@@ -519,12 +519,17 @@ function zeroPreviewSites() {
   return [...new Set(pool.filter(([, u]) => (resInfo[u] || {}).st === 'yes' && !srcItems(u).length).map(([n]) => n))];
 }
 /* v25.8: 👍·👎 내 평가 — 👍 영상 제목의 말은 순서 학습(👁)에 크게, 👎는 조금 깎고 그 영상은 미리보기 뒤로 · 다시 누르면 취소 · 이 폰에만 */
-let pvRate = store.get('ms.rate', {});
+// v26.0: 저장 이름을 ms.vrate로 (25.8~25.9는 재생 속도와 같은 ms.rate를 써서 👍를 누르면 속도 값이 덮여 재생이 멈출 수 있었음) → 섞인 값은 옮기고 속도는 1배로
+let pvRate = store.get('ms.vrate', null);
+{ const old = store.get('ms.rate', 1); if (old && typeof old === 'object') { if (!pvRate) pvRate = old; store.set('ms.rate', 1); } }
+if (!pvRate || typeof pvRate !== 'object') pvRate = {};
+store.set('ms.vrate', pvRate);
 function rateEffect(c, v, sign) {
   if (!tasteOn || !v) return;
   for (const k of titleWords(c.title || '')) {
-    if (v > 0) { const e = watchW[k] || { c: 0, t: 0 }; e.c = Math.max(0, e.c + 2 * sign); e.t = Date.now(); watchW[k] = e; }
-    else if (watchW[k]) watchW[k].c = Math.max(0, watchW[k].c - sign);
+    const e = watchW[k] || { c: 0, t: Date.now() };   // v26.0: 👎는 0 아래로도 (그 말이 든 카드가 덜 앞으로) · 취소하면 정확히 되돌아감
+    e.c += (v > 0 ? 2 : -1) * sign; if (v > 0 && sign > 0) e.t = Date.now();
+    if (Math.abs(e.c) < 1e-9) delete watchW[k]; else watchW[k] = e;
   }
   store.set('ms.watchW', watchW);
 }
@@ -534,7 +539,7 @@ function rateButtons(c) {
       rateEffect(c, old, -1); rateEffect(c, nv, 1);
       if (nv) pvRate[c.href] = nv; else delete pvRate[c.href];
       const ks = Object.keys(pvRate); if (ks.length > 500) delete pvRate[ks[0]];
-      store.set('ms.rate', pvRate); bs.forEach(x => x.classList.toggle('on', pvRate[c.href] === +x.dataset.v)); pvSig = ''; schedulePreview(); });
+      store.set('ms.vrate', pvRate); bs.forEach(x => x.classList.toggle('on', pvRate[c.href] === +x.dataset.v)); pvSig = ''; schedulePreview(); });
     b.dataset.v = v; return b; };
   const bs = [mk(1, '👍', '좋아요 — 이 영상의 말이 든 카드를 앞으로'), mk(-1, '👎', '별로 — 이 영상은 미리보기 뒤로')];
   return bs;
@@ -892,7 +897,7 @@ function sndTap(v, toSpeaker) {
 function setupSound(v, c, row) {
   const rec = sndMap[c.href] = sndMap[c.href] || { b: {}, d: 0, t: Date.now() };
   let tap = null, lastJump = Date.now(), silent = 0, fast = false, scanning = false, timer = 0, dirty = 0;
-  const userRate = () => store.get('ms.rate', 1);
+  const userRate = () => spdOf();
   const pwq = [], lvHist = [];   // v18.5: 최근 1초(4번) 소리 세기 · 지금까지 1초 평균들 (보통 소리 = 가운데 값)
   const jumpMark = () => { lastJump = Date.now(); silent = 0; pwq.length = 0; if (fast) { fast = false; v.playbackRate = userRate(); } };
   ['seeking', 'waiting', 'stalled'].forEach(e => v.addEventListener(e, jumpMark));   // 직접 넘김·로딩 → 잠깐 기록·빨리감기 멈춤
@@ -1051,7 +1056,7 @@ document.addEventListener('visibilitychange', () => {
 const SPEEDS = [1, 1.5, 2, 4];
 function speedRow(getVids) {
   const box = Object.assign(document.createElement('div'), { className: 'spd-row' });
-  const paint = () => { const r = store.get('ms.rate', 1); box.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); };
+  const paint = () => { const r = spdOf(); box.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r === r)); };
   for (const r of SPEEDS) {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: r === 1 ? '1배' : r + '배' }); b.dataset.r = r;
     b.addEventListener('click', e => { e.stopPropagation(); store.set('ms.rate', r); getVids().forEach(v => { v.playbackRate = v.defaultPlaybackRate = r; }); paint(); });
@@ -1060,10 +1065,11 @@ function speedRow(getVids) {
   paint(); box._paint = paint;
   return box;
 }
+const spdOf = () => { const r = +store.get('ms.rate', 1); return isFinite(r) && r > 0 ? r : 1; };   // v26.0: 이상한 값이면 1배
 function applyRate(v) {   // 새 영상에도 고른 속도
-  const r = store.get('ms.rate', 1);
+  const r = spdOf();
   v.playbackRate = v.defaultPlaybackRate = r;
-  v.addEventListener('loadedmetadata', () => { v.playbackRate = v.defaultPlaybackRate = store.get('ms.rate', 1); });
+  v.addEventListener('loadedmetadata', () => { v.playbackRate = v.defaultPlaybackRate = spdOf(); });
 }
 function playerControls(vids, fsHost, sceneTimes) {
   const v = vids[0];
