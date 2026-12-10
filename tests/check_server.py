@@ -65,6 +65,14 @@ pv = S.extract('<div class="mb" data-vp="14817150|0|2"><a href="/video-AbC123/so
                'https://www.eporner.com/search/x/')
 eq('Eporner 미리보기', pv and pv[0].get('pv'), 'https://static-ca-cdn.eporner.com/thumbs/static4/1/14/148/14817150/14817150-preview.mp4')
 
+# ── 9.9: PornHat data-preview-custom · Xozilla vthumb ──
+pv = S.extract('<div class="thumb"><a href="/video/some-sample-wife-clip/" title="Some sample wife clip" data-preview-custom="https://www.pornhat.com/get_file/13/ab/819000/819930/819930_preview360p.mp4/">'
+               '<img class="thumb" data-original="https://static.pornhat.com/contents/videos_screenshots/819000/819930/640x360/1.jpg" alt="Some sample wife clip"></a></div>', 'https://www.pornhat.com/search/wife/')
+eq('PornHat 미리보기', pv and pv[0].get('pv'), 'https://www.pornhat.com/get_file/13/ab/819000/819930/819930_preview360p.mp4/')
+pv = S.extract('<a href="https://www.xozilla.com/videos/54567/some-sample-maid-clip/" class="item " vthumb="https://www.xozilla.com/get_file/7/ab/54000/54567/54567_vthumb.mp4/">'
+               '<div class="img"><img class="thumb" data-original="https://i.xozilla.com/contents/videos_screenshots/54000/54567/300x169/7.jpg" alt="Some sample maid clip"></div></a>', 'https://www.xozilla.com/search/wife/')
+eq('Xozilla 미리보기', pv and pv[0].get('pv'), 'https://www.xozilla.com/get_file/7/ab/54000/54567/54567_vthumb.mp4/')
+
 # ── 6.7: RedGIFs 공식 목록 · WordPress 공개 글 목록 ──
 rg = S.rg_items({'gifs': [{'id': 'happyfoxy', 'duration': 75, 'tags': ['Asian', 'Solo'], 'description': '',
                            'urls': {'poster': 'https://media.redgifs.com/A-poster.jpg', 'sd': 'https://media.redgifs.com/A-mobile.mp4'}},

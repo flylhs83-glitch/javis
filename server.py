@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.8'
+SERVER_VERSION = '9.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -79,7 +79,7 @@ def thumb_of(a, keys=THUMB_ATTRS):
 
 # 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
 PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url',
-           'data-clip', 'data-front-video-preview-src', 'data-trailer_url')   # 6.5: YouJizz data-clip · 9.8: Noodlemagazine data-trailer_url
+           'data-clip', 'data-front-video-preview-src', 'data-trailer_url', 'data-preview-custom', 'vthumb')   # 6.5: YouJizz data-clip · 9.8: Noodlemagazine data-trailer_url · 9.9: PornHat data-preview-custom · Xozilla vthumb
 
 
 _PV_SET = frozenset(PV_KEYS)

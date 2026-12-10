@@ -88,6 +88,7 @@ const SITES = {
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
     { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
+    // v26.1: Motherless 뺌 (2026-06 주소 정지 — 동의 없는 피해 영상 문제 · 대체 주소도 넣지 않음)
     // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
@@ -204,7 +205,6 @@ const SITES = {
     // v23.9 사용자 요청 · 폰 시험: 여기선 Cloudflare 확인 화면이라 검색 주소·미리보기 확인 못 함 → 폰 서버가 통과하면 미리보기 · 검색 주소가 틀리면 🔧 자동 고치기가 찾음
     { name: 'iXXX', mirrors: ['https://www.ixxx.com'], search: '{base}/search/{q}/' },
     { name: 'SxyPrn',    mirrors: ['https://sxyprn.com'],       search: '{base}/{dash}.html' },
-    { name: 'Motherless', mirrors: ['https://motherless.com'],    search: '{base}/term/videos/{q}' },
     // v23.6 사용자 요청 · 사용자 업로드 익스트림 · v23.7 미리보기 켬 (서버 8.5~: 이 3곳만 voyeur 제목 숨김)
     { name: 'PervertTube', mirrors: ['https://www.perverttube.com'], search: '{base}/search/{dash}/' },
     { name: 'Heavy-R', mirrors: ['https://www.heavy-r.com'], search: '{base}/search/{q}.html' },
@@ -221,6 +221,11 @@ const SITES = {
     { name: 'AnySex',     mirrors: ['https://www.anysex.com'],    search: '{base}/search/?q={q}' },
     // v25.4: yt-dlp가 지원하는 곳 중 우리에게 없던 곳 — 서버 실측 (움직이는 미리보기 · 접속 검사 없음 · 무료 · 우리 플레이어로 재생)
     { name: 'Noodlemagazine', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },
+    // v26.1: 새 일반 튜브 3곳 — 서버 실측 (wife·big tits milf: 24~60개 · 움직이는 미리보기 전부 · 접속 검사 없음 · 무료 · 첫 화면 추천어 확인)
+    //        넣지 않은 곳: PornID(첫 화면 인기 검색어 brother and sister·sleeping mom) · OK.XXX(PornHat과 같은 계열) · Megatube(길이 없음·webm)
+    { name: '3Movs',      mirrors: ['https://www.3movs.com'],     search: '{base}/search_videos/?q={q}' },
+    { name: 'PornHat',    mirrors: ['https://www.pornhat.com'],   search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 막힘)
+    { name: 'Xozilla',    mirrors: ['https://www.xozilla.com'],   search: '{base}/search/{q}/' },
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -247,10 +252,10 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
-  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
+  'SxyPrn': '최신 업로드 빠름', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };
 Object.assign(SITE_DESC, {
