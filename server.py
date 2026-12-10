@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.5'
+SERVER_VERSION = '9.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1218,8 +1218,7 @@ def meta_fanza(code):
 
 
 # 9.2: 🎞 FC2 품번 정보 — FC2 공식 마켓 작품 페이지 + 공식 샘플 영상 주소 (검색은 로그인이 필요해 안 함 · 번호로만)
-#      FC2 전용 거르는 말 1개(사용자 승인): 流出 — 다른 사이트엔 안 씀
-FC2_HIDE = re.compile(r'流出')
+#      거르기는 원래 시스템(HIDE_TITLE·KO_SKIP_MINOR)만 — 9.6: FC2 전용 流出 거르기 뺌 (사용자 요청)
 _FC2 = 'https://adult.contents.fc2.com'
 _fc2_open = None
 _FC2_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'   # PC 화면에만 작품 정보(JSON)가 있음
@@ -1255,7 +1254,7 @@ def meta_fc2(num):
         return {'ok': False, 'why': 'none'}
     title = H.unescape(ld['name']).strip()
     tags = [H.unescape(x) for x in re.findall(r'data-tag="([^"]+)"', page)][:12]
-    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) or FC2_HIDE.search(x) for x in [title] + tags):
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in [title] + tags):
         return {'ok': False, 'why': 'hidden'}
     date = re.search(r'販売日\s*:\s*(\d{4})/(\d{2})/(\d{2})', page)
     dur = re.search(r'class="items_article_info">(\d+):(\d{2})(?::(\d{2}))?<', page)

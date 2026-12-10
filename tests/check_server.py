@@ -233,7 +233,7 @@ try:
 finally:
     S.fetch = _f; S._rel_cache.clear()
 eq('🔁 TXXX 계열 관련 영상', (tr, tn), ({'ok': True, 'items': [{'href': 'https://vjav.com/videos/7/a-b/', 'title': 'A & B', 'thumb': 'https://vjav.com/s/7.jpg', 'dur': '10:00', 'pv': 'https://p.example/7_tr.mp4'}]}, None))
-# 9.2: 🎞 FC2 품번 정보 — 공식 마켓 페이지(JSON 작품 정보) + 공식 샘플 · FC2 전용 거르는 말 流出 (다른 사이트엔 안 씀)
+# 9.2: 🎞 FC2 품번 정보 — 공식 마켓 페이지(JSON 작품 정보) + 공식 샘플 · 거르기는 원래 시스템만 (9.6: FC2 전용 流出 뺌)
 def _pg(n, name, tag):
     return (f'<script type="application/ld+json">{json.dumps({"@type": "Product", "sku": n, "name": name})}</script><meta property="og:image" content="https://s.fc2.com/c.jpg">'
             f'<a class="tag" data-tag="{tag}">{tag}</a><p>販売日 : 2026/01/06</p><p class="items_article_info">17:03</p><span data-pdp-seller-profile-link></span><h4><a href="/u/">GS</a></h4>')
@@ -248,8 +248,8 @@ try:
     S._meta_cache.clear(); f2 = [S.meta_of(c) for c in ('FC2-PPV-1234567', 'fc2-1234568', 'FC2PPV-1234569', 'fc2-ppv-7654321')]
 finally:
     S._fc2_get = _g2; S._meta_cache.clear()
-eq('🎞 FC2 품번 정보 · 流出은 FC2에서만 거름', [f2[0] and (f2[0].get('code'), f2[0].get('title'), f2[0].get('date'), f2[0].get('mins'), f2[0].get('maker'), f2[0].get('tags'), f2[0].get('sample'))] + [(m.get('ok'), m.get('why')) for m in f2[1:]],
-   [('FC2-PPV-1234567', 'テスト作品', '2026-01-06', 17, 'GS', ['巨乳'], 'https://video29.fc2.com/up/a/b.mp4?mid=1'), (False, 'hidden'), (False, 'hidden'), (False, 'none')])
+eq('🎞 FC2 품번 정보 · 流出은 안 거름 · 원래 거르는 말은 거름', [f2[0] and (f2[0].get('code'), f2[0].get('title'), f2[0].get('date'), f2[0].get('mins'), f2[0].get('maker'), f2[0].get('tags'), f2[0].get('sample'))] + [(m.get('ok'), m.get('why')) for m in f2[1:]],
+   [('FC2-PPV-1234567', 'テスト作品', '2026-01-06', 17, 'GS', ['巨乳'], 'https://video29.fc2.com/up/a/b.mp4?mid=1'), (True, None), (False, 'hidden'), (False, 'none')])
 _mo = S.meta_of; S.meta_of = lambda c: {'ok': True, 'sample': 'https://video29.fc2.com/a.mp4'} if c == 'fc2-ppv-1234567' else {'ok': False, 'why': 'hidden'}
 try:
     vs = [S.video_src('https://adult.contents.fc2.com/article/1234567/'), S.video_src('https://adult.contents.fc2.com/article/1234568/')]
