@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.3'
+SERVER_VERSION = '9.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1219,7 +1219,7 @@ def meta_fanza(code):
 
 # 9.2: 🎞 FC2 품번 정보 — FC2 공식 마켓 작품 페이지 + 공식 샘플 영상 주소 (검색은 로그인이 필요해 안 함 · 번호로만)
 #      FC2 전용 거르는 말 1개(사용자 승인): 流出 — 다른 사이트엔 안 씀
-FC2_HIDE = re.compile(r'流出')
+FC2_HIDE = re.compile(r'流[\s。、.・･*＊○●〇◯×✕_-]{0,3}出')   # 9.4: 같은 말을 기호로 가린 것(流。出。·流●出)도
 _FC2 = 'https://adult.contents.fc2.com'
 _fc2_open = None
 _FC2_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'   # PC 화면에만 작품 정보(JSON)가 있음

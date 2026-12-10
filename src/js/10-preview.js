@@ -51,6 +51,8 @@ let amaOn = store.get('ms.amaOn', false);
 // v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
 let jpHid = 0;   // jpUncOnly · JAV_SITE_NAMES 는 03-core.js (주소 만들 때 먼저 필요)
 const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
+// v24.8: 주소에 깨진 %가 있으면 decodeURIComponent가 오류 → 품번 검색 미리보기가 통째로 비던 것 (FC2 검색에서 발견)
+const decHref = h => { try { return decodeURIComponent(h); } catch { return h; } };
 const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
 const JAV_CODE_TITLE = /\b[A-Z]{2,6}-\d{3,5}\b/;
@@ -311,23 +313,26 @@ function previewData() {
   if (!trendActive() && !pvShowCodeMiss) {
     const res = findCodes($('keyword').value).map(codeRe).filter(Boolean);
     if (res.length) {
-      const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href))));
+      const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href))));
       codeMiss = cards.length - keepC.length;
       // v12.8: 예고편만 있는 사이트(JavTrailers)는 '나왔다'로 안 침 → 그것뿐이면 '아직 없음' + 예고편 따로
       const real = keepC.filter(c => !TRAILER_SITES.has(c.site));
       codeTrailers = real.length ? [] : keepC;
       cards.length = 0; cards.push(...real);
+      // v24.8: FC2 — 공식 정보가 거르는 말에 걸린 작품은 다른 사이트에 올라온 같은 작품도 숨김 (FC2 번호 검색에만)
+      { const hideRe = findCodes($('keyword').value).filter(k => /^fc2-ppv-/i.test(k) && (fc2Cards(k), (_metaGot.get(k.toUpperCase()) || {}).why === 'hidden')).map(codeRe).filter(Boolean);
+        if (hideRe.length) { const keep = cards.filter(c => !hideRe.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href)))); hidden += cards.length - keep.length; cards.length = 0; cards.push(...keep); } }
       if (!real.length && keepC.length && !codeMiss) codeMiss = keepC.length;
       // v14.1: 품번 검색에서 노모·流出은 '거르기' — 표시 없는 모자이크판은 숨기고 개수만 (보기 버튼으로 펼침)
       const nomoOn = $('nomo').checked, leakOn = $('leakOn').checked;
       const codesNow = findCodes($('keyword').value);
       const censoredWork = codesNow.length && codesNow.every(c => classifyCode(c, $('keyword').value).unc === false);   // v14.5: 원래 모자이크 작품일 때만 거름
       if ((nomoOn || leakOn) && real.length && !pvShowCensored && censoredWork) {
-        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href); return (nomoOn && (UNC_LIKE(t) || tagUnc(c.href))) || (leakOn && LEAK_TITLE.test(t)); });
+        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decHref(c.href); return (nomoOn && (UNC_LIKE(t) || tagUnc(c.href))) || (leakOn && LEAK_TITLE.test(t)); });
         queueTags(real.filter(c => !ok.includes(c)).map(c => c.href));   // 제목에 표시가 없으면 태그 확인 → 무수정이면 다시 보임
         codeCensored = real.length - ok.length; codeTagWait = real.some(c => !ok.includes(c) && tagWait.has(c.href));
         // v14.4: 노모만 → 정식 무수정 → 유출 → 모자이크 제거판 / 노모+流出 → 유출 먼저 (전에는 둘이 똑같았음)
-        const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href);
+        const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decHref(c.href);
         const rank = c => { const t = tx(c), lk = LEAK_TITLE.test(t), dc = DECENSOR_TITLE.test(t); return nomoOn && leakOn ? (lk ? 0 : dc ? 2 : 1) : (dc ? 2 : lk ? 1 : 0); };
         ok.sort((x, y) => rank(x) - rank(y));
         cards.length = 0; cards.push(...ok);
@@ -338,7 +343,7 @@ function previewData() {
     }
   }
   if (!trendActive() && wantDecensor() && !pvShowCensored) {   // v14.2: '모자이크 제거' → AI 제거본만
-    const ok = cards.filter(c => DECENSOR_TITLE.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href)));
+    const ok = cards.filter(c => DECENSOR_TITLE.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href)));
     decensorHid = cards.length - ok.length; hidden += decensorHid;
     cards.length = 0; cards.push(...ok);
   } else decensorHid = 0;
@@ -447,7 +452,7 @@ function fc2Cards(code) {
   if (!/^fc2-ppv-\d{5,8}$/i.test(code) || !SRV82) return [];
   const k = code.toUpperCase(), r = _metaGot.get(k);
   if (!r) {
-    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && y.ok) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
+    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && (y.ok || y.why === 'hidden')) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
     return [];
   }
   if (!r.ok || !r.sample || !/^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) return [];

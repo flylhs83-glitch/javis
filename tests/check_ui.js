@@ -145,6 +145,15 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         for (let i = 0; i < 30 && !_metaGot.has('FC2-PPV-1234567'); i++) await new Promise(ok => setTimeout(ok, 100));
         const c = fc2Cards('fc2-ppv-1234567')[0] || {}; return { href: c.href, pv: c.pv, site: c.site, none: fc2Cards('ssis-001').length }; });
       check('🎞 FC2 미리보기 카드', r.href === 'https://adult.contents.fc2.com/article/1234567/' && r.pv === 'https://video29.fc2.com/up/a.mp4' && r.site === 'FC2' && r.none === 0, JSON.stringify(r)); }
+    // v24.8: 주소에 깨진 %가 있어도 품번 검색 미리보기가 비지 않음 · FC2 공식 정보가 걸러진 작품은 다른 사이트 같은 작품도 숨김
+    { const r = await p.evaluate(() => { const keep = { ...resInfo }, kw = $('keyword').value, en = $('english').value; const setRes = o => { for (const k of Object.keys(resInfo)) delete resInfo[k]; Object.assign(resInfo, o); };
+        const s0 = ALL_SITES.find(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !STORY_SITES.has(s.name));
+        _metaGot.set('FC2-PPV-1234568', { ok: false, why: 'hidden' }); _metaGot.set('FC2-PPV-1234569', { ok: false, why: 'none' });
+        const one = (q, items) => { $('keyword').value = q; $('english').value = q; setRes({ [siteHref(s0, q, jaQuery(), $('nomo').checked)]: { st: 'yes', items } }); try { return previewData().cards.map(c => c.href); } catch (e) { return 'ERR ' + e; } };
+        const a = one('FC2-PPV-1234569', [{ href: 'https://a.example/v/fc2-ppv-1234569-%E0%A4%A', title: 'FC2 PPV 1234569 test' }]);
+        const b = one('FC2-PPV-1234568', [{ href: 'https://a.example/v/2', title: 'FC2-PPV-1234568 test' }]);
+        setRes(keep); $('keyword').value = kw; $('english').value = en; return { a, b }; });
+      check('품번 미리보기: 깨진 주소에도 안 멈춤 · FC2 걸러진 작품 숨김', Array.isArray(r.a) && r.a.length === 1 && Array.isArray(r.b) && r.b.length === 0, JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));
