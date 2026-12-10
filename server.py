@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.0'
+SERVER_VERSION = '10.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1708,24 +1708,95 @@ def judge_html(url, lang=None):
     return {'st': 'unk', 'why': 'few', 'n': n}
 
 
-def cached_judge(url, lang=None):
-    key = url + ('|' + lang if lang else '')
-    with _cache_lock:
-        hit = _cache.get(key)
-        if hit:
-            _cache.move_to_end(key)
-    if hit and time.time() - hit[0] < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
-        return hit[1]
+# 10.1: 🔌 사이트별 차단기 (Netflix Hystrix·pybreaker 방식) — 연결 오류가 3번 이어진 사이트는 2분 쉼 (또 그러면 4·8·16분)
+#       → 죽은 사이트 때문에 검색마다 30초씩 기다리지 않음. 여러 사이트가 한꺼번에 끊기면(VPN 꺼짐 등) 사이트 탓이 아니라서 안 쉼
+_brk, _brk_lock, _err_hosts = {}, threading.Lock(), OrderedDict()
+BRK_FAILS, BRK_BASE, BRK_MAXLV, NET_DOWN = 3, 120, 4, 8
+
+
+def _brk_host(url):
+    return (urllib.parse.urlsplit(url).hostname or '').lower()
+
+
+def brk_open(host):
+    with _brk_lock:
+        b = _brk.get(host)
+        return bool(b and b[1] > time.time())
+
+
+def brk_note(host, err):
+    now = time.time()
+    with _brk_lock:
+        b = _brk.setdefault(host, [0, 0, 0])   # [이어진 실패 수, 쉬는 끝 시각, 단계]
+        if not err:
+            _brk[host] = [0, 0, 0] if b[1] < now else b
+            return
+        _err_hosts[host] = now
+        for h in [h for h, t in _err_hosts.items() if now - t > 30]:
+            del _err_hosts[h]
+        if len(_err_hosts) >= NET_DOWN:   # 30초 안에 8곳 넘게 끊김 = 내 쪽 연결 문제 → 아무도 안 쉬게
+            for x in _brk.values():
+                x[0], x[1] = 0, 0
+            return
+        b[0] += 1
+        if b[0] >= BRK_FAILS:
+            b[2] = min(b[2] + 1, BRK_MAXLV)
+            b[1] = now + BRK_BASE * 2 ** (b[2] - 1)
+            b[0] = 0
+
+
+def brk_reset():
+    with _brk_lock:
+        _brk.clear(); _err_hosts.clear()
+
+
+# 10.1: ⚡ 지난 결과 먼저 (stale-while-revalidate · HTTP 캐시·SWR 방식) — 10분~1시간 된 결과는 바로 돌려주고 뒤에서 새로 받음
+SWR_MAX = 3600
+_refreshing = set()
+
+
+def _judge_store(key, url, lang):
+    host = _brk_host(url)
+    if brk_open(host):
+        return {'st': 'unk', 'why': 'resting', 'err': 1}
     try:
         res = judge(url, lang)
     except Exception as e:
         res = {'st': 'unk', 'why': type(e).__name__, 'err': 1}
+    brk_note(host, bool(res.get('err')))
     with _cache_lock:
         _cache[key] = (time.time(), res)
         _cache.move_to_end(key)
         while len(_cache) > CACHE_MAX:
             _cache.popitem(last=False)
     return res
+
+
+def _refresh_bg(key, url, lang):
+    try:
+        _judge_store(key, url, lang)
+    finally:
+        with _cache_lock:
+            _refreshing.discard(key)
+
+
+def cached_judge(url, lang=None):
+    key = url + ('|' + lang if lang else '')
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit:
+            _cache.move_to_end(key)
+    age = time.time() - hit[0] if hit else 1e9
+    if hit and age < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
+        return hit[1]
+    if hit and not hit[1].get('err') and hit[1].get('st') == 'yes' and age < SWR_MAX:
+        with _cache_lock:
+            go = key not in _refreshing
+            _refreshing.add(key)
+        if go:
+            threading.Thread(target=_refresh_bg, args=(key, url, lang), daemon=True).start()
+        return hit[1]
+    return _judge_store(key, url, lang)
 
 
 # XVideos·XNXX는 요청 언어에 맞춰 제목을 번역해서 보여줌 (한국어로 바뀌면 일본 작품인지 알 수 없음)
@@ -2593,6 +2664,9 @@ class Handler(SimpleHTTPRequestHandler):
             if any((it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2) or (it.get('title') and not it.get('thumb') and not it.get('th_try')) for it in d['items']) and not _fill_busy[0]:
                 threading.Thread(target=codes_fill_manual, daemon=True).start()   # 4.4: 못 찾은 제목 다시 (JavDB)
             return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
+        if p.path == '/brk-reset':   # 10.1: [다시 확인] — 쉬는 사이트도 바로 다시
+            brk_reset()
+            return self.send_bytes('application/json', b'{"ok":1}')
         if p.path == '/info':
             sync_files()
             return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())

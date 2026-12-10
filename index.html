@@ -304,6 +304,7 @@
   .pvm-scenes button.jump { border-color: var(--accent2); color: var(--accent2); }
   .player video.own-video { width: 100%; height: 100%; background: #000; }
   .pvm-extra { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .pv-grid > .pv-card { content-visibility: auto; contain-intrinsic-size: auto 280px; }   /* v26.9: 화면 밖 카드는 그리기 미룸 (web.dev 방식 · 카드 많을 때 스크롤 가볍게) */
   .pv-card { text-decoration: none; color: var(--text); min-width: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }   /* v22.9: 꾹 누르기에 폰 메뉴·글자 선택이 안 끼게 */
   .pv-th.pv-moving .pv-play { opacity: 0; }
   .pv-th { position: relative; aspect-ratio: 16 / 9; background: #1b1b1b; border-radius: 8px; overflow: hidden; }
@@ -3345,7 +3346,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '26.8', APP_DATE = '2026-12-10';
+const APP_VERSION = '26.9', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6500,7 +6501,7 @@ function resRecheck(urls) {
   if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
   (urls || [...new Set(resTargets())]).forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
   for (const h in blockedHosts) delete blockedHosts[h];
-  checkResults();
+  fetch('/brk-reset').catch(() => {}).finally(() => checkResults());   // 서버 10.1~: 쉬는 사이트도 다시 (예전 서버는 404 → 그냥 진행)
 }
 /* ───────── 🖼 결과 미리보기 ─────────
    서버가 각 사이트 검색 결과에서 뽑아준 영상(썸네일·제목·길이)을 한 화면에 모아 보여줌.

@@ -222,5 +222,5 @@ function resRecheck(urls) {
   if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
   (urls || [...new Set(resTargets())]).forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
   for (const h in blockedHosts) delete blockedHosts[h];
-  checkResults();
+  fetch('/brk-reset').catch(() => {}).finally(() => checkResults());   // 서버 10.1~: 쉬는 사이트도 다시 (예전 서버는 404 → 그냥 진행)
 }

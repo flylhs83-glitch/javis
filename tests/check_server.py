@@ -80,6 +80,30 @@ eq('VivaTube 강조된 말 제목', pv and pv[0]['title'], 'Gorgeous Asian MILF 
 pv = S.extract('<a href="/video/555/some-sample-title/"><img src="https://x.example.com/t.jpg" alt=""><span class="hd">HD</span><span>New</span> Some sample long title</a>', 'https://www.example.com/search/x/')
 eq('강조 칸 없으면 짧은 말 안 붙임', pv and pv[0]['title'], 'Some sample long title')
 
+# ── 10.1: 🔌 사이트별 차단기 · ⚡ 지난 결과 먼저 ──
+S.brk_reset()
+for _ in range(3): S.brk_note('dead.example.com', True)
+eq('차단기: 3번 끊기면 쉼', S.brk_open('dead.example.com'), True)
+eq('차단기: 다른 사이트는 그대로', S.brk_open('ok.example.com'), False)
+_old_judge = S.judge
+S.judge = lambda u, l=None: (_ for _ in ()).throw(AssertionError('쉬는 동안엔 받으면 안 됨'))
+eq('차단기: 쉬는 동안 바로 돌려줌', S.cached_judge('https://dead.example.com/search/x/')['why'], 'resting')
+S.brk_reset()
+for i in range(8): S.brk_note(f'h{i}.example.com', True)
+for _ in range(3): S.brk_note('h0.example.com', True)
+eq('차단기: 여러 곳이 한꺼번에 끊기면(내 연결 문제) 안 쉼', S.brk_open('h0.example.com'), False)
+S.brk_reset()
+calls = []
+S.judge = lambda u, l=None: calls.append(u) or {'st': 'yes', 'n': 5, 'items': [{'title': 'new'}]}
+S._cache['https://swr.example.com/s/a/'] = (S.time.time() - 1200, {'st': 'yes', 'n': 5, 'items': [{'title': 'old'}]})
+r = S.cached_judge('https://swr.example.com/s/a/')
+eq('지난 결과 먼저: 20분 된 결과는 바로', r['items'][0]['title'], 'old')
+S.time.sleep(0.3)
+eq('지난 결과 먼저: 뒤에서 새로 받아 둠', (len(calls), S._cache['https://swr.example.com/s/a/'][1]['items'][0]['title']), (1, 'new'))
+S._cache['https://swr2.example.com/s/a/'] = (S.time.time() - 7200, {'st': 'yes', 'n': 5, 'items': [{'title': 'old'}]})
+eq('지난 결과 먼저: 1시간 넘은 건 새로 받아서', S.cached_judge('https://swr2.example.com/s/a/')['items'][0]['title'], 'new')
+S.judge = _old_judge
+
 # ── 6.7: RedGIFs 공식 목록 · WordPress 공개 글 목록 ──
 rg = S.rg_items({'gifs': [{'id': 'happyfoxy', 'duration': 75, 'tags': ['Asian', 'Solo'], 'description': '',
                            'urls': {'poster': 'https://media.redgifs.com/A-poster.jpg', 'sd': 'https://media.redgifs.com/A-mobile.mp4'}},
