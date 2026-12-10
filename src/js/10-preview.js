@@ -252,8 +252,9 @@ function actressHits(cards) {
 function previewData() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   let hidden = 0, notJp = 0;
-  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0 };   // v25.2: 숨김 이유별 개수
-  const keep = it => { const s = pvMin > 0 && isSample(it), d = !s && !durOk(it); if (s) hidBy.sample++; if (d) hidBy.dur++; if (s || d) hidden++; return !(s || d); };
+  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0, minus: 0 };   // v25.2: 숨김 이유별 개수
+  const mre = minusRe();   // v25.5: ➖ 빼고 찾기
+  const keep = it => { const s = pvMin > 0 && isSample(it), d = !s && !durOk(it), m = !s && !d && !!mre && mre.test((it.orig || '') + ' ' + it.title); if (s) hidBy.sample++; if (d) hidBy.dur++; if (m) hidBy.minus++; if (s || d || m) hidden++; return !(s || d || m); };
   // 🇯🇵 일본만: 큰 튜브 사이트(XVideos 🇯🇵 등)는 일본어로 검색해도 일본과 무관한 영상이 섞임 → 제목이 일본 작품으로 보이는 것만
   // (일본어 글자·japan·JAV·품번 모양·'일본' — XVideos는 제목을 한국어로 번역해서 보여주기도 함)
   const JP_TITLE = /[\u3040-\u30ff\u4e00-\u9fff]|japan|\bjav\b|日本|일본|\b[A-Z]{2,5}-\d{3,5}\b/i;
@@ -298,11 +299,13 @@ function previewData() {
   const off = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
   // v25.1: 같은 순위 안에서는 움직이는 미리보기가 있는 카드 먼저 (실측: 카드의 약 28%가 미리보기 없음 · 사이트 번갈아 섞기는 그대로)
   const noPv = c => (c.pv || javFill(c).pv) ? 0 : 1;   // 품번 작품은 javFill이 미리보기를 채움
+  // v25.5: 🏅 같은 영상이 여러 사이트에 있으면 먼저 (SearXNG 점수 방식 · 인기 있고 풀버전일 가능성이 큼) — 같은 순위 안에서만 · 3곳 이상은 같게
+  const multi = c => -Math.min(3, c.sites.length);
   if (core.length || nomo || leak) {
-    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c)]).sort((x, y) => x[1] - y[1] || x[3] - y[3] || x[2] - y[2]).map(x => x[0]);
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c), multi(c)]).sort((x, y) => x[1] - y[1] || x[4] - y[4] || x[3] - y[3] || x[2] - y[2]).map(x => x[0]);
     if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; hidBy.mark += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
-  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
+  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i, multi(c)]).sort((x, y) => x[3] - y[3] || x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
   if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; hidBy.fc2 += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로

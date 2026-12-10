@@ -182,14 +182,28 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         const ks = siteRec; siteRec = { A: { h: 1, p: 1, n: 5 }, B: { h: 0, p: 0, n: 5 }, C: { h: 0, p: 0, n: 1 } }; const sq = [siteQuality('A'), siteQuality('B'), siteQuality('C'), siteQuality('없음')]; siteRec = ks;
         const pd0 = previewData; previewData = () => ({ cards: f.slice(0, 3), nSites: 1, hidden: 0, hidBy: {}, notJp: 0, codeMiss: 0 });
         const nm = $('nomo').checked; setNomo(true, false); $('keyword').value = '유부녀'; convert(true); pvSig = ''; renderPreview();
-        const nob = [...document.querySelectorAll('.pv-head button')].find(x => /노모 켜짐/.test(x.textContent)); const nobT = nob && nob.textContent; if (nob) nob.click(); const nomoOff = !$('nomo').checked;
-        $('keyword').value = '유부녀 노모'; convert(true); pvSig = ''; setNomo(true, false); renderPreview(); const noBtnWithWord = ![...document.querySelectorAll('.pv-head button')].some(x => /노모 켜짐/.test(x.textContent));
+        const nob = [...document.querySelectorAll('.pv-chips button')].find(x => /노모 켜짐/.test(x.textContent)); const nobT = nob && nob.textContent; if (nob) nob.click(); const nomoOff = !$('nomo').checked;
+        $('keyword').value = '유부녀 노모'; convert(true); pvSig = ''; setNomo(true, false); renderPreview(); const noBtnWithWord = ![...document.querySelectorAll('.pv-chips button')].some(x => /노모 켜짐/.test(x.textContent));
         previewData = pd0; setNomo(nm, false); $('keyword').value = kw; convert(true); window.doSearch = o; window.closePvModal = oc; pvList = keep; pvSig = ''; renderPreview(); openPvModal(0);
         return { noInfo, sbT, itT, q, unk, sq, nobT, nomoOff, noBtnWithWord }; }, fake);
       check('재생 창 품번 찾기 · FC2 판매자 다른 작품 · 자주 빠진 말 · 사이트 품질 · 노모 켜짐 알림',
         /이 품번으로 찾기/.test(r.noInfo || '') && /Seller 다른 작품/.test(r.sbT || '') && r.itT.length === 1 && /20:00 · other/.test(r.itT[0])
         && r.q[0] === 'ABCD-123' && r.q[1] === 'FC2-PPV-8888888' && r.unk[0] === 1 && r.unk[1]
         && r.sq[0] > r.sq[1] && r.sq[2] === 0.5 && r.sq[3] === 0.5 && /노모 켜짐/.test(r.nobT || '') && r.nomoOff && r.noBtnWithWord, JSON.stringify(r)); }
+    // v25.5: 🏅 여러 사이트에 있는 영상 먼저 · ➖ 빼고 찾기(-말: 영어·일본어 제목까지 · 그 검색에서만) · 🏷 켜진 설정 칩(✕로 끔)
+    { const r = await p.evaluate(() => { const keep = { ...resInfo }, kw = $('keyword').value, en = $('english').value; const setRes = o => { for (const k of Object.keys(resInfo)) delete resInfo[k]; Object.assign(resInfo, o); };
+        const ss = ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !STORY_SITES.has(s.name)).slice(0, 2);
+        const run = (q, a, b) => { $('keyword').value = q; convert(true); setRes({ [siteHref(ss[0], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: a }, [siteHref(ss[1], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: b } }); return previewData(); };
+        const A = [{ href: 'https://a.example/1', title: 'solo one', pv: 'x' }, { href: 'https://a.example/2', title: 'shared clip same', pv: 'x' }];
+        const B = [{ href: 'https://b.example/9', title: 'other b', pv: 'x' }, { href: 'https://b.example/2', title: 'shared clip same', pv: 'x' }];
+        const multi = run('test', A, B).cards.map(c => c.sites.length);
+        const items = [{ href: 'https://a.example/m1', title: 'mature wife', pv: 'x' }, { href: 'https://a.example/m2', title: '熟女 人妻', pv: 'x' }, { href: 'https://a.example/m3', title: 'young wife', pv: 'x' }];
+        const d = run('유부녀 -숙녀', items, []); const minus = [d.cards.map(c => c.href), d.hidBy.minus, $('english').value];
+        const chips = pvChips().map(c => c[0]);
+        const d2 = run('유부녀', items, []); const back = d2.cards.length;
+        setRes(keep); $('keyword').value = kw; $('english').value = en; return { multi, minus, chips, back }; });
+      check('여러 사이트 먼저 · 빼고 찾기 · 켜진 설정 칩',
+        r.multi[0] === 2 && r.minus[0].length === 1 && r.minus[0][0] === 'https://a.example/m3' && r.minus[1] === 2 && !/숙녀|mature/.test(r.minus[2]) && r.chips.includes('➖ 숙녀') && r.back === 3, JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));

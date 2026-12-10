@@ -800,3 +800,8 @@
 .pvm-info-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
 .pvm-info-row button { padding: 4px 10px; font-size: 13px; }
 .pvm-info-sub { opacity: .75; font-size: 12px; margin-top: 2px; }
+
+/* v25.5: 🏷 켜진 설정 칩 */
+.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.pv-chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: inherit; }
+.pv-chips button.all { border-style: dashed; opacity: .8; }

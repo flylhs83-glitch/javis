@@ -324,6 +324,26 @@ function applyHardCmds(hc) {
 }
 
 // live=true: 타이핑 중 자동 변환. 아직 치고 있는 마지막 단어는 '변환 안 됨' 경고에서 뺌
+// v25.5: ➖ 빼고 찾기 (SearXNG 등 검색엔진 공통 문법) — 검색창에 '-말'을 쓰면 이번 검색에서만 그 말이 든 카드를 뺌
+//   저장 안 함 · 고정 거르기 목록과 무관 · '-말'을 지우면 바로 다시 보임 · 사전으로 영어·일본어·중국어 제목까지
+const MINUS_RE = /(^|\s)[-－](?=[^\s\d])(\S+)/g;
+const minusWords = () => [...$('keyword').value.matchAll(MINUS_RE)].map(m => m[2]);
+const stripMinus = t => t.replace(MINUS_RE, ' ').replace(/\s+/g, ' ').trim();
+let _minusKey = null, _minusRe = null;
+function minusRe() {
+  const ws = minusWords(), key = ws.join('|');
+  if (key === _minusKey) return _minusRe;
+  _minusKey = key; _minusRe = null;
+  if (!ws.length) return null;
+  const terms = new Set();
+  for (const w of ws) {
+    terms.add(w.toLowerCase());
+    for (const p of translate(w).parts) for (const ph of [...(p.opts || []), JA_DICT[p.src], ZH_DICT[p.src]]) if (ph) terms.add(String(ph).toLowerCase().trim());
+  }
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alts = [...terms].filter(t => t.length >= 2).map(t => /^[a-z0-9 '-]+$/.test(t) ? '\\b' + esc(t).replace(/ +/g, '\\s+') + '\\b' : esc(t));
+  return (_minusRe = alts.length ? new RegExp(alts.join('|'), 'i') : null);
+}
 function convert(live = false) {
   const val = $('keyword').value;
   const raw = val.trim();
@@ -332,7 +352,7 @@ function convert(live = false) {
   // 🎤 하드 명령 (Enter·음성일 때만 실행, 타이핑 중엔 글자만 빼고 넘어감)
   const hc = parseHardCmds(raw);
   if (hc.any && !live) { applyHardCmds(hc); return; }
-  const cmd = extractCommand(hc.text || raw);
+  const cmd = extractCommand(stripMinus(hc.text || raw));
   lastCmdText = cmd.text;
   cmdTarget = cmd.target; cmdGo = cmd.go;
   const r = translate(cmd.text || '');
@@ -593,7 +613,7 @@ $('english').addEventListener('input', () => {
 });
 /* 🇯🇵 노모 스위치: 노모 체크박스·사전 '무수정/노모' 단어·분위기 버튼·직접 쓴 무수정이 모두 이 값 하나를 바꿈 */
 const NOMO_WORDS = ['무수정', '노모'];
-const kwWords = () => $('keyword').value.trim().split(/\s+/).filter(Boolean);   // (kwTokens보다 먼저 쓰여서 따로 둠)
+const kwWords = () => $('keyword').value.trim().split(/\s+/).filter(w => w && !/^[-－]./.test(w));   // v25.5: '-말'(빼고 찾기)은 검색어가 아님   // (kwTokens보다 먼저 쓰여서 따로 둠)
 function setNomo(on, save = true) {
   $('nomo').checked = !!on;
   if (save) store.set('ms.nomo', !!on);

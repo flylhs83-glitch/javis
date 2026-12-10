@@ -524,6 +524,36 @@ function renderPreview() {
   const nb = trendBar();
   if (old) old.replaceWith(nb); else box.prepend(nb);
 }
+// v25.5: 🏷 켜진 설정 칩 — 결과를 줄이거나 순서를 바꾸는 설정이 켜져 있으면 미리보기 위에 칩으로 보여 줌 · ✕ 누르면 그것만 끔
+//   (전에는 설정 안에 들어가야 보여서 '왜 결과가 적지?' 헷갈렸음 · 25.2의 노모 켜짐 알림도 여기로)
+function pvChips() {
+  const out = [], redo = () => {};   // 끄기만 · 다시 그리기는 pvChipRow가 한 번에
+  if ($('nomo').checked && !kwWords().some(w => NOMO_WORDS.includes(w))) out.push(['🔓 노모 켜짐', () => setNomo(false), true]);
+  if ($('leakOn').checked && !kwWords().some(w => /流出|유출/.test(w))) out.push(['💧 流出 켜짐', () => { $('leakOn').checked = false; $('leakOn').dispatchEvent(new Event('change')); }, true]);
+  for (const w of minusWords()) out.push(['➖ ' + w, () => { $('keyword').value = $('keyword').value.replace(new RegExp('(^|\\s)[-－]' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)'), ' ').replace(/\s+/g, ' ').trim(); redo(); }]);
+  try { const F = curFilter(), on = [F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', !(hardSet.size === 1 && hardSet.has(0)) && '강도'].filter(Boolean);
+    if (on.length) out.push(['🎚 검색 필터 ' + on.join('·'), resetFilters]); } catch (e) {}
+  if (pvOwnOnly) out.push(['▶ 내 플레이어만', () => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); redo(); }]);
+  if (pvSite) out.push(['🌐 ' + pvSite + '만', () => { pvSite = ''; redo(); }]);
+  if (pvMin) out.push([`🎬 맛보기 ${pvMin}분↓ 제외`, () => { pvMin = 0; store.set('ms.pvMin', 0); redo(); }]);
+  if (pvHideSeen) out.push(['👁 본 영상 숨김', () => { pvHideSeen = false; store.set('ms.pvHideSeen', false); redo(); }]);
+  if (pvMarkOnly && ($('nomo').checked || $('leakOn').checked)) out.push(['🔓 표시 있는 것만', () => { pvMarkOnly = false; store.set('ms.pvMarkOnly', false); redo(); }]);
+  if (jpUncOnly) out.push(['🇯🇵 모자이크 숨김', () => { jpUncOnly = false; store.set('ms.jpUncOnly', false); renderMoodBar(); render(); scheduleCheck(); redo(); }]);
+  if (pvNoStory) out.push(['📖 소설 제외', () => { pvNoStory = false; store.set('ms.pvNoStory', false); redo(); }]);
+  if (pvSort !== 'mix') out.push([{ hard: '🔥 하드한 순', long: '⏱ 긴 영상부터', short: '⏱ 짧은 영상부터' }[pvSort] || pvSort, () => { pvSort = 'mix'; store.set('ms.pvSort', 'mix'); redo(); }]);
+  return out;
+}
+function pvChipRow() {
+  const cs = pvChips(); if (!cs.length) return null;
+  const row = Object.assign(document.createElement('div'), { className: 'pv-chips' });
+  const run = list => { let again = false; for (const [, off, srch] of list) { try { off(); again = again || !!srch; } catch (e) {} } if (again) { convert(); doSearch(); } else { pvSig = ''; renderPreview(); } };   // 다시 찾아야 하는 것(노모·流出)은 끈 뒤 한 번만
+  for (const c of cs) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: c[0] + ' ✕', title: '누르면 이것만 꺼요' });
+    b.addEventListener('click', () => run([c])); row.append(b);
+  }
+  if (cs.length > 1) { const all = Object.assign(document.createElement('button'), { type: 'button', className: 'all', textContent: '모두 끄기' }); all.addEventListener('click', () => run(pvChips())); row.append(all); }
+  return row;
+}
 function renderPreview0() {
   const box = $('pvBox');
   if (!RES_OK || (!$('english').value.trim() && !koOnly() && !trendActive())) {   // 검색 전: 비워 둠 (⭐ 명장면이 있으면 그 버튼만 · v18.8)
@@ -531,7 +561,7 @@ function renderPreview0() {
     else box.replaceChildren();
     pvSig = ''; return; }
   const { cards: allCards0, nSites, hidden, hidBy = {}, notJp, codeMiss } = previewData();
-  const hidWhy = () => [hidBy.sample ? `맛보기 ${hidBy.sample}` : '', hidBy.dur ? `⏱ 길이 ${hidBy.dur}` : '', hidBy.mark ? `🔓 표시 없음 ${hidBy.mark}` : '', hidBy.fc2 ? `FC2 아님 ${hidBy.fc2}` : ''].filter(Boolean).join(' · ');   // v25.2
+  const hidWhy = () => [hidBy.sample ? `맛보기 ${hidBy.sample}` : '', hidBy.dur ? `⏱ 길이 ${hidBy.dur}` : '', hidBy.mark ? `🔓 표시 없음 ${hidBy.mark}` : '', hidBy.fc2 ? `FC2 아님 ${hidBy.fc2}` : '', hidBy.minus ? `➖ 뺀 말 ${hidBy.minus}` : ''].filter(Boolean).join(' · ');   // v25.2
   // v19.6: ▶ 내 플레이어만 — 우리 플레이어로 바로 트는 영상만 (같은 영상이 다른 사이트에도 있으면 그쪽 주소로 바꿔서 살림)
   const ownN = allCards0.filter(c => ownPlayable(c.href) || (c.alts || []).some(a => ownPlayable(a.href))).length;
   const allCards = !pvOwnOnly ? allCards0 : allCards0.map(c => {
@@ -549,7 +579,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -575,18 +605,14 @@ function renderPreview0() {
   const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
   st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
   head.append(tg, st);
-  if ($('nomo').checked && !kwWords().some(w => NOMO_WORDS.includes(w))) {   // v25.2: 노모가 앞 검색에서 켜진 채 남아 있으면 알려 줌 (누르면 끔)
-    const nb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set on', textContent: '🔓 노모 켜짐 · 끄기', title: '앞에서 켠 노모가 아직 켜져 있어요. 누르면 끄고 다시 찾아요' });
-    nb.addEventListener('click', () => { setNomo(false); convert(); doSearch(); });
-    head.append(nb);
-  }
   if (fc2Kw()) {   // v25.1: 🎞 FC2만 — 검색어에 fc2가 있을 때 바로 보이는 자리 (보기 모드 · 끄면 그대로)
     const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvFc2Only ? ' on' : ''), textContent: pvFc2Only ? '✓ 🎞 FC2만' : '🎞 FC2만', title: '제목·주소에 FC2가 있는 영상만 보기' });
     fb.addEventListener('click', () => { pvFc2Only = !pvFc2Only; store.set('ms.pvFc2Only', pvFc2Only); pvSig = ''; renderPreview(); });
     head.append(fb);
   }
   box.classList.toggle('blur', pvBlur);
-  if (!pvOpen) { box.replaceChildren(head); return; }
+  const crow = pvChipRow();   // v25.5: 🏷 켜진 설정 칩 (Stash 조건 칩 방식)
+  if (!pvOpen) { box.replaceChildren(head, ...(crow ? [crow] : [])); return; }
   const uncBox = renderUncPreview();
   // 거르기: 📖 소설 사이트 빼기 · 🎬 맛보기(예고편·샘플·5분 미만) 빼기
   const frow = document.createElement('div');
@@ -692,7 +718,7 @@ function renderPreview0() {
   if (tvBtn) tvBtn.addEventListener('click', () => { tvMode = ''; openTv(); });
   const momBtn = RES_OK && moments.length ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }) : null;   // v18.8
   if (momBtn) momBtn.addEventListener('click', () => openMoments());
-  const parts = [head, ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
