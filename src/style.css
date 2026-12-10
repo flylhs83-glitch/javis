@@ -645,6 +645,20 @@
   .gloss-item b { color: var(--text); }
   .gloss-item .fx { color: var(--muted); font-size: 12px; margin-left: 4px; }
   .gloss-item .add { margin-left: 6px; padding: 1px 8px; font-size: 12px; border-radius: 999px; background: #1d2f4a; border: 1px solid var(--accent); color: #fff; }
+  .sheet-head .mean-btn { padding: 10px 12px; background: #222; border: 1px solid var(--line); color: var(--text); }
+  .sheet-head .mean-btn.on { background: #3a2a10; border-color: #e0a030; color: #ffd27a; }
+  .word-panel.mean-mode .cat-words button.word { outline: 1px dashed #e0a03066; }
+  .word-info { position: fixed; left: 8px; right: 8px; bottom: 12px; z-index: 80; max-width: 560px; margin: 0 auto; padding: 14px 16px; border-radius: 14px; background: #1b1b1b; border: 1px solid #e0a030; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  .word-info[hidden] { display: none; }
+  .word-info .wi-w { font-size: 18px; color: #ffd27a; }
+  .word-info .wi-d { margin: 6px 0 8px; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+  .word-info .wi-d.none { color: var(--muted); font-size: 13px; }
+  .word-info .wi-row { font-size: 13px; color: #ccc; margin: 3px 0; word-break: break-word; }
+  .word-info .wi-row .k { display: inline-block; min-width: 52px; color: var(--muted); }
+  .word-info .wi-bar { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .word-info .wi-bar button { padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+  .word-info .wi-add { background: #1d2f4a; border: 1px solid var(--accent); color: #fff; }
+  .gloss-open { display: block; width: 100%; margin: 10px 0 4px; padding: 9px; font-size: 13px; background: #222; border: 1px dashed #555; color: var(--muted); border-radius: 10px; }
   .gloss-item .d { display: block; font-size: 13px; color: #bbb; }   /* v10.9: 🎚 강도 */
   .hard-bar button.on.lv2 { background: #4a1d1d; border-color: #e0533d; }
   .pv-drop { width: 100%; margin: 4px 0 8px; font-size: 13px; }

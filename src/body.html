@@ -66,12 +66,15 @@
 <div id="wordPanel" class="word-panel sheet" hidden>
   <div class="sheet-head">
     <span class="sheet-kw" id="sheetKw"></span>
+    <button id="meanBtn" type="button" class="mean-btn" title="단어 뜻 보기 (단어를 꾹 눌러도 돼요)">❓ 뜻</button>
     <button id="sheetDone" type="button">✓ 완료</button>
   </div>
   <div id="catTabs" class="cat-tabs"></div>
   <input id="panelFind" class="panel-find" type="search" placeholder="🔎 단어 찾기 (한글·영어·일본어 · 모든 묶음에서)" autocomplete="off">
   <div id="catWords" class="cat-words"></div>
   <p class="hint" id="catHint"></p>
+  <div id="wordInfo" class="word-info" hidden></div>
+  <button type="button" id="glossOpenBtn" class="gloss-open">📚 모르는 말? 용어 백과사전 열기</button>
   <div class="sheet-extra">   <!-- v11.0: 검색어를 만들어 주는 기능은 단어 패널 안으로 -->
     <div id="randBar" class="mood-bar"></div>
     <div id="playBox" class="play-box"></div>

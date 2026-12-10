@@ -353,7 +353,7 @@ function renderPanel() {
     }
     $('catHint').textContent = cat.user && !items.length
       ? "아직 추가한 단어가 없어요. 아래 '내 사전 관리'에서 추가하세요."
-      : '누르면 검색어에 추가되고, 다시 누르면 빠집니다.' + (extra && !panelSynOpen ? ' +숫자를 누르면 같은 뜻 말이 펼쳐져요 (어느 걸 골라도 해외 사이트엔 같은 말로 찾아요).' : '');
+      : '누르면 검색어에 추가되고, 다시 누르면 빠집니다. 꾹 누르면 뜻이 나와요.' + (extra && !panelSynOpen ? ' +숫자를 누르면 같은 뜻 말이 펼쳐져요 (어느 걸 골라도 해외 사이트엔 같은 말로 찾아요).' : '');
   }
   $('catWords').replaceChildren(...items);
 }
