@@ -15,6 +15,11 @@ for (const [code, unc] of [['SSIS-001', false], ['IPX-516', false], ['BTBR-002',
   const c = X.findCodes(code)[0];
   ok(c && X.classifyCode(c, code).unc === unc, `품번 분류 ${code} → unc ${unc}`);
 }
+// ①-2 v25.3: 품번 알아보기 넓힘 (앞 숫자 붙은 소인물 · 자막 꼬리표 · FANZA 주소식 · 영문+숫자 제작사) · 품번 아닌 말은 그대로 안 잡음
+for (const [t, want] of [['259LUXU-1567', 'luxu-1567'], ['300MIUM-123', 'mium-123'], ['ABP-123ch', 'abp-123'], ['ipx516ch', 'ipx-516'], ['STARS-804-UC', 'stars-804'], ['ssni00123', 'ssni-123'],
+  ['T28-555', 't28-555'], ['3DSVR-0123', '3dsvr-0123'], ['MKBD-S123', 'mkbd-s123'], ['1080p video', undefined], ['hd-1080', undefined], ['Love-S01', undefined], ['covid-19', undefined]])
+  ok(X.findCodes(t)[0] === want, `품번 알아보기 '${t}' → ${want}`);
+ok(re('259LUXU-1567').test('LUXU-1567 Luxury TV') && re('LUXU-1567').test('259LUXU-1567'), '숫자 붙은 소인물: 붙은 것·뺀 것 둘 다 맞음');
 // ③ 표시
 ok(X.UNC_TITLE.test('SSIS-001 無修正') && X.UNC_TITLE.test('Uncensored'), '무수정 표시');
 ok(X.LEAK_TITLE.test('[Uncensored Leaked]') && X.LEAK_TITLE.test('流出'), '유출 표시');

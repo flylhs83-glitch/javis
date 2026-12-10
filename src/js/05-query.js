@@ -44,13 +44,17 @@ function findCodes(text) {
     [/\bxxx[-_ ]?av[-_ ]?(\d{5})\b/gi, m => `xxx-av-${m[1]}`],
     [/\bgachi[-_ ]?(\d{3,4})\b/gi, m => `gachi${m[1]}`],
     [/\b91(cm|kcm)[-_ ]?(\d{2,4})\b/gi, m => `91${m[1].toLowerCase()}-${m[2]}`],   // v15.1: 91制片厂
+    [/\b(t28|t38|3dsvr|s2mbd|s2m)[-_ ]?(\d{3,4})(?![0-9])/gi, m => `${m[1].toLowerCase()}-${m[2]}`],   // v25.3: 영문+숫자 제작사 (T28-555 · 3DSVR-0123)
+    [/\b(mkbd|mkd)[-_]s(\d{2,3})\b/gi, m => `${m[1].toLowerCase()}-s${m[2]}`],   // v25.3: MKBD-S123 (S 붙은 번호)
   ];
   for (const [re, fmt] of SPECIAL) { for (const m of t.matchAll(re)) add(fmt(m)); t = t.replace(re, ' '); }
-  // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리
-  for (const m of t.matchAll(/(?:^|[^a-z0-9])([a-z]{2,6})([-_ ]?)(\d{3,5})(?![a-z0-9])/gi)) {
-    const [, letters, sep, num] = m;
+  t = t.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // v25.3: 앞에 숫자 붙은 소인물 259LUXU-1567 → LUXU-1567 (사이트마다 숫자를 빼고 올림)
+  // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리 · 꼬리표(ch·c·uc 자막·무수정 표시)는 붙어 있어도 됨
+  for (const m of t.matchAll(/(?:^|[^a-z0-9])([a-z]{2,6})([-_ ]?)(\d{3,5})(?=(?:ch|c|uc|u)?(?![a-z0-9]))/gi)) {
+    let [, letters, sep, num] = m;
     if (CODE_STOP.has(letters.toLowerCase())) continue;
     if (!sep && letters.length < 3) continue;
+    if (!sep && /^00\d{3}$/.test(num)) num = num.slice(2);   // v25.3: FANZA 주소식 ssni00123 → ssni-123
     add(`${letters.toLowerCase()}-${num}`);
   }
   return out.slice(0, 3);
