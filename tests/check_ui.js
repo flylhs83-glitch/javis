@@ -204,6 +204,11 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         setRes(keep); $('keyword').value = kw; $('english').value = en; return { multi, minus, chips, back }; });
       check('여러 사이트 먼저 · 빼고 찾기 · 켜진 설정 칩',
         r.multi[0] === 2 && r.minus[0].length === 1 && r.minus[0][0] === 'https://a.example/m3' && r.minus[1] === 2 && !/숙녀|mature/.test(r.minus[2]) && r.chips.includes('➖ 숙녀') && r.back === 3, JSON.stringify(r)); }
+    // v25.6: 검색창 안 아이콘 · ⚙ 검색 옵션 접기(요약 줄에 켜진 것) · 결과 위 한 줄(배우·많이 나온 말 줄 따로 없음)
+    { const r = await p.evaluate(() => { const hd = $('fHd').checked; const inWrap = ['dictToggle', 'micBtn', 'rimgBtn'].every(id => $(id).closest('.kw-wrap'));
+        const s0 = $('optSum').textContent; $('fHd').checked = true; render(); const s1 = $('optSum').textContent; $('fHd').checked = hd; render();
+        return { inWrap, s0, s1, inBox: !!$('modeBar').closest('#optBox') && !!$('regionBar').closest('#optBox'), noRows: !document.querySelector('#pvBox .pv-words') }; });
+      check('검색창 안 아이콘 · 검색 옵션 접기 · 결과 위 한 줄', r.inWrap && /기본|켜짐/.test(r.s0) && /HD/.test(r.s1) && r.inBox && r.noRows, JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));

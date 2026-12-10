@@ -10,12 +10,14 @@
     <div class="kw-wrap">
       <input type="text" id="keyword" lang="ko" placeholder="예: 유부녀 질내사정 / SSIS-123" autocomplete="off" enterkeyhint="search" autofocus>
       <button id="clearBtn" type="button" class="kw-clear" title="지우고 새로 검색" aria-label="검색어 지우기">✕</button>
+      <span class="kw-tools">   <!-- v25.6: 사전·사진·음성은 입력칸 안 오른쪽 (Material 3 검색창) → 입력칸이 넓어짐 -->
+        <button id="dictToggle" type="button" class="dict-toggle kw-ic" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
+        <button id="rimgBtn" type="button" class="kw-ic" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
+        <button id="micBtn" type="button" class="mic-btn kw-ic" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+      </span>
     </div>
-    <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
-    <button id="dictToggle" type="button" class="secondary dict-toggle icon-btn" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
-    <button id="rimgBtn" type="button" class="secondary icon-btn" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
     <input id="rimgFile" type="file" accept="image/*" hidden>
-    <button id="micBtn" type="button" class="secondary mic-btn" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+    <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
   </div>
   <div id="micMsg" class="hint"></div>
   <div id="rimgBox" class="rimg-box" hidden></div>
@@ -24,6 +26,9 @@
 <div id="suggest" class="suggest"></div>
 <div id="stickyEn" class="sticky-en"></div>
 </div>
+<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
+<details id="optBox" class="opt-box">   <!-- v25.6: 검색 옵션 접기 (SearXNG·Stash 필터 버튼) · 켜진 것은 요약 줄과 미리보기 칩에 보임 -->
+<summary id="optSum">⚙ 검색 옵션</summary>
 <div id="modeBar" class="mode-bar" role="radiogroup" aria-label="무수정 모드">
   <input type="checkbox" id="nomo" checked hidden>
   <input type="checkbox" id="leakOn" hidden>
@@ -31,10 +36,8 @@
   <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
   <button type="button" id="leakBtn" class="leak-btn" role="checkbox" aria-checked="false" title="일본어로 검색하는 사이트에 流出(모자이크판의 무모자이크 유출)을 붙여요 · 노모와 따로 켜고 꺼요">＋流出 <small>유출</small></button>
 </div>
-<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
 
-<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
 <div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
@@ -56,6 +59,8 @@
   <div id="filterTable"></div>
 </details>
 </div>
+</details>
+<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="sheetDim" class="sheet-dim" hidden></div>
 <div id="wordPanel" class="word-panel sheet" hidden>
   <div class="sheet-head">

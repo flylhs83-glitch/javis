@@ -816,6 +816,31 @@
 .pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .pv-chips button { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--warn); background: transparent; color: inherit; }
 .pv-chips button.all { border-style: dashed; opacity: .8; }
+
+/* v25.6: 결과 위 한 줄 — 배우·많이 나온 말도 사이트 줄 안에 */
+.pv-sites .lbl { flex: none; align-self: center; font-size: 12px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.pv-sites button.act { background: #2a1830; border-color: #7a3f8a; color: #f0d9ff; }
+.pv-sites button.wd { background: #10261a; border-color: #2f7a4d; color: #c9f5d9; }
+.pv-sites button small { color: var(--muted); }
+
+/* v25.6: 검색창 넓히기 — 입력칸 테두리를 감싸개로 옮기고 📖📷🎤를 안쪽 오른쪽에 */
+.row.nowrap .kw-wrap { display: flex; align-items: center; background: #15171b; border: 1px solid #3a3e46; border-radius: 10px; }
+.row.nowrap .kw-wrap:focus-within { outline: 2px solid var(--accent2); border-color: transparent; }
+.row.nowrap .kw-wrap input[type=text] { flex: 1 1 auto; min-width: 0; width: auto; border: none; background: transparent; outline: none; padding-right: 2px; }
+.row.nowrap .kw-wrap .kw-clear { position: static; transform: none; flex: none; width: 34px; height: 40px; }
+.kw-tools { display: flex; flex: none; align-items: center; gap: 0; padding-right: 2px; }
+.row.nowrap .kw-wrap .kw-ic { flex: none; width: 36px; height: 40px; padding: 0; font-size: 18px; background: transparent; border: none; border-radius: 8px; min-height: 0; }
+.row.nowrap .kw-wrap .kw-ic.on { background: #23324a; }
+.row.nowrap .kw-wrap .mic-btn.listening { background: var(--accent); }
+
+/* v25.6: ⚙ 검색 옵션 접기 */
+.opt-box, .opt-box[open] { margin: 6px 0; border: none !important; padding: 0 !important; background: none !important; }
+.opt-box > summary { list-style: none; cursor: pointer; padding: 10px 14px; border: 1px solid #3a3e46; border-radius: 10px; background: #15171b; font-size: 14px; color: var(--muted); }
+.opt-box > summary::-webkit-details-marker { display: none; }
+.opt-box > summary::after { content: ' ▾'; }
+.opt-box[open] > summary::after { content: ' ▴'; }
+.opt-box > summary.on { color: #ffe08a; border-color: var(--warn); }
+.opt-box[open] > summary { margin-bottom: 6px; }
 </style>
 </head>
 <body>
@@ -828,12 +853,14 @@
     <div class="kw-wrap">
       <input type="text" id="keyword" lang="ko" placeholder="예: 유부녀 질내사정 / SSIS-123" autocomplete="off" enterkeyhint="search" autofocus>
       <button id="clearBtn" type="button" class="kw-clear" title="지우고 새로 검색" aria-label="검색어 지우기">✕</button>
+      <span class="kw-tools">   <!-- v25.6: 사전·사진·음성은 입력칸 안 오른쪽 (Material 3 검색창) → 입력칸이 넓어짐 -->
+        <button id="dictToggle" type="button" class="dict-toggle kw-ic" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
+        <button id="rimgBtn" type="button" class="kw-ic" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
+        <button id="micBtn" type="button" class="mic-btn kw-ic" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+      </span>
     </div>
-    <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
-    <button id="dictToggle" type="button" class="secondary dict-toggle icon-btn" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
-    <button id="rimgBtn" type="button" class="secondary icon-btn" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
     <input id="rimgFile" type="file" accept="image/*" hidden>
-    <button id="micBtn" type="button" class="secondary mic-btn" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+    <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
   </div>
   <div id="micMsg" class="hint"></div>
   <div id="rimgBox" class="rimg-box" hidden></div>
@@ -842,6 +869,9 @@
 <div id="suggest" class="suggest"></div>
 <div id="stickyEn" class="sticky-en"></div>
 </div>
+<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
+<details id="optBox" class="opt-box">   <!-- v25.6: 검색 옵션 접기 (SearXNG·Stash 필터 버튼) · 켜진 것은 요약 줄과 미리보기 칩에 보임 -->
+<summary id="optSum">⚙ 검색 옵션</summary>
 <div id="modeBar" class="mode-bar" role="radiogroup" aria-label="무수정 모드">
   <input type="checkbox" id="nomo" checked hidden>
   <input type="checkbox" id="leakOn" hidden>
@@ -849,10 +879,8 @@
   <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
   <button type="button" id="leakBtn" class="leak-btn" role="checkbox" aria-checked="false" title="일본어로 검색하는 사이트에 流出(모자이크판의 무모자이크 유출)을 붙여요 · 노모와 따로 켜고 꺼요">＋流出 <small>유출</small></button>
 </div>
-<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
 
-<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
 <div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
@@ -874,6 +902,8 @@
   <div id="filterTable"></div>
 </details>
 </div>
+</details>
+<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="sheetDim" class="sheet-dim" hidden></div>
 <div id="wordPanel" class="word-panel sheet" hidden>
   <div class="sheet-head">
@@ -3279,7 +3309,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '25.5', APP_DATE = '2026-12-10';
+const APP_VERSION = '25.6', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4321,7 +4351,18 @@ function siteHref(site, query, ja, nomo) {
 }
 let goHref = '';
 
+// v25.6: ⚙ 검색 옵션 요약 줄 — 접혀 있어도 무엇이 켜졌는지 보임 (열고 닫은 상태는 기억)
+function updateOptSum() {
+  const sum = $('optSum'); if (!sum) return;
+  let on = [];
+  try { const F = curFilter(), R = { jp: '일본', cn: '중화권' };
+    on = [$('nomo').checked && '노모', $('leakOn').checked && '流出', !(hardSet.size === 1 && hardSet.has(0)) && '강도', pvJp ? R.jp : pvCn ? R.cn : pvSea ? (MREG[pvSeaR] || {}).label || '지역' : '',
+      F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', jpUncOnly && '일본 노모만'].filter(Boolean); } catch (e) {}
+  sum.textContent = '⚙ 검색 옵션 · ' + (on.length ? '켜짐: ' + on.join('·') : '기본');
+  sum.classList.toggle('on', on.length > 0);
+}
 function render() {
+  updateOptSum();
   const query = $('english').value.trim();
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
@@ -5158,6 +5199,9 @@ document.querySelectorAll('h2[data-target]').forEach(h => {
   h.addEventListener('click', () => openSection(h.dataset.target, !h.classList.contains('open')));
 });
 
+
+// v25.6: ⚙ 검색 옵션 접기 — 처음엔 접힘 · 열고 닫은 상태 기억
+{ const ob = $('optBox'); if (ob) { ob.open = store.get('ms.optOpen', false); ob.addEventListener('toggle', () => store.set('ms.optOpen', ob.open)); } }
 /* ───────── 단어 사전 패널 ───────── */
 const COMBOS = [
   '질내사정 일본', '입사정 아마추어', '후배위 거유', '레즈 마사지', '스퀴팅 시점',
@@ -7833,6 +7877,9 @@ function renderPreview0() {
       wrow.appendChild(b);
     }
   }
+  // v25.6: 결과 위를 한 줄로 (YouTube·NewPipe 칩 줄) — 배우·많이 나온 말을 사이트 줄 안, 정렬 바로 뒤에 (옆으로 밀어서 봄 · 카드가 2줄 위로)
+  for (const [row, cls] of [[arow, 'act'], [wrow, 'wd']]) for (const n of row.children) if (n.tagName === 'BUTTON') n.classList.add(cls);
+  sortSel.after(...arow.childNodes, ...wrow.childNodes);
   const grid = document.createElement('div');
   grid.className = 'pv-grid';
   if (codeCensored && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔒 모자이크판 ${codeCensored}개 숨김${codeTagWait ? ' (태그 확인 중…)' : ''} · 보기` }); b.addEventListener('click', () => { pvShowCensored = true; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
@@ -7860,7 +7907,7 @@ function renderPreview0() {
   if (tvBtn) tvBtn.addEventListener('click', () => { tvMode = ''; openTv(); });
   const momBtn = RES_OK && moments.length ? Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }) : null;   // v18.8
   if (momBtn) momBtn.addEventListener('click', () => openMoments());
-  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), ...(acts.length ? [arow] : []), ...(words.length ? [wrow] : []), grid];
+  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), pvSetOpen ? frow : summary, ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });

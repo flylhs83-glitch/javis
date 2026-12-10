@@ -689,3 +689,6 @@ document.querySelectorAll('h2[data-target]').forEach(h => {
   h.addEventListener('click', () => openSection(h.dataset.target, !h.classList.contains('open')));
 });
 
+
+// v25.6: ⚙ 검색 옵션 접기 — 처음엔 접힘 · 열고 닫은 상태 기억
+{ const ob = $('optBox'); if (ob) { ob.open = store.get('ms.optOpen', false); ob.addEventListener('toggle', () => store.set('ms.optOpen', ob.open)); } }

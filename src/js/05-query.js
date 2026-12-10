@@ -550,7 +550,18 @@ function siteHref(site, query, ja, nomo) {
 }
 let goHref = '';
 
+// v25.6: ⚙ 검색 옵션 요약 줄 — 접혀 있어도 무엇이 켜졌는지 보임 (열고 닫은 상태는 기억)
+function updateOptSum() {
+  const sum = $('optSum'); if (!sum) return;
+  let on = [];
+  try { const F = curFilter(), R = { jp: '일본', cn: '중화권' };
+    on = [$('nomo').checked && '노모', $('leakOn').checked && '流出', !(hardSet.size === 1 && hardSet.has(0)) && '강도', pvJp ? R.jp : pvCn ? R.cn : pvSea ? (MREG[pvSeaR] || {}).label || '지역' : '',
+      F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', jpUncOnly && '일본 노모만'].filter(Boolean); } catch (e) {}
+  sum.textContent = '⚙ 검색 옵션 · ' + (on.length ? '켜짐: ' + on.join('·') : '기본');
+  sum.classList.toggle('on', on.length > 0);
+}
 function render() {
+  updateOptSum();
   const query = $('english').value.trim();
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
