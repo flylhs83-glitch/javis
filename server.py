@@ -5,13 +5,13 @@
 - /check?u=<검색 주소> : 그 검색 페이지를 받아서 결과 있음/없음/확인불가를 JSON으로 돌려줌
 - 도구(index.html)에 적힌 사이트 주소로만 요청함 (아무 주소나 대신 받아주는 프록시가 되지 않게)
 """
-import gzip, html as H, json, os, re, sys, time, zlib
+import datetime, gzip, html as H, json, os, re, sys, time, zlib
 from html.parser import HTMLParser
 import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.0'
+SERVER_VERSION = '9.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -935,6 +935,38 @@ def txxx_query(u):
     return q.strip()
 
 
+def _txxx_items(base, vids):
+    items = []
+    for v in vids:
+        if not isinstance(v, dict) or not (v.get('video_id') and v.get('dir') and v.get('scr') and v.get('title')):
+            continue
+        items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
+                      'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
+        pv = (v.get('pv') or '').strip()   # 7.1: 목록이 주는 짧은 미리보기 (…_tr.mp4)
+        if pv and _VID_MP4.search(pv) and ' ' not in pv:
+            items[-1]['pv'] = pv if pv.startswith('https://') else 'https://' + pv.lstrip('/')
+    return items
+
+
+# 9.1: 🔁 관련 영상 — 같은 사이트 API의 관련 영상 목록 (영상 번호를 백만·천 단위로 나눈 주소)
+def txxx_related(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower().removeprefix('www.')
+    m = re.match(r'/videos/(\d+)/', sp.path)
+    if host not in TXXX_NET or not m:
+        return None
+    vid = int(m.group(1))
+    base = 'https://' + host
+    code, body, _ = fetch(f'{base}/api/json/videos_related2/432000/40/{vid // 1000000 * 1000000}/{vid // 1000 * 1000}/{vid}.all.1.json')
+    if code != 200:
+        return None
+    try:
+        vids = json.loads(body).get('videos') or []
+    except (ValueError, AttributeError):
+        return None
+    return [it for it in _txxx_items(base, vids) if f'/videos/{vid}/' not in it['href']] or None
+
+
 def judge_txxx(url):
     u = urllib.parse.urlsplit(url)
     host, q = u.hostname.lower(), txxx_query(u)
@@ -951,16 +983,7 @@ def judge_txxx(url):
     vids = d.get('videos') or []
     if not vids:
         return {'st': 'no', 'why': 'api'}
-    items = []
-    for v in vids:
-        if not (v.get('video_id') and v.get('dir') and v.get('scr') and v.get('title')):
-            continue
-        items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
-                      'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
-        pv = (v.get('pv') or '').strip()   # 7.1: 목록이 주는 짧은 미리보기 (…_tr.mp4)
-        if pv and _VID_MP4.search(pv) and ' ' not in pv:
-            items[-1]['pv'] = pv if pv.startswith('https://') else 'https://' + pv.lstrip('/')
-    items = screen(items, url)
+    items = screen(_txxx_items(base, vids), url)
     return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
@@ -1106,12 +1129,21 @@ def meta_of(code):
     hit = _meta_cache.get(code)
     if hit and time.time() - hit[0] < 86400:
         return hit[1]
-    try:
-        a = _r18('dvd_id=' + code + '/json')
-        d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
+    try:   # 9.1: FANZA 사이트 자체 정보(원래 출처)를 먼저 · 없으면 r18.dev → JavBus
+        out = meta_fanza(code)
     except Exception:
+        out = None
+    if out:
         d = None
-    if not d:   # 9.0: r18.dev가 막히거나 없으면 JavBus로 대신
+    else:
+        try:
+            a = _r18('dvd_id=' + code + '/json')
+            d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
+        except Exception:
+            d = None
+    if out:
+        pass
+    elif not d:   # 9.0: r18.dev가 막히거나 없으면 JavBus로 대신
         try:
             out = meta_javbus(code)
         except Exception:
@@ -1132,6 +1164,54 @@ def meta_of(code):
     while len(_meta_cache) > 2000:
         _meta_cache.popitem(last=False)
     return out
+
+
+# 9.1: 🎞 품번 정보 — FANZA 홈페이지가 쓰는 정보 주소(키 없음 · 일본 밖에서도 열림). 공개 설명서가 없어 바뀌면 r18.dev·JavBus가 대신
+_FZ = 'https://api.video.dmm.co.jp/graphql'
+_FZ_SKIP = ('ハイビジョン', '単体作品', '独占配信', 'デジモ', '4K', 'サンプル動画', '期間限定セール', 'セール中')
+
+
+def _fz(query, var):
+    req = urllib.request.Request(_FZ, data=json.dumps({'query': query, 'variables': var}).encode(), method='POST',
+                                 headers={'User-Agent': UA, 'Content-Type': 'application/json', 'Accept': 'application/json'})
+    return (json.loads(urllib.request.urlopen(req, timeout=15).read(BODY_MAX)) or {}).get('data') or {}
+
+
+def meta_fanza(code):
+    pre, num = code.split('-', 1)
+    one = lambda cid: _fz('query($id:ID!){ppvContent(id:$id){title makerReleasedAt deliveryStartDate duration makerContentId actresses{name} directors{name} series{name} maker{name} label{name} genres{name} packageImage{largeUrl}}}', {'id': cid}).get('ppvContent')
+    guess = pre + num.zfill(5)   # 보통 midv-402 → midv00402
+    d = one(guess)
+    for q in ([] if d else [guess, f'{pre.upper()} {num}']):   # 앞에 숫자가 붙은 것(1stars00100·h_086…)은 검색으로
+        r = _fz('query($q:String){legacySearchPPV(limit:8,offset:0,sort:RELEASE_DATE,queryWord:$q){result{contents{id}}}}', {'q': q})
+        cid = None
+        for c in ((r.get('legacySearchPPV') or {}).get('result') or {}).get('contents') or []:
+            m = re.fullmatch(r'(?:h_\d+|\d+)?([a-z]+)(\d+)', str(c.get('id') or '').lower())
+            if m and m.group(1) == pre and int(m.group(2)) == int(num):   # ERK-116이 gerk116에 붙지 않게 · 숫자 앞 0은 상관없이
+                cid = c['id']
+                break
+        if cid:
+            d = one(cid)
+            break
+    if not d or not d.get('title'):
+        return None
+    acts = [a.get('name') or '' for a in d.get('actresses') or [] if a.get('name')][:8]
+    tags = [g['name'] for g in d.get('genres') or [] if g.get('name') and g['name'] not in _FZ_SKIP][:12]
+    title = d['title'].strip()
+    tail = re.compile(r'\s*(?:' + '|'.join(map(re.escape, acts)) + r')\s*$') if acts else None
+    while tail and tail.search(title) and len(tail.sub('', title)) >= 4:   # 끝에 붙은 배우 이름
+        title = tail.sub('', title)
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in (y.replace('美少女', '') for y in [title] + tags)):
+        return {'ok': False, 'why': 'hidden'}
+    date = ''
+    try:   # 세계 시각 → 일본 날짜
+        date = (datetime.datetime.fromisoformat((d.get('makerReleasedAt') or d['deliveryStartDate']).replace('Z', '+00:00')) + datetime.timedelta(hours=9)).strftime('%Y-%m-%d')
+    except Exception:
+        pass
+    nm = lambda k: (d.get(k) or {}).get('name') or ''
+    return {'ok': True, 'code': (d.get('makerContentId') or code).upper(), 'title': title, 'date': date, 'mins': int(d.get('duration') or 0) // 60,
+            'maker': nm('maker'), 'label': nm('label'), 'series': nm('series'), 'director': ' · '.join(x.get('name') or '' for x in d.get('directors') or []),
+            'acts': [{'ja': a, 'en': ''} for a in acts], 'tags': tags, 'cover': (d.get('packageImage') or {}).get('largeUrl') or '', 'src': 'fanza'}
 
 
 # 9.0: 🎞 품번 정보 대신 채우기 — JavBus 작품 페이지 (버튼 하나짜리 성인 확인은 AGE_COOKIES가 넘김)
@@ -1282,6 +1362,15 @@ def related_of(url):
     hit = _rel_cache.get(url)
     if hit and time.time() - hit[0] < 1800:
         return hit[1]
+    try:
+        tx = txxx_related(url)
+    except Exception:
+        tx = None
+    if tx:
+        out = {'ok': True, 'items': screen(tx, url)[:40]}
+        out['ok'] = bool(out['items'])
+        _rel_cache[url] = (time.time(), out)
+        return out
     code, page, final = fetch(url)
     if code != 200:
         return {'ok': False, 'why': str(code)}

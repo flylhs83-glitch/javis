@@ -1,5 +1,13 @@
 # 변경 기록
 
+## 서버 9.1 · 화면 24.5 (2026-12-10)
+GitHub 흡수 (OpenAver·mdcz·lustpress 참고)
+- 🎞 **품번 정보를 FANZA에서 먼저** — FANZA 홈페이지가 쓰는 정보 주소(키 없음 · 일본 밖에서도 열림)
+  - 원래 출처라 가장 정확 · 없거나 바뀌면 r18.dev → JavBus 순서로 대신
+  - 앞에 숫자가 붙은 번호(1stars00100 등)는 검색으로 찾고, 비슷한 다른 품번(ERK→GERK)에는 안 붙음
+  - 시험: MIDV-402 · SSIS-001 · IPX-177 · STARS-100 · SONE-001 · ERK-116 FANZA로, ABP-001은 r18.dev로
+- 🔁 **TXXX 계열 관련 영상** — TXXX · HClips · Upornia · VJAV · HotMovs: 사이트 API의 관련 영상 40개 (미리보기 포함)
+
 ## 서버 9.0 · 화면 24.5 (2026-12-08)
 - 🩹 **영어로 친 말도 일본어·중국어 사이트에선 그 나라 말로** (사용자 폰: Jable에 '流出 Wife uncensored'로 가서 1개)
   - Wife → 人妻 · big tits → 巨乳(여러 단어는 묶어서 먼저) · wife creampie → 人妻 中出し / 중국어 人妻 内射

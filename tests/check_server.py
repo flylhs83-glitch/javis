@@ -182,6 +182,7 @@ finally:
     S.urllib.request.urlopen = _uo
 eq('📷 캡처로 찾기: 품번·페이지 (1순위 품번 페이지 먼저 · 한자 띄어쓰기 붙임)', (ri['codes'], ri['hits'][0]['host'], ri['hits'][-1]['title'], ri['hits'][-1]['href']),
    (['MIDV-402'], 'b.example', 'NGOD-135 中文字幕', 'https://a.example/1'))
+_mf = S.meta_fanza; S.meta_fanza = lambda c: None   # 아래 r18.dev·JavBus 검사는 FANZA 없이
 # 8.2: 🎞 품번 정보 (r18.dev) · 美少女 장르는 성인 장르라 괜찮음 · 盗撮은 안 보여 줌
 R18 = {'dvd_id=abc-123/json': '{"content_id":"abc123"}', 'combined=abc123/json': json.dumps({'dvd_id': 'ABC-123', 'title_ja': 'テスト', 'release_date': '2024-01-02', 'runtime_mins': 120, 'maker_name_ja': 'M', 'label_name_ja': 'L',
        'actresses': [{'name_kanji': '花子', 'name_romaji': 'Hanako'}], 'categories': [{'name_ja': '美少女'}, {'name_ja': '巨乳'}]}),
@@ -204,6 +205,34 @@ finally:
     S.fetch = _f; S._r18 = _r; S._meta_cache.clear()
 eq('🎞 품번 정보 JavBus로 대신', [(m.get('ok'), m.get('why'), m.get('code'), m.get('title'), m.get('date'), m.get('mins'), m.get('maker'), m.get('tags'), [a['ja'] for a in m.get('acts') or []]) for m in jb],
    [(True, None, 'ABC-200', 'テスト作品', '2024-01-02', 120, 'M', ['巨乳'], ['太郎', '花子']), (False, 'hidden', None, None, None, None, None, None, []), (False, 'none', None, None, None, None, None, None, [])])
+S.meta_fanza = _mf
+# 9.1: 🎞 FANZA 정보 먼저 — 짐작한 번호(abc00300)가 없으면 검색해서 앞 숫자 붙은 것(1abc00301)도 · 다른 품번(xabc00301)엔 안 붙음 · 끝 배우 이름 떼기 · 盗撮은 안 보여 줌
+FZ = {'abc00300': {'title': 'テスト作品 花子', 'makerReleasedAt': '2024-01-01T15:00:00Z', 'duration': 7200, 'makerContentId': 'ABC-300', 'actresses': [{'name': '花子'}],
+                   'maker': {'name': 'M'}, 'label': None, 'series': None, 'directors': [], 'genres': [{'name': '巨乳'}, {'name': 'ハイビジョン'}], 'packageImage': {'largeUrl': 'https://p/a.jpg'}},
+      '1abc00301': {'title': 'x', 'genres': [{'name': '盗撮・のぞき'}]}}
+def _fzr(req, timeout=0):
+    b = json.loads(req.data)
+    if 'ppvContent' in b['query']:
+        return _R(json.dumps({'data': {'ppvContent': FZ.get(b['variables']['id'])}}).encode())
+    ids = ['xabc00301', '1abc00301'] if '301' in b['variables']['q'] else []
+    return _R(json.dumps({'data': {'legacySearchPPV': {'result': {'contents': [{'id': i} for i in ids]}}}}).encode())
+S.urllib.request.urlopen = _fzr
+try:
+    fz = [S.meta_fanza(c) for c in ('abc-300', 'abc-301', 'abc-302')]
+finally:
+    S.urllib.request.urlopen = _uo
+eq('🎞 품번 정보 FANZA 먼저', [fz[0] and (fz[0]['code'], fz[0]['title'], fz[0]['date'], fz[0]['mins'], fz[0]['tags'], fz[0]['src']), fz[1], fz[2]],
+   [('ABC-300', 'テスト作品', '2024-01-02', 120, ['巨乳'], 'fanza'), {'ok': False, 'why': 'hidden'}, None])
+# 9.1: 🔁 TXXX 계열 관련 영상 — 사이트 API (영상 번호 백만·천 단위 주소) · 지금 영상은 뺌
+TXR = {'https://vjav.com/api/json/videos_related2/432000/40/1000000/1234000/1234567.all.1.json': json.dumps({'videos': [
+    {'video_id': 1234567, 'dir': 'me', 'scr': 'https://t/0.jpg', 'title': 'me'},
+    {'video_id': 7, 'dir': 'a-b', 'scr': '/s/7.jpg', 'title': 'A &amp; B', 'duration': '10:00', 'pv': 'p.example/7_tr.mp4'}, 'x']})}
+S.fetch = lambda u, *a: (200, TXR[u], u) if u in TXR else (404, '', u)
+try:
+    S._rel_cache.clear(); tr = S.related_of('https://vjav.com/videos/1234567/me/'); tn = S.txxx_related('https://example.com/videos/1/a/')
+finally:
+    S.fetch = _f; S._rel_cache.clear()
+eq('🔁 TXXX 계열 관련 영상', (tr, tn), ({'ok': True, 'items': [{'href': 'https://vjav.com/videos/7/a-b/', 'title': 'A & B', 'thumb': 'https://vjav.com/s/7.jpg', 'dur': '10:00', 'pv': 'https://p.example/7_tr.mp4'}]}, None))
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
       'https://www.pornhub.com/view_video.php?viewkey=1': '<span class="usernameWrapper"> <a href="/channels/oops-family" data-x="1">Oops Family</a>',
