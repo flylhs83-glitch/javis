@@ -222,7 +222,7 @@ const SITES = {
     // v25.4: yt-dlp가 지원하는 곳 중 우리에게 없던 곳 — 서버 실측 (움직이는 미리보기 · 접속 검사 없음 · 무료 · 우리 플레이어로 재생)
     { name: 'Noodlemagazine', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },
     // v26.1: 새 일반 튜브 3곳 — 서버 실측 (wife·big tits milf: 24~60개 · 움직이는 미리보기 전부 · 접속 검사 없음 · 무료 · 첫 화면 추천어 확인)
-    //        넣지 않은 곳: PornID(첫 화면 인기 검색어 brother and sister·sleeping mom) · OK.XXX(PornHat과 같은 계열) · Megatube(길이 없음·webm)
+    //        넣지 않은 곳: OK.XXX(PornHat과 같은 계열) · Megatube(길이 없음·webm)
     { name: '3Movs',      mirrors: ['https://www.3movs.com'],     search: '{base}/search_videos/?q={q}' },
     { name: 'PornHat',    mirrors: ['https://www.pornhat.com'],   search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 막힘)
     { name: 'Xozilla',    mirrors: ['https://www.xozilla.com'],   search: '{base}/search/{q}/' },
@@ -235,6 +235,9 @@ const SITES = {
     { name: 'PerfectGirls', mirrors: ['https://www.perfectgirls.xxx'], search: '{base}/search/{dash}/' },   // 26.6: 띄어쓰기 %20이면 막힘 → -
     { name: 'VivaTube',   mirrors: ['https://m.vivatube.com'],    search: '{base}/?search={q}' },   // 26.6 · 서버 10.0부터 제목 온전함 (검색어 강조 칸)
     { name: 'Ah-Me',      mirrors: ['https://www.ah-me.com'],     search: '{base}/search/{q}/' },   // 26.6: 제목 앞에 'Big Boobs Porn Video'가 붙음
+    { name: 'Analdin',    mirrors: ['https://www.analdin.com'],   search: '{base}/search/{dash}/' },   // 27.3: 애널·하드 · 미리보기는 서버 10.2 중계
+    { name: 'Shooshtime', mirrors: ['https://shooshtime.com'],    search: '{base}/search/{dash}/' },   // 27.3: 날것 아마추어 · 검색어에 따라 0개
+    { name: 'PornID',     mirrors: ['https://www.pornid.xxx'],    search: '{base}/search/{dash}/' },   // 27.3: 사용자와 합의 — 거르는 말 jabardasti 1개 추가하고 넣음
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -261,7 +264,7 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'CrocoTube': '일반 사이트 · 미리보기 · 길이 · 짧은 검색어에 강함', 'MyLust': '아마추어·홈메이드 많음 · 미리보기 · 길이', 'InXXX': '결과 많음 · 미리보기 · 길이', 'PornGem': '일반 사이트 · 미리보기', 'PornTop': '일반 사이트 · 미리보기 · 길이 · 일본어·중국어 검색 됨', 'AmateurPorn': '날것 아마추어·홈메이드 · 미리보기 · 길이', 'PerfectGirls': '일반 사이트 · 미리보기 · 길이', 'VivaTube': '일반 사이트 · 미리보기 · 길이', 'Ah-Me': '일반 사이트 · 미리보기 · 결과 많음', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'CrocoTube': '일반 사이트 · 미리보기 · 길이 · 짧은 검색어에 강함', 'MyLust': '아마추어·홈메이드 많음 · 미리보기 · 길이', 'InXXX': '결과 많음 · 미리보기 · 길이', 'PornGem': '일반 사이트 · 미리보기', 'PornTop': '일반 사이트 · 미리보기 · 길이 · 일본어·중국어 검색 됨', 'AmateurPorn': '날것 아마추어·홈메이드 · 미리보기 · 길이', 'PerfectGirls': '일반 사이트 · 미리보기 · 길이', 'VivaTube': '일반 사이트 · 미리보기 · 길이', 'Ah-Me': '일반 사이트 · 미리보기 · 결과 많음', 'Analdin': '애널·하드 프로 작품 · 미리보기 (서버 10.2~)', 'Shooshtime': '날것 아마추어 · 미리보기', 'PornID': '일반 사이트 · 미리보기 · 결과 많음', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
   'SxyPrn': '최신 업로드 빠름', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',

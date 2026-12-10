@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.1'
+SERVER_VERSION = '10.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -350,7 +350,9 @@ HIDE_TITLE = re.compile(
     r'|menor de (?:idade|edad)|несовершеннолетн|neplnolet|неповнолітн'
     r'|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера'
     # 동물: 언어마다 1개
-    r'|\bbestiality\b|獣姦|兽交', re.I)
+    r'|\bbestiality\b|獣姦|兽交'
+    # 10.2: 힌디어 '강제로' 1개 (PornID 넣으면서 사용자와 합의 · 철자 2가지)
+    r'|\b[jz]abardasti\b', re.I)
 LIMIT = int(os.environ.get('JARVIS_LIMIT', '60'))   # 3.0: 사이트마다 미리보기 카드 최대 수 (예전 24)
 _thumbs = {}   # 미리보기로 내보낸 썸네일 주소 → 원래 사이트 (이 목록에 있는 것만 /img 로 대신 받아줌)
 
@@ -2386,7 +2388,7 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
     return loc if loc.startswith('https://') else None
 _EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
 _XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy)\.com$')   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy|analdin)\.com$')   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계   # 10.2: Analdin 미리보기
 _src_cache = OrderedDict()
 
 
