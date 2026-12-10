@@ -591,12 +591,32 @@ function renderRimg(r) {
   box.replaceChildren(...out); box.hidden = false;
 }
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
+/* v25.8: ↩ 이전 검색 — 검색할 때마다 검색어·노모·지역을 기억 (이 화면을 여는 동안만 · 20개까지) */
+let searchSteps = [];
+const searchStep = () => ({ kw: $('keyword').value.trim(), nomo: $('nomo').checked, reg: curRegionKey() });
+function pushSearchStep() {
+  const s = searchStep(), l = searchSteps[searchSteps.length - 1];
+  if (!s.kw || (l && l.kw === s.kw && l.nomo === s.nomo && l.reg === s.reg)) return updateUndoBtn();
+  searchSteps = [...searchSteps, s].slice(-20); updateUndoBtn();
+}
+function updateUndoBtn() {
+  const p = searchSteps[searchSteps.length - 2];
+  $('undoBtn').hidden = !p; if (p) $('undoBtn').title = `이전 검색으로: ${p.kw}`;
+}
+function undoSearch() {
+  if (searchSteps.length < 2) return;
+  searchSteps.pop(); const p = searchSteps[searchSteps.length - 1];
+  if (p.reg !== curRegionKey()) setRegion(p.reg);
+  if (p.nomo !== $('nomo').checked) setNomo(p.nomo);
+  $('keyword').value = p.kw; doSearch();
+}
+$('undoBtn').addEventListener('click', undoSearch);
 function doSearch() {
   clearTimeout(liveTimer); convert();
   logUnknown(lastUnknown);
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
-  recordHistory();
+  recordHistory(); pushSearchStep();
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
   setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }

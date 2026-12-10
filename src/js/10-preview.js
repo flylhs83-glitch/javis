@@ -322,6 +322,15 @@ function previewData() {
     cards.push(c);
   }
   }
+  if (thumbSame.size && !codeQ) {   // v25.8: 🖼 길이·썸네일이 같은 카드 묶기 (thumbDedup이 찾아 둠)
+    const byH = new Map(cards.map(c => [c.href, c])), gone = new Set();
+    for (const c of cards) { const r = sameRoot(c.href), p = r !== c.href && byH.get(r);
+      if (!p || gone.has(p) || gone.has(c)) continue;
+      for (const x of [{ lab: c.label, href: c.href }, ...(c.alts || [])]) if (!p.sites.includes(x.lab) && x.href !== p.href) { p.sites.push(x.lab); p.alts.push(x); }
+      if (!p.pv && c.pv) p.pv = c.pv;
+      gone.add(c); }
+    if (gone.size) { const k = cards.filter(c => !gone.has(c)); cards.length = 0; cards.push(...k); }
+  }
   // v11.4 순서: ① 노모·流出 표시 (필터라서 가장 먼저) → ② 그 안에서 검색 주제(지하철·사무실 등)가 제목에 있는 것 → ③ 나머지
   const leak = $('leakOn').checked, core = coreTerms();
   const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_LIKE(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
@@ -349,6 +358,7 @@ function previewData() {
     const keepC = cards.filter(c => !isJpCard(c) || isUncCard(c)); jpHid = cards.length - keepC.length;
     cards.length = 0; cards.push(...keepC);
   }
+  { const a = cards.filter(c => pvRate[c.href] !== -1), b = cards.filter(c => pvRate[c.href] === -1); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v25.8: 👎 누른 영상은 뒤로
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
@@ -401,6 +411,40 @@ function codeRe(code) {
 const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
   'セックス', 'ハード', '激しい', '無修正', '流出', '做爱', '激烈', '重口', '国产', 'public']);
 let _coreKey = '', _core = [];
+// v25.8: 🖼 같은 영상 묶기 — 화면에 뜬 카드 중 길이가 ±3초 안으로 겹치는 것만 썸네일 지문(dHash 64칸)을 비교 (데이터 절약)
+const thumbSame = new Map(), _tHash = new Map();   // 주소 → 묶을 카드 주소 · 썸네일 → 지문('0'/'1' 64자, 못 받으면 '')
+const sameRoot = h => { for (let i = 0; i < 10 && thumbSame.has(h); i++) h = thumbSame.get(h); return h; };
+let _tdRun = false;
+async function thumbHash(u) {
+  if (_tHash.has(u)) return _tHash.get(u);
+  let h = '';
+  try { const b = await (await fetch('/img?u=' + encodeURIComponent(u))).blob(); const bm = await createImageBitmap(b);
+    const cv = document.createElement('canvas'); cv.width = 9; cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bm, 0, 0, 9, 8); bm.close && bm.close(); const d = x.getImageData(0, 0, 9, 8).data, g = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) h += g(r * 9 + q) > g(r * 9 + q + 1) ? '1' : '0';
+    if (/^(0+|1+)$/.test(h)) h = '';   // 빈 그림
+  } catch { h = ''; }
+  if (_tHash.size > 2000) _tHash.clear();
+  _tHash.set(u, h); return h;
+}
+const hamming = (a, b) => { let n = 0; for (let i = 0; i < 64; i++) if (a[i] !== b[i]) n++; return n; };
+async function thumbDedup(shown) {
+  if (!RES_OK || _tdRun || findCodes($('keyword').value).length) return;
+  const cs = shown.filter(c => c.thumb && durSec(c.dur) > 30 && !TRAILER_SITES.has(c.site));
+  const pairs = [];
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++)
+    if (Math.abs(durSec(cs[i].dur) - durSec(cs[j].dur)) <= 3 && cs[i].thumb !== cs[j].thumb && sameRoot(cs[i].href) !== sameRoot(cs[j].href)) pairs.push([cs[i], cs[j]]);
+  const need = [...new Set(pairs.flatMap(p => [p[0].thumb, p[1].thumb]))].filter(u => !_tHash.has(u)).slice(0, 16);
+  if (!pairs.length) return;
+  _tdRun = true; let n = 0;
+  try {
+    for (const u of need) await thumbHash(u);
+    for (const [a, b] of pairs) { const ha = _tHash.get(a.thumb), hb = _tHash.get(b.thumb);
+      if (ha && hb && hamming(ha, hb) <= 6 && sameRoot(a.href) !== sameRoot(b.href)) { thumbSame.set(sameRoot(b.href), sameRoot(a.href)); n++; } }
+    if (thumbSame.size > 1000) thumbSame.clear();
+  } finally { _tdRun = false; }
+  if (n) { pvSig = ''; schedulePreview(); }
+}
 // v25.7: 🎯 말(검색 칸)마다 찾을 표현 — 영어·일본어·중국어 (흔한 말은 뺌)
 function partTerms() {
   const key = parts.map(p => p.src + p.sel).join('|');
@@ -542,6 +586,25 @@ function javFill(c) {
   code = code.replace(/-0+(\d{3,})$/, '-$1');   // jjbk-00095 → jjbk-095
   return { ...c, pv: c.pv || `https://d.surrit.com/${code}/preview.mp4`, thumb: c.thumb || `https://fourhoi.com/${code}/cover-t.jpg` };
 }
+// v25.8: 🇰🇷 제목 옆 한국어 뜻 — 영어·일본어 제목 속 사전 말을 작은 글씨로 (사전으로 계산만 · 한국어 제목은 안 붙임)
+const _glMemo = new Map();
+function koGloss(title) {
+  title = String(title || '');
+  if (!title || HANGUL_RE.test(title)) return '';
+  if (_glMemo.has(title)) return _glMemo.get(title);
+  const out = [];
+  for (const [ko] of titleActs(title)) { out.push(ko); break; }
+  titleDictWords('');   // 영어 → 한글 찾기표 준비
+  const w = title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), en = [];
+  for (let a = 0; a < w.length;) {   // 제목 순서대로 · 긴 묶음 먼저 · 같은 영어 말은 한 번(애널·후장·똥꼬 → 애널) · 흔한 말(sex 등) 뺌
+    let n = Math.min(5, w.length - a); for (; n > 0; n--) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g && !GENERIC_TERMS.has(w.slice(a, a + n).join(' '))) { en.push(g.reduce((x, y) => x[0] <= y[0] ? x : y)[1]); break; } }
+    a += Math.max(1, n);
+  }
+  for (const k of [...en, ...(/[\u3040-\u30ff\u4e00-\u9fff]/.test(title) ? jaKeywords(title) : [])]) if (!out.some(x => x.includes(k) || k.includes(x))) out.push(k);   // 유부·유부녀는 하나만
+  const g = out.slice(0, 4).join(' · ');
+  if (_glMemo.size > 3000) _glMemo.clear();
+  _glMemo.set(title, g); return g;
+}
 function pvCard(c, label) {
   c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
@@ -602,6 +665,7 @@ function pvCard(c, label) {
     } }
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
+    ...((g => g ? [Object.assign(document.createElement('div'), { className: 'pv-gl', textContent: g })] : [])(koGloss(c.orig || c.title))),
     ...(codeBtn ? [codeBtn] : []),
     Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;

@@ -336,6 +336,7 @@
   .watch-folders .wf.on { outline: 2px solid var(--accent2); }
   .wf-sel { max-width: 110px; font-size: 12px; padding: 2px; }
   .pv-alts a { padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(255,224,138,.5); color: #ffe08a; text-decoration: none; }
+  .pv-gl { font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pv-t { font-size: 12.5px; line-height: 1.35; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pvm-seller { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 4px; max-height: 360px; overflow-y: auto; }
   .pvm-seller-it { display: flex; flex-direction: column; padding: 0; text-align: left; background: none; border: 0; color: inherit; font-size: 11px; cursor: pointer; }
@@ -841,6 +842,9 @@
 .opt-box[open] > summary::after { content: ' ▴'; }
 .opt-box > summary.on { color: #ffe08a; border-color: var(--warn); }
 .opt-box[open] > summary { margin-bottom: 6px; }
+
+/* v25.8: 👍·👎 · ↩ 이전 검색 */
+.pv-rate.on { background: var(--accent, #4a7); color: #fff; }
 </style>
 </head>
 <body>
@@ -854,6 +858,7 @@
       <input type="text" id="keyword" lang="ko" placeholder="예: 유부녀 질내사정 / SSIS-123" autocomplete="off" enterkeyhint="search" autofocus>
       <button id="clearBtn" type="button" class="kw-clear" title="지우고 새로 검색" aria-label="검색어 지우기">✕</button>
       <span class="kw-tools">   <!-- v25.6: 사전·사진·음성은 입력칸 안 오른쪽 (Material 3 검색창) → 입력칸이 넓어짐 -->
+        <button id="undoBtn" type="button" class="kw-ic" title="이전 검색으로" aria-label="이전 검색으로" hidden>↩️</button>   <!-- v25.8 -->
         <button id="dictToggle" type="button" class="dict-toggle kw-ic" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
         <button id="rimgBtn" type="button" class="kw-ic" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
         <button id="micBtn" type="button" class="mic-btn kw-ic" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
@@ -3309,7 +3314,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '25.7', APP_DATE = '2026-12-10';
+const APP_VERSION = '25.8', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5101,12 +5106,32 @@ function renderRimg(r) {
   box.replaceChildren(...out); box.hidden = false;
 }
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
+/* v25.8: ↩ 이전 검색 — 검색할 때마다 검색어·노모·지역을 기억 (이 화면을 여는 동안만 · 20개까지) */
+let searchSteps = [];
+const searchStep = () => ({ kw: $('keyword').value.trim(), nomo: $('nomo').checked, reg: curRegionKey() });
+function pushSearchStep() {
+  const s = searchStep(), l = searchSteps[searchSteps.length - 1];
+  if (!s.kw || (l && l.kw === s.kw && l.nomo === s.nomo && l.reg === s.reg)) return updateUndoBtn();
+  searchSteps = [...searchSteps, s].slice(-20); updateUndoBtn();
+}
+function updateUndoBtn() {
+  const p = searchSteps[searchSteps.length - 2];
+  $('undoBtn').hidden = !p; if (p) $('undoBtn').title = `이전 검색으로: ${p.kw}`;
+}
+function undoSearch() {
+  if (searchSteps.length < 2) return;
+  searchSteps.pop(); const p = searchSteps[searchSteps.length - 1];
+  if (p.reg !== curRegionKey()) setRegion(p.reg);
+  if (p.nomo !== $('nomo').checked) setNomo(p.nomo);
+  $('keyword').value = p.kw; doSearch();
+}
+$('undoBtn').addEventListener('click', undoSearch);
 function doSearch() {
   clearTimeout(liveTimer); convert();
   logUnknown(lastUnknown);
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
-  recordHistory();
+  recordHistory(); pushSearchStep();
   if (RES_OK) { clearTimeout(resTimer); checkResults(); }
   setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }
@@ -6764,6 +6789,15 @@ function previewData() {
     cards.push(c);
   }
   }
+  if (thumbSame.size && !codeQ) {   // v25.8: 🖼 길이·썸네일이 같은 카드 묶기 (thumbDedup이 찾아 둠)
+    const byH = new Map(cards.map(c => [c.href, c])), gone = new Set();
+    for (const c of cards) { const r = sameRoot(c.href), p = r !== c.href && byH.get(r);
+      if (!p || gone.has(p) || gone.has(c)) continue;
+      for (const x of [{ lab: c.label, href: c.href }, ...(c.alts || [])]) if (!p.sites.includes(x.lab) && x.href !== p.href) { p.sites.push(x.lab); p.alts.push(x); }
+      if (!p.pv && c.pv) p.pv = c.pv;
+      gone.add(c); }
+    if (gone.size) { const k = cards.filter(c => !gone.has(c)); cards.length = 0; cards.push(...k); }
+  }
   // v11.4 순서: ① 노모·流出 표시 (필터라서 가장 먼저) → ② 그 안에서 검색 주제(지하철·사무실 등)가 제목에 있는 것 → ③ 나머지
   const leak = $('leakOn').checked, core = coreTerms();
   const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_LIKE(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
@@ -6791,6 +6825,7 @@ function previewData() {
     const keepC = cards.filter(c => !isJpCard(c) || isUncCard(c)); jpHid = cards.length - keepC.length;
     cards.length = 0; cards.push(...keepC);
   }
+  { const a = cards.filter(c => pvRate[c.href] !== -1), b = cards.filter(c => pvRate[c.href] === -1); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v25.8: 👎 누른 영상은 뒤로
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
@@ -6843,6 +6878,40 @@ function codeRe(code) {
 const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
   'セックス', 'ハード', '激しい', '無修正', '流出', '做爱', '激烈', '重口', '国产', 'public']);
 let _coreKey = '', _core = [];
+// v25.8: 🖼 같은 영상 묶기 — 화면에 뜬 카드 중 길이가 ±3초 안으로 겹치는 것만 썸네일 지문(dHash 64칸)을 비교 (데이터 절약)
+const thumbSame = new Map(), _tHash = new Map();   // 주소 → 묶을 카드 주소 · 썸네일 → 지문('0'/'1' 64자, 못 받으면 '')
+const sameRoot = h => { for (let i = 0; i < 10 && thumbSame.has(h); i++) h = thumbSame.get(h); return h; };
+let _tdRun = false;
+async function thumbHash(u) {
+  if (_tHash.has(u)) return _tHash.get(u);
+  let h = '';
+  try { const b = await (await fetch('/img?u=' + encodeURIComponent(u))).blob(); const bm = await createImageBitmap(b);
+    const cv = document.createElement('canvas'); cv.width = 9; cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bm, 0, 0, 9, 8); bm.close && bm.close(); const d = x.getImageData(0, 0, 9, 8).data, g = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) h += g(r * 9 + q) > g(r * 9 + q + 1) ? '1' : '0';
+    if (/^(0+|1+)$/.test(h)) h = '';   // 빈 그림
+  } catch { h = ''; }
+  if (_tHash.size > 2000) _tHash.clear();
+  _tHash.set(u, h); return h;
+}
+const hamming = (a, b) => { let n = 0; for (let i = 0; i < 64; i++) if (a[i] !== b[i]) n++; return n; };
+async function thumbDedup(shown) {
+  if (!RES_OK || _tdRun || findCodes($('keyword').value).length) return;
+  const cs = shown.filter(c => c.thumb && durSec(c.dur) > 30 && !TRAILER_SITES.has(c.site));
+  const pairs = [];
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++)
+    if (Math.abs(durSec(cs[i].dur) - durSec(cs[j].dur)) <= 3 && cs[i].thumb !== cs[j].thumb && sameRoot(cs[i].href) !== sameRoot(cs[j].href)) pairs.push([cs[i], cs[j]]);
+  const need = [...new Set(pairs.flatMap(p => [p[0].thumb, p[1].thumb]))].filter(u => !_tHash.has(u)).slice(0, 16);
+  if (!pairs.length) return;
+  _tdRun = true; let n = 0;
+  try {
+    for (const u of need) await thumbHash(u);
+    for (const [a, b] of pairs) { const ha = _tHash.get(a.thumb), hb = _tHash.get(b.thumb);
+      if (ha && hb && hamming(ha, hb) <= 6 && sameRoot(a.href) !== sameRoot(b.href)) { thumbSame.set(sameRoot(b.href), sameRoot(a.href)); n++; } }
+    if (thumbSame.size > 1000) thumbSame.clear();
+  } finally { _tdRun = false; }
+  if (n) { pvSig = ''; schedulePreview(); }
+}
 // v25.7: 🎯 말(검색 칸)마다 찾을 표현 — 영어·일본어·중국어 (흔한 말은 뺌)
 function partTerms() {
   const key = parts.map(p => p.src + p.sel).join('|');
@@ -6984,6 +7053,25 @@ function javFill(c) {
   code = code.replace(/-0+(\d{3,})$/, '-$1');   // jjbk-00095 → jjbk-095
   return { ...c, pv: c.pv || `https://d.surrit.com/${code}/preview.mp4`, thumb: c.thumb || `https://fourhoi.com/${code}/cover-t.jpg` };
 }
+// v25.8: 🇰🇷 제목 옆 한국어 뜻 — 영어·일본어 제목 속 사전 말을 작은 글씨로 (사전으로 계산만 · 한국어 제목은 안 붙임)
+const _glMemo = new Map();
+function koGloss(title) {
+  title = String(title || '');
+  if (!title || HANGUL_RE.test(title)) return '';
+  if (_glMemo.has(title)) return _glMemo.get(title);
+  const out = [];
+  for (const [ko] of titleActs(title)) { out.push(ko); break; }
+  titleDictWords('');   // 영어 → 한글 찾기표 준비
+  const w = title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), en = [];
+  for (let a = 0; a < w.length;) {   // 제목 순서대로 · 긴 묶음 먼저 · 같은 영어 말은 한 번(애널·후장·똥꼬 → 애널) · 흔한 말(sex 등) 뺌
+    let n = Math.min(5, w.length - a); for (; n > 0; n--) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g && !GENERIC_TERMS.has(w.slice(a, a + n).join(' '))) { en.push(g.reduce((x, y) => x[0] <= y[0] ? x : y)[1]); break; } }
+    a += Math.max(1, n);
+  }
+  for (const k of [...en, ...(/[\u3040-\u30ff\u4e00-\u9fff]/.test(title) ? jaKeywords(title) : [])]) if (!out.some(x => x.includes(k) || k.includes(x))) out.push(k);   // 유부·유부녀는 하나만
+  const g = out.slice(0, 4).join(' · ');
+  if (_glMemo.size > 3000) _glMemo.clear();
+  _glMemo.set(title, g); return g;
+}
 function pvCard(c, label) {
   c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
@@ -7044,6 +7132,7 @@ function pvCard(c, label) {
     } }
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
+    ...((g => g ? [Object.assign(document.createElement('div'), { className: 'pv-gl', textContent: g })] : [])(koGloss(c.orig || c.title))),
     ...(codeBtn ? [codeBtn] : []),
     Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;
@@ -7450,7 +7539,8 @@ function openPvModal(idx) {
   });
   const site = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pvm-link', textContent: `🔗 ${c.label || c.site}에서 열기` });
   row.append(btn('⏮', () => nav(-1)), fav, btn('⏭', () => nav(1)));
-  if (vid) row.append(momentButton(c, () => vid), sleepButton());   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
+  if (vid) row.append(momentButton(c, () => vid), sleepButton());
+  row.append(...rateButtons(c));   // v25.8: 👍·👎   // v18.8: ⭐ 명장면 · v18.9: 😴 타이머 (우리 플레이어일 때)
   { const t0 = pvSeekOnOpen; pvSeekOnOpen = null;   // v18.9: 🎞 장면 6컷에서 고른 곳부터 · v19.1: 우리 플레이어가 아니어도 바로 지움 (다음 영상에 남지 않게)
     if (vid && t0 != null) vid.addEventListener('loadedmetadata', () => { vid.currentTime = t0; }, { once: true }); }
   // 🎬 장면: 열자마자 결과에 나온 길이로 바로 그림 (우리 플레이어는 실제 길이를 알면 다시 그림)
@@ -7767,6 +7857,27 @@ function zeroPreviewSites() {
       .map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return [...new Set(pool.filter(([, u]) => (resInfo[u] || {}).st === 'yes' && !srcItems(u).length).map(([n]) => n))];
 }
+/* v25.8: 👍·👎 내 평가 — 👍 영상 제목의 말은 순서 학습(👁)에 크게, 👎는 조금 깎고 그 영상은 미리보기 뒤로 · 다시 누르면 취소 · 이 폰에만 */
+let pvRate = store.get('ms.rate', {});
+function rateEffect(c, v, sign) {
+  if (!tasteOn || !v) return;
+  for (const k of titleWords(c.title || '')) {
+    if (v > 0) { const e = watchW[k] || { c: 0, t: 0 }; e.c = Math.max(0, e.c + 2 * sign); e.t = Date.now(); watchW[k] = e; }
+    else if (watchW[k]) watchW[k].c = Math.max(0, watchW[k].c - sign);
+  }
+  store.set('ms.watchW', watchW);
+}
+function rateButtons(c) {
+  const mk = (v, t, tip) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-rate' + (pvRate[c.href] === v ? ' on' : ''), textContent: t, title: tip });
+    b.addEventListener('click', () => { const old = pvRate[c.href] || 0, nv = old === v ? 0 : v;
+      rateEffect(c, old, -1); rateEffect(c, nv, 1);
+      if (nv) pvRate[c.href] = nv; else delete pvRate[c.href];
+      const ks = Object.keys(pvRate); if (ks.length > 500) delete pvRate[ks[0]];
+      store.set('ms.rate', pvRate); bs.forEach(x => x.classList.toggle('on', pvRate[c.href] === +x.dataset.v)); pvSig = ''; schedulePreview(); });
+    b.dataset.v = v; return b; };
+  const bs = [mk(1, '👍', '좋아요 — 이 영상의 말이 든 카드를 앞으로'), mk(-1, '👎', '별로 — 이 영상은 미리보기 뒤로')];
+  return bs;
+}
 function renderPreview() {
   renderPreview0();
   const box = $('pvBox'), old = $('pvTrend');
@@ -7829,7 +7940,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -7951,6 +8062,7 @@ function renderPreview0() {
   if (pvShowCensored && findCodes($('keyword').value).length && ($('nomo').checked || $('leakOn').checked || wantDecensor())) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 모자이크판 다시 숨기기' }); b.addEventListener('click', () => { pvShowCensored = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cen')) { b.classList.add('pv-cen'); $('pvBox').prepend(b); } }, 0); }
   if (pvShowCodeMiss && findCodes($('keyword').value).length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '↩ 숫자만 같은 다른 품번 다시 숨기기' }); b.addEventListener('click', () => { pvShowCodeMiss = false; pvSig = ''; renderPreview(); }); setTimeout(() => { if (!$('pvBox').querySelector('.pv-cm-back')) { b.classList.add('pv-cm-back'); $('pvBox').prepend(b); } }, 0); }
   for (const c of cards.slice(0, pvLimit)) grid.appendChild(pvCard(c, c.sites.length > 1 ? `${c.label || c.site} 외 ${c.sites.length - 1}곳` : (c.label || c.site)));
+  setTimeout(() => thumbDedup(cards.slice(0, pvLimit)), 400);   // v25.8: 🖼 길이 같은 카드끼리 썸네일 비교
   pvList = pvListMain = [...unc.cards.slice(0, pvLimit), ...cards];
   const jpTip = pvJp && cards.length < 12 && !unc.waiting ? Object.assign(document.createElement('p'), { className: 'hint',
     textContent: '🇯🇵 일본 작품이 적어요. "유부녀 질내사정"처럼 더 흔한 단어로 검색하거나, 일본만을 끄고 전체에서 보세요.' }) : null;
@@ -10299,7 +10411,7 @@ $('clrGo').addEventListener('click', () => {
   if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); unkLog = {}; store.set('ms.unkLog', {}); renderUnkLog(); }   // v25.2: 자주 빠진 말도 검색어라 같이
   if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); watchPct = {}; store.set('ms.pct', {}); watchPos = {}; store.set('ms.pos', {}); renderRecent(); }
   if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); siteRec = {}; store.set('ms.siteRec', {}); }   // v25.2: 사이트 품질 순서도
-  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); updateTasteInfo(); }
+  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); pvRate = {}; store.set('ms.rate', {}); updateTasteInfo(); }
   pvSig = ''; renderPreview(); renderPanel();
 });
 const pinHash = v => { let h = 2166136261; for (const ch of 'jv|' + v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };

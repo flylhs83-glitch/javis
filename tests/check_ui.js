@@ -217,6 +217,23 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         watchW = ww; tasteOn = to; setRes(keep); $('keyword').value = kw; $('english').value = en; return { T, order, dq, k, w }; });
       check('많이 맞힌 영상 먼저 · 가장 적게 나온 말 빼기 · 오래 본 말 앞으로',
         r.T.length === 3 && r.order.join() === 'https://b.example/3,https://a.example/2,https://a.example/1' && r.dq && r.dq.dropped[0] === r.T[2][0] && !r.dq.en.includes(r.T[2][1]) && r.k && r.w[0] === 'https://a.example/n', JSON.stringify(r)); }
+    // v25.8: 🇰🇷 제목 옆 한국어 뜻 · ↩ 이전 검색 · 👍👎 · 🖼 길이·썸네일 같은 카드 묶기
+    { const r = await p.evaluate(async () => { const keep = { ...resInfo }, kw = $('keyword').value, en = $('english').value, rt = pvRate; const setRes = o => { for (const k of Object.keys(resInfo)) delete resInfo[k]; Object.assign(resInfo, o); };
+        const gl = [koGloss('TUSHY Bosses Wife First Time Anal'), koGloss('유부녀 영상'), koGloss('ぽっちゃり巨乳 フェラ')];
+        const ss = ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !STORY_SITES.has(s.name)).slice(0, 2);
+        const run = (q, a, b) => { $('keyword').value = q; convert(true); setRes({ [siteHref(ss[0], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: a }, [siteHref(ss[1], $('english').value, jaQuery(), $('nomo').checked)]: { st: 'yes', items: b } }); return previewData(); };
+        const A = [{ href: 'https://a.example/x1', title: 'alpha clip', thumb: 'https://t.example/1.jpg', dur: '12:00', pv: 'x' }, { href: 'https://a.example/x2', title: 'gamma', thumb: 'https://t.example/3.jpg', dur: '12:01', pv: 'x' }];
+        const B = [{ href: 'https://b.example/y1', title: 'beta different name', thumb: 'https://t.example/2.jpg', dur: '12:02', pv: 'x' }];
+        const h = '0110'.repeat(16); _tHash.set('https://t.example/1.jpg', h); _tHash.set('https://t.example/2.jpg', h.slice(0, 62) + '00'); _tHash.set('https://t.example/3.jpg', '1001'.repeat(16));
+        const n0 = run('test', A, B).cards.length; await thumbDedup(run('test', A, B).cards);
+        const d = run('test', A, B), m = d.cards.find(c => c.href === 'https://a.example/x1');
+        pvRate = { 'https://a.example/x1': -1 }; const last = run('test', A, B).cards.slice(-1)[0].href; pvRate = rt;
+        const rb = rateButtons({ href: 'https://z.example/1', title: 'x' }).map(b => b.textContent).join('');
+        searchSteps = []; $('keyword').value = '유부녀'; pushSearchStep(); $('keyword').value = '유부녀 사무실'; pushSearchStep(); const ub = [$('undoBtn').hidden, $('undoBtn').title];
+        const odo = doSearch; doSearch = () => {}; undoSearch(); doSearch = odo; const uk = $('keyword').value;
+        thumbSame.clear(); setRes(keep); $('keyword').value = kw; $('english').value = en; return { gl, n0, n1: d.cards.length, msites: m && m.sites.length, last, rb, ub, uk }; });
+      check('한국어 뜻 · 이전 검색 · 👍👎 · 썸네일로 묶기',
+        r.gl[0].includes('애널') && !r.gl[0].includes('후장') && r.gl[1] === '' && r.gl[2] && r.n0 === 3 && r.n1 === 2 && r.msites === 2 && r.last === 'https://a.example/x1' && r.rb === '👍👎' && r.ub[0] === false && /유부녀/.test(r.ub[1]) && r.uk === '유부녀', JSON.stringify(r)); }
     // v25.6: 검색창 안 아이콘 · ⚙ 검색 옵션 접기(요약 줄에 켜진 것) · 결과 위 한 줄(배우·많이 나온 말 줄 따로 없음)
     { const r = await p.evaluate(() => { const hd = $('fHd').checked; const inWrap = ['dictToggle', 'micBtn', 'rimgBtn'].every(id => $(id).closest('.kw-wrap'));
         const s0 = $('optSum').textContent; $('fHd').checked = true; render(); const s1 = $('optSum').textContent; $('fHd').checked = hd; render();
