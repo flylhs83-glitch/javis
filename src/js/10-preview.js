@@ -319,9 +319,6 @@ function previewData() {
       const real = keepC.filter(c => !TRAILER_SITES.has(c.site));
       codeTrailers = real.length ? [] : keepC;
       cards.length = 0; cards.push(...real);
-      // v24.8: FC2 — 공식 정보가 거르는 말에 걸린 작품은 다른 사이트에 올라온 같은 작품도 숨김 (FC2 번호 검색에만)
-      { const hideRe = findCodes($('keyword').value).filter(k => /^fc2-ppv-/i.test(k) && (fc2Cards(k), (_metaGot.get(k.toUpperCase()) || {}).why === 'hidden')).map(codeRe).filter(Boolean);
-        if (hideRe.length) { const keep = cards.filter(c => !hideRe.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href)))); hidden += cards.length - keep.length; cards.length = 0; cards.push(...keep); } }
       if (!real.length && keepC.length && !codeMiss) codeMiss = keepC.length;
       // v14.1: 품번 검색에서 노모·流出은 '거르기' — 표시 없는 모자이크판은 숨기고 개수만 (보기 버튼으로 펼침)
       const nomoOn = $('nomo').checked, leakOn = $('leakOn').checked;
@@ -452,7 +449,7 @@ function fc2Cards(code) {
   if (!/^fc2-ppv-\d{5,8}$/i.test(code) || !SRV82) return [];
   const k = code.toUpperCase(), r = _metaGot.get(k);
   if (!r) {
-    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && (y.ok || y.why === 'hidden')) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
+    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && y.ok) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
     return [];
   }
   if (!r.ok || !r.sample || !/^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) return [];

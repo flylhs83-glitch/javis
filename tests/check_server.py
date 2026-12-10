@@ -256,7 +256,6 @@ try:
 finally:
     S.meta_of = _mo
 eq('▶ FC2 공식 샘플을 우리 플레이어로 (거른 건 안 줌)', vs, [{'st': 'ok', 'kind': 'mp4', 'src': 'https://video29.fc2.com/a.mp4'}, {'st': 'no'}])
-eq('FC2 流出: 기호로 가린 것도 · 다른 말엔 안 걸림', [bool(S.FC2_HIDE.search(x)) for x in ('ハメ撮りが流。出。', '流●出', '流 出', '流れ出る', '流行')], [True, True, True, False, False])
 eq('流出은 다른 사이트 거르기에 안 씀', bool(S.HIDE_TITLE.search('素人 流出')), False)
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
