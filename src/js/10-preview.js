@@ -252,7 +252,8 @@ function actressHits(cards) {
 function previewData() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   let hidden = 0, notJp = 0;
-  const keep = it => { const bad = (pvMin > 0 && isSample(it)) || !durOk(it); if (bad) hidden++; return !bad; };
+  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0 };   // v25.2: 숨김 이유별 개수
+  const keep = it => { const s = pvMin > 0 && isSample(it), d = !s && !durOk(it); if (s) hidBy.sample++; if (d) hidBy.dur++; if (s || d) hidden++; return !(s || d); };
   // 🇯🇵 일본만: 큰 튜브 사이트(XVideos 🇯🇵 등)는 일본어로 검색해도 일본과 무관한 영상이 섞임 → 제목이 일본 작품으로 보이는 것만
   // (일본어 글자·japan·JAV·품번 모양·'일본' — XVideos는 제목을 한국어로 번역해서 보여주기도 함)
   const JP_TITLE = /[\u3040-\u30ff\u4e00-\u9fff]|japan|\bjav\b|日本|일본|\b[A-Z]{2,5}-\d{3,5}\b/i;
@@ -274,7 +275,8 @@ function previewData() {
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
-      .filter(x => x[1].length);
+      .filter(x => x[1].length)
+      .map((x, i) => [x, siteQuality(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);   // v25.2: 결과·미리보기가 잘 나오던 사이트부터 번갈아
   const cards = [], byKey = new Map();
   const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
   for (const group of [lists.filter(x => !x[0].alt), lists.filter(x => x[0].alt)]) {   // 원래 검색 결과 먼저, 넓혀 찾은 결과는 뒤에
@@ -297,11 +299,11 @@ function previewData() {
   // v25.1: 같은 순위 안에서는 움직이는 미리보기가 있는 카드 먼저 (실측: 카드의 약 28%가 미리보기 없음 · 사이트 번갈아 섞기는 그대로)
   const noPv = c => (c.pv || javFill(c).pv) ? 0 : 1;   // 품번 작품은 javFill이 미리보기를 채움
   if (core.length || nomo || leak) {
-    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i]).sort((x, y) => x[1] - y[1] || noPv(x[0]) - noPv(y[0]) || x[2] - y[2]).map(x => x[0]);
-    if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; }   // 🔓 표시 있는 것만
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c)]).sort((x, y) => x[1] - y[1] || x[3] - y[3] || x[2] - y[2]).map(x => x[0]);
+    if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; hidBy.mark += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
   } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
-  if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
+  if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; hidBy.fc2 += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
     const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
@@ -351,7 +353,7 @@ function previewData() {
     decensorHid = cards.length - ok.length; hidden += decensorHid;
     cards.length = 0; cards.push(...ok);
   } else decensorHid = 0;
-  return { cards, nSites: lists.length, hidden, notJp, codeMiss };
+  return { cards, nSites: lists.length, hidden, hidBy, notJp, codeMiss };
 }
 // 품번 → 정확히 그 품번만 맞는 정규식 (앞 0은 있어도 없어도: SSIS-123 = SSIS123 = ssis_123 · 다른 글자가 앞에 붙은 건 안 됨: ANKK-002 ≠ NKK-002)
 function codeRe(code) {

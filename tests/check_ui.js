@@ -28,7 +28,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/info`); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
     b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
     const p = await b.newPage({ viewport: { width: 412, height: 900 }, hasTouch: true });
-    p.on('pageerror', e => bad.push('스크립트 오류: ' + e.message));
+    p.on('pageerror', e => bad.push('스크립트 오류: ' + e.message + (process.env.UI_STACK ? e.stack : '')));
     const W = wav();
     await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, x => x.abort());
     await p.route(/\/src\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ st: 'ok', kind: 'mp4', src: '/t.wav' }) }));
@@ -40,6 +40,8 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     });
     await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
     await p.route(/\/meta\?c=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify(/FC2-PPV-1234567/.test(x.request().url()) ? { ok: true, code: 'FC2-PPV-1234567', title: 't', date: '2026-01-06', mins: 17, maker: 'GS', label: '', series: '', director: '', acts: [], tags: ['巨乳'], cover: '', sample: 'https://video29.fc2.com/up/a.mp4' } : /MIDV-402/.test(x.request().url()) ? { ok: true, code: 'MIDV-402', title: 't', date: '2023-07-04', mins: 120, maker: 'ムーディーズ', label: 'MOODYZ DIVA', series: '', director: 'D', acts: [{ ja: '宮下玲奈', en: 'Lena Miyashita' }], tags: ['女教師'], cover: '' } : { ok: false }) }));
+    await p.route(/\/fc2seller\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ code: 'FC2-PPV-7777777', title: 'same', thumb: '', dur: '10:00' }, { code: 'FC2-PPV-8888888', title: 'other', thumb: '', dur: '20:00' }] }) }));
+    await p.route(/\/meta\?c=FC2-PPV-7777777/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, code: 'FC2-PPV-7777777', title: 't', date: '2026-02-01', mins: 20, maker: 'Seller', label: '', series: '', director: '', acts: [], tags: [], cover: '', seller: 'https://adult.contents.fc2.com/users/seller1/' }) }));
     await p.route(/\/chan\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, name: 'Uploader', page: 'https://www.xvideos.com/profiles/upl/videos/new/0', site: 'xvideos.com' }) }));
     await p.route(/\/related\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ href: 'https://www.xvideos.com/video.rel1/a', title: 'Related one', thumb: '' }, { href: 'https://www.xvideos.com/video.rel2/b', title: 'Related two', thumb: '' }] }) }));
     await p.addInitScript(() => { try { ['ms.seed136', 'ms.seed146', 'ms.retry139'].forEach(k => localStorage.setItem(k, 'true')); localStorage.setItem('ms.healthAt', String(Date.now())); } catch {} });   // 샌드박스 iframe(퍼가기 재생)엔 저장소가 없음
@@ -128,7 +130,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     // v23.3: 🎞 품번 정보 — 제목에 품번 있으면 배우·출시일 · 배우 누르면 그 이름 검색
     { const r = await p.evaluate(async f => { const keep = pvList; pvList = [{ ...f[0], title: 'MIDV-402 teacher test' }, f[1]]; openPvModal(0);
         for (let i = 0; i < 30 && document.querySelector('#pvModal .pvm-info')?.hidden !== false; i++) await new Promise(ok => setTimeout(ok, 100));
-        const b = document.querySelector('#pvModal .pvm-info-row button'), h = (document.querySelector('#pvModal .pvm-info-h') || {}).textContent;
+        const b = [...document.querySelectorAll('#pvModal .pvm-info-row button')].find(x => /宮下/.test(x.textContent)), h = (document.querySelector('#pvModal .pvm-info-h') || {}).textContent;
         const o = window.doSearch, oc = window.closePvModal; let q = ''; window.doSearch = () => { q = $('keyword').value; }; window.closePvModal = () => {}; if (b) b.click(); window.doSearch = o; window.closePvModal = oc; $('keyword').value = '';
         const none = (pvList = [{ ...f[0], title: 'no code here' }], openPvModal(0), !document.querySelector('#pvModal .pvm-info'));
         pvList = keep; openPvModal(0); return { h, q, none }; }, fake);
@@ -168,6 +170,26 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         /instructor/.test(r.dict[0][0]) && /講師/.test(r.dict[0][1] || '') && /night/.test(r.dict[1][0]) && r.dict[2][1] === '韓国 BJ'
         && r.pvFirst[0] === 'https://a.example/2' && r.all.length === 2 && r.all.includes('https://a.example/f1') && r.only.length === 1 && r.notFc2Kw.length === 2
         && /FC2-PPV-3333333/.test(r.btn || ''), JSON.stringify(r)); }
+    // v25.2: 재생 창 🔎 이 품번으로 찾기 (정보 없어도) · 👤 FC2 판매자 다른 작품 · 📝 자주 빠진 말 · 사이트 품질 순서 · 🔓 노모 켜짐 알림
+    { const r = await p.evaluate(async f => { const keep = pvList, o = window.doSearch, oc = window.closePvModal, kw = $('keyword').value; let q = []; window.doSearch = () => q.push($('keyword').value); window.closePvModal = () => {};
+        const wait = async sel => { for (let i = 0; i < 30 && !document.querySelector(sel); i++) await new Promise(ok => setTimeout(ok, 100)); return document.querySelector(sel); };
+        pvList = [{ ...f[0], title: 'ABCD-123 none' }]; openPvModal(0);
+        const nb = await wait('#pvModal .pvm-info:not([hidden]) button'); const noInfo = nb && nb.textContent; if (nb) nb.click();
+        pvList = [{ ...f[0], title: 'FC2-PPV-7777777 test' }]; openPvModal(0); await wait('#pvModal .pvm-info:not([hidden])');
+        const sb = [...document.querySelectorAll('#pvModal .pvm-info-row button')].find(x => /다른 작품/.test(x.textContent)); const sbT = sb && sb.textContent; if (sb) sb.click();
+        await wait('#pvModal .pvm-seller-it'); const its = [...document.querySelectorAll('#pvModal .pvm-seller-it')]; const itT = its.map(x => x.textContent); if (its[0]) its[0].click();
+        const ku = unkLog; unkLog = {}; logUnknown(['쀍쀍말']); const d = $('unkLog').closest('details'); d.open = true; renderUnkLog(); const unk = [unkLog['쀍쀍말'], $('unkLog').textContent.includes('+ 쀍쀍말')]; d.open = false; unkLog = ku;
+        const ks = siteRec; siteRec = { A: { h: 1, p: 1, n: 5 }, B: { h: 0, p: 0, n: 5 }, C: { h: 0, p: 0, n: 1 } }; const sq = [siteQuality('A'), siteQuality('B'), siteQuality('C'), siteQuality('없음')]; siteRec = ks;
+        const pd0 = previewData; previewData = () => ({ cards: f.slice(0, 3), nSites: 1, hidden: 0, hidBy: {}, notJp: 0, codeMiss: 0 });
+        const nm = $('nomo').checked; setNomo(true, false); $('keyword').value = '유부녀'; convert(true); pvSig = ''; renderPreview();
+        const nob = [...document.querySelectorAll('.pv-head button')].find(x => /노모 켜짐/.test(x.textContent)); const nobT = nob && nob.textContent; if (nob) nob.click(); const nomoOff = !$('nomo').checked;
+        $('keyword').value = '유부녀 노모'; convert(true); pvSig = ''; setNomo(true, false); renderPreview(); const noBtnWithWord = ![...document.querySelectorAll('.pv-head button')].some(x => /노모 켜짐/.test(x.textContent));
+        previewData = pd0; setNomo(nm, false); $('keyword').value = kw; convert(true); window.doSearch = o; window.closePvModal = oc; pvList = keep; pvSig = ''; renderPreview(); openPvModal(0);
+        return { noInfo, sbT, itT, q, unk, sq, nobT, nomoOff, noBtnWithWord }; }, fake);
+      check('재생 창 품번 찾기 · FC2 판매자 다른 작품 · 자주 빠진 말 · 사이트 품질 · 노모 켜짐 알림',
+        /이 품번으로 찾기/.test(r.noInfo || '') && /Seller 다른 작품/.test(r.sbT || '') && r.itT.length === 1 && /20:00 · other/.test(r.itT[0])
+        && r.q[0] === 'ABCD-123' && r.q[1] === 'FC2-PPV-8888888' && r.unk[0] === 1 && r.unk[1]
+        && r.sq[0] > r.sq[1] && r.sq[2] === 0.5 && r.sq[3] === 0.5 && /노모 켜짐/.test(r.nobT || '') && r.nomoOff && r.noBtnWithWord, JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));

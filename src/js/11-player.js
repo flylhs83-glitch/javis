@@ -15,7 +15,7 @@ var SRV85 = false;   // v23.7: 8.5부터 PervertTube·Heavy-R 앱 안 재생
 var SRV60 = false, SRV61 = false, SRV62 = false, SRV78 = false, SRV80 = false;   // v22.6: 7.8부터 myfans 속보
 const OWN_85 = /^(?:www\.)?(?:perverttube\.com|heavy-r\.com)\/video\//i;
 const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.3부터 FC2 공식 샘플을 우리 플레이어로
-var SRV93 = false;
+var SRV93 = false, SRV97 = false;
 const OWN_80 = /^(?:www\.)?(?:rule34video\.com\/video|fyptt\.to\/\d+)\//i;   // v23.1: 8.0부터 Rule34Video · Fyptt
 const OWN_78 = /^(?:www\.)?(?:fans-sokuhou\.com\/v|upornia\.com|vjav\.com)\//i;   // myfans 속보 · Upornia · VJAV
    // v19.5: 6.2부터 PornDroids · XAsiat
@@ -255,10 +255,15 @@ function metaBox(c) {
   const box = Object.assign(document.createElement('div'), { className: 'pvm-info', hidden: true });
   const el = (t, cl, x) => Object.assign(document.createElement(t), { className: cl || '', textContent: x || '' });
   const find = w => { closePvModal(); $('keyword').value = w; $('keyword').dispatchEvent(new Event('input')); doSearch(); };
+  // v25.2: 🔎 이 품번으로 찾기 — 재생 창에서도 (그 작품이 올라온 사이트·풀버전을 모아 봄 · 지금 이 품번을 찾는 중이면 안 보임)
+  const searching = () => findCodes($('keyword').value).some(x => x.toUpperCase() === code.toUpperCase());
+  const findBtn = K => { const b = Object.assign(el('button', 'secondary', '🔎 이 품번으로 찾기'), { type: 'button', title: K + ' 검색 — 올라온 사이트를 모아 봐요' }); b.addEventListener('click', () => find(K)); return b; };
   const draw = r => {
-    if (!r || !r.ok) return;
+    if (!r || (!r.ok && r.why === 'hidden')) return;
+    if (!r.ok) { if (searching()) return; const row = el('div', 'pvm-info-row'); row.append(el('b', '', '🎞 ' + code.toUpperCase() + ' '), findBtn(code.toUpperCase())); box.replaceChildren(row); box.hidden = false; return; }
     const head = el('div', 'pvm-info-h'); head.append(el('b', '', '🎞 ' + r.code), ' ', el('span', '', [r.date, r.mins ? r.mins + '분' : '', r.maker, r.label !== r.maker ? r.label : ''].filter(Boolean).join(' · ')));
     const out = [head];
+    if (!searching()) { const row = el('div', 'pvm-info-row'); row.append(findBtn(r.code)); out.push(row); }
     if (r.acts.length) { const row = el('div', 'pvm-info-row'); row.append('👩 ');
       r.acts.forEach(a => { const nm = (a.ja || a.en).replace(/[（(].*$/, '').trim(), b = Object.assign(el('button', 'secondary', nm + (a.en && a.ja ? ' · ' + a.en : '')), { type: 'button', title: nm + ' 검색' }); b.addEventListener('click', () => find(nm)); row.append(b); });
       out.push(row); }
@@ -268,6 +273,25 @@ function metaBox(c) {
     if (r.sample && /^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) {   // v24.6: FC2 공식 샘플 영상 (사이트가 주는 맛보기)
       const b = Object.assign(el('button', 'secondary', '▶ 공식 샘플 영상'), { type: 'button' }), row = el('div', 'pvm-info-row'); row.append(b);
       b.addEventListener('click', () => { const v = Object.assign(document.createElement('video'), { src: r.sample, controls: true, autoplay: true, playsInline: true, className: 'pvm-info-sample' }); v.style.width = '100%'; row.replaceChildren(v); });
+      out.push(row); }
+    if (r.seller && SRV97 && /^https:\/\/adult\.contents\.fc2\.com\/users\/[\w.-]+\/$/.test(r.seller)) {   // v25.2: 👤 FC2 판매자의 다른 작품 (서버 9.7+)
+      const b = Object.assign(el('button', 'secondary', `👤 ${r.maker || '판매자'} 다른 작품`), { type: 'button' }), row = el('div', 'pvm-info-row'); row.append(b);
+      b.addEventListener('click', () => {
+        b.disabled = true; b.textContent = '👤 불러오는 중…';
+        fetch('/fc2seller?u=' + encodeURIComponent(r.seller)).then(x => x.json()).then(d => {
+          if (!d.ok || !d.items.length) { b.textContent = '👤 다른 작품을 못 찾았어요'; return; }
+          const grid = el('div', 'pvm-seller');
+          for (const it of d.items.filter(x => x.code !== r.code)) {
+            const a = Object.assign(el('button', 'pvm-seller-it'), { type: 'button', title: it.code + ' 찾기' });
+            const im = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', src: it.thumb });
+            im.addEventListener('error', () => { if (!im.dataset.p) { im.dataset.p = 1; im.src = '/img?u=' + encodeURIComponent(it.thumb); } else im.remove(); });
+            a.append(im, el('span', '', (it.dur ? it.dur + ' · ' : '') + it.title));
+            a.addEventListener('click', () => find(it.code));
+            grid.append(a);
+          }
+          row.replaceChildren(el('div', 'pvm-info-sub', `👤 ${r.maker || '판매자'}의 새 작품 — 누르면 그 번호로 찾아요`), grid);
+        }).catch(() => { b.textContent = '👤 불러오기 실패'; b.disabled = false; });
+      });
       out.push(row); }
     box.replaceChildren(...out); box.hidden = false;
   };
@@ -505,7 +529,8 @@ function renderPreview0() {
     if (RES_OK && moments.length) { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'tv-open mom', textContent: `⭐ 명장면 ${moments.length}개 이어보기` }); b.addEventListener('click', () => openMoments()); box.replaceChildren(b); }
     else box.replaceChildren();
     pvSig = ''; return; }
-  const { cards: allCards0, nSites, hidden, notJp, codeMiss } = previewData();
+  const { cards: allCards0, nSites, hidden, hidBy = {}, notJp, codeMiss } = previewData();
+  const hidWhy = () => [hidBy.sample ? `맛보기 ${hidBy.sample}` : '', hidBy.dur ? `⏱ 길이 ${hidBy.dur}` : '', hidBy.mark ? `🔓 표시 없음 ${hidBy.mark}` : '', hidBy.fc2 ? `FC2 아님 ${hidBy.fc2}` : ''].filter(Boolean).join(' · ');   // v25.2
   // v19.6: ▶ 내 플레이어만 — 우리 플레이어로 바로 트는 영상만 (같은 영상이 다른 사이트에도 있으면 그쪽 주소로 바꿔서 살림)
   const ownN = allCards0.filter(c => ownPlayable(c.href) || (c.alts || []).some(a => ownPlayable(a.href))).length;
   const allCards = !pvOwnOnly ? allCards0 : allCards0.map(c => {
@@ -523,7 +548,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvSetOpen, resAuto, resHide, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -549,6 +574,11 @@ function renderPreview0() {
   const st = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvSetOpen ? ' on' : ''), textContent: pvSetOpen ? '설정 닫기' : '설정' });
   st.addEventListener('click', () => { pvSetOpen = !pvSetOpen; store.set('ms.pvSetOpen', pvSetOpen); pvSig = ''; renderPreview(); });
   head.append(tg, st);
+  if ($('nomo').checked && !kwWords().some(w => NOMO_WORDS.includes(w))) {   // v25.2: 노모가 앞 검색에서 켜진 채 남아 있으면 알려 줌 (누르면 끔)
+    const nb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set on', textContent: '🔓 노모 켜짐 · 끄기', title: '앞에서 켠 노모가 아직 켜져 있어요. 누르면 끄고 다시 찾아요' });
+    nb.addEventListener('click', () => { setNomo(false); convert(); doSearch(); });
+    head.append(nb);
+  }
   if (fc2Kw()) {   // v25.1: 🎞 FC2만 — 검색어에 fc2가 있을 때 바로 보이는 자리 (보기 모드 · 끄면 그대로)
     const fb = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-set' + (pvFc2Only ? ' on' : ''), textContent: pvFc2Only ? '✓ 🎞 FC2만' : '🎞 FC2만', title: '제목·주소에 FC2가 있는 영상만 보기' });
     fb.addEventListener('click', () => { pvFc2Only = !pvFc2Only; store.set('ms.pvFc2Only', pvFc2Only); pvSig = ''; renderPreview(); });
@@ -584,7 +614,7 @@ function renderPreview0() {
       b.addEventListener('click', () => { pvMin = steps[(steps.indexOf(pvMin) + 1) % steps.length]; store.set('ms.pvMin', pvMin); pvSig = ''; renderPreview(); });
       return b;
     })(),
-    Object.assign(document.createElement('span'), { className: 'pv-hid', textContent: hidden ? `${hidden}개 숨김 (${[pvMin ? `예고편·샘플·${pvMin}분 미만` : '', +curFilter().dur ? '⏱ 길이 필터' : ''].filter(Boolean).join(' · ')})` : '' }),
+    Object.assign(document.createElement('span'), { className: 'pv-hid', textContent: hidden ? `${hidden}개 숨김 (${hidWhy()})` : '' }),
     (() => {
       const n = hidF;
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-ban', textContent: n ? `거른 제목 ${n}개${hiddenKinds() ? ` (${hiddenKinds()})` : ''} · 목록` : '거르는 말 목록', title: '어떤 종류로 숨겼는지만 보여줘요 (제목·링크는 안 보여줌)' });
@@ -650,7 +680,7 @@ function renderPreview0() {
   if (dropBtn) dropBtn.addEventListener('click', () => { pvJpDrop++; pvJpAlt = [...new Set([...pvJpAlt, dq.q])]; dropBtn.disabled = true; checkResults(); });       // 재생 창의 이전/다음 순서
   const summary = Object.assign(document.createElement('button'), { type: 'button', className: 'pv-summary', textContent: [
     pvOwnOnly ? '▶ 내 플레이어만' : '', pvMin ? `맛보기 ${pvMin}분↓ 제외` : '', +curFilter().dur ? '⏱ 길이 필터' : '', pvHideSeen ? '본 영상 숨김' : '', !pvInline ? '앱 재생 끔' : '', pvBlur ? '흐리게' : '',
-    hidden ? `${hidden}개 숨김` : '', jpHid ? `🇯🇵 일본 모자이크 ${jpHid}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
+    hidden ? `${hidden}개 숨김 (${hidWhy()})` : '', jpHid ? `🇯🇵 일본 모자이크 ${jpHid}개 숨김` : '', decensorHid ? `모자이크 제거 표시 없는 ${decensorHid}개 뺌` : '', codeMiss ? `다른 품번 ${codeMiss}개 뺌` : '', pvJp && notJp ? `일본 아닌 ${notJp}개 뺌` : '', pvCn && notJp ? `중화권 아닌 ${notJp}개 뺌` : '', pvSea && notJp ? `${MREG[pvSeaR].label} 아닌 ${notJp}개 뺌` : '', pvJp && pvJpAlt.length && pvJpAltKey === $('english').value.trim() ? `넓혀 찾음: ${pvJpAlt.join(' / ')}` : '', hidF ? `거른 제목 ${hidF}${hiddenKinds() ? ` (${hiddenKinds()})` : ''}` : ''].filter(Boolean).join(' · ') || '기본 설정' });
   summary.addEventListener('click', () => { pvSetOpen = true; store.set('ms.pvSetOpen', true); pvSig = ''; renderPreview(); });
   const zero = zeroPreviewSites();
   const zrow = zero.length ? Object.assign(document.createElement('div'), { className: 'pv-zero',
@@ -703,7 +733,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

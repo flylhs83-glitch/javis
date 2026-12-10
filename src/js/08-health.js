@@ -229,6 +229,26 @@ const blockedHosts = {};
 const BLOCK_MS = 30 * 60 * 1000;
 const hostOf = u => { try { return new URL(u).hostname; } catch { return ''; } };
 const isBlockedNow = u => { const t = blockedHosts[hostOf(u)]; return !!t && Date.now() - t < BLOCK_MS; };
+// v25.2: 📊 사이트 품질 기억 — 검색할 때마다 '결과가 나왔나 · 움직이는 미리보기가 있나'를 사이트별로 기억 (최근 것일수록 크게)
+//   미리보기에서 사이트를 번갈아 섞는 순서에만 씀: 늘 0개·미리보기 없는 사이트는 뒤로 (빼지 않음 · 이 폰에만 저장)
+let siteRec = store.get('ms.siteRec', {}), _sqKey = '';
+function recordSiteQuality() {
+  if (trendActive() || regionOn()) return;
+  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+  const key = query + '|' + ja + '|' + nomo; if (key === _sqKey) return; _sqKey = key;   // 같은 검색을 다시 확인해도 한 번만 셈
+  let n = 0;
+  for (const s of ALL_SITES) {
+    if (!s.search) continue;
+    const info = resInfo[siteHref(s, query, ja, nomo)];
+    if (!info || (info.st !== 'yes' && info.st !== 'no')) continue;   // 확인 못 한 곳('?')은 기록 안 함
+    const its = info.items || [], hit = info.st === 'yes' && its.length ? 1 : 0, pv = its.length ? its.filter(x => x.pv).length / its.length : 0;
+    const r = siteRec[s.name] || { h: 0.5, p: 0.5, n: 0 };
+    siteRec[s.name] = { h: +(r.h * 0.8 + hit * 0.2).toFixed(3), p: hit ? +(r.p * 0.8 + pv * 0.2).toFixed(3) : r.p, n: Math.min(99, r.n + 1) }; n++;
+  }
+  if (n) store.set('ms.siteRec', siteRec);
+}
+const siteQuality = name => { const r = siteRec[name]; return !r || r.n < 3 ? 0.5 : r.h * 0.6 + r.p * 0.4; };
+
 async function checkResults() {
   const query = $('english').value.trim();
   if ((!query && !koOnly()) || !RES_OK) return;
@@ -295,6 +315,7 @@ async function checkResults() {
     };
     await Promise.all(Array.from({ length: 12 }, w2));
   }
+  if (run === resRun) recordSiteQuality();
   if (run === resRun) { seqKey = ''; renderSeqBar(); saveFavSnap(); document.querySelectorAll('.section.open').forEach(sortByRes); }
   if (run === resRun) { const ut = uncTargets();
     if (ut.length && ut.every(([, u]) => (resInfo[u] || {}).st === 'unk')) { uncBlocked = true; pvSig = ''; renderPreview(); } }

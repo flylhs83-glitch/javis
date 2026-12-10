@@ -344,6 +344,7 @@ function convert(live = false) {
   $('english').value = partsToEnglish();
   renderChips();
   showStatus(r.unknown, r.fixed, r.skipped, r.combined);
+  lastUnknown = live ? [] : r.unknown;
   render();
   renderRelated();
   updateFavBtn();
@@ -367,7 +368,30 @@ function openSection(id, open) {
 }
 
 /* ───────── 내 사전 UI ───────── */
+// v25.2: 📝 자주 빠진 말 — 검색할 때 사전에 없어서 빠진 말을 모아 둠 (누르면 바로 사전에 추가 · 이 폰에만 저장)
+let lastUnknown = [];
+let unkLog = store.get('ms.unkLog', {});
+function logUnknown(ws) {
+  if (!ws || !ws.length) return;
+  for (const w of ws) unkLog[w] = (unkLog[w] || 0) + 1;
+  const keys = Object.keys(unkLog); if (keys.length > 60) for (const k of keys.sort((a, b) => unkLog[a] - unkLog[b]).slice(0, keys.length - 60)) delete unkLog[k];
+  store.set('ms.unkLog', unkLog);
+  const box = $('unkLog'); if (box && box.offsetParent) renderUnkLog();   // 닫혀 있으면 안 그림 (내 사전 열 때 그림)
+}
+function renderUnkLog() {
+  const box = $('unkLog'); if (!box) return;
+  for (const w of Object.keys(unkLog)) if (!translate(w).unknown.length) delete unkLog[w];   // 이미 사전에 들어간 말은 뺌
+  const ws = Object.entries(unkLog).sort((a, b) => b[1] - a[1]).slice(0, 30);
+  if (!ws.length) { box.replaceChildren(); return; }
+  const btns = ws.map(([w, n]) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'unknown-btn', textContent: `+ ${w}${n > 1 ? ` (${n})` : ''}`, title: '눌러서 사전에 추가' }); b.addEventListener('click', () => openQuickAdd(w)); return b; });
+  const clr = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '목록 비우기' });
+  clr.addEventListener('click', () => { unkLog = {}; store.set('ms.unkLog', unkLog); renderUnkLog(); });
+  box.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: '📝 자주 빠진 말 — 검색할 때 사전에 없어서 빠진 말이에요. 누르면 바로 추가할 수 있어요.' }), ...btns, clr);
+}
+
+{ const d = $('unkLog') && $('unkLog').closest('details'); if (d) d.addEventListener('toggle', () => { if (d.open) renderUnkLog(); }); }
 function renderUserDict() {
+  renderUnkLog();
   $('userDictList').replaceChildren(...Object.entries(userDict).map(([ko, en]) => {
     const li = document.createElement('li');
     const span = document.createElement('span');
@@ -549,6 +573,7 @@ function renderRimg(r) {
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
 function doSearch() {
   clearTimeout(liveTimer); convert();
+  logUnknown(lastUnknown);
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
   recordHistory();

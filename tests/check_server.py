@@ -257,6 +257,15 @@ finally:
     S.meta_of = _mo
 eq('▶ FC2 공식 샘플을 우리 플레이어로 (거른 건 안 줌)', vs, [{'st': 'ok', 'kind': 'mp4', 'src': 'https://video29.fc2.com/a.mp4'}, {'st': 'no'}])
 eq('流出은 다른 사이트 거르기에 안 씀', bool(S.HIDE_TITLE.search('素人 流出')), False)
+# 9.7: 👤 FC2 판매자 따라가기 — 판매자 새 작품 목록 · 원래 거르는 말 적용 · 판매자 주소만 허용
+_card = lambda n, t, d: f'<div class="c-cntCard-110-f_thumb"><a href="/article_search.php?id={n}"data-counter="x" title="{t}"class="l"><img src="//contents-thumbnail2.fc2.com/w360/a{n}.jpg"><span class="c-cntCard-110-f_thumb_num">{d}</span></a></div>'
+_sp = _card('1111111', '作品A', '12:34') + _card('2222222', '盗撮 作品', '1:00') + _card('3333333', '作品C', '45:00') + _card('1111111', '作品A', '12:34')
+_g3 = S._fc2_get; S._fc2_get = lambda u: (200, _sp, u)
+try:
+    S._seller_cache.clear(); sl = S.fc2_seller('https://adult.contents.fc2.com/users/abc/'); slbad = S.fc2_seller('https://evil.example/users/abc/')
+finally:
+    S._fc2_get = _g3
+eq('👤 FC2 판매자 다른 작품 (거른 것 빼고 · 중복 없이)', ([(x['code'], x['dur'], x['thumb']) for x in sl["items"]], slbad), ([('FC2-PPV-1111111', '12:34', 'https://contents-thumbnail2.fc2.com/w360/a1111111.jpg'), ('FC2-PPV-3333333', '45:00', 'https://contents-thumbnail2.fc2.com/w360/a3333333.jpg')], {'ok': False, 'why': 'bad'}))
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',
       'https://www.pornhub.com/view_video.php?viewkey=1': '<span class="usernameWrapper"> <a href="/channels/oops-family" data-x="1">Oops Family</a>',

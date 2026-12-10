@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.6'
+SERVER_VERSION = '9.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -326,7 +326,7 @@ def fill_durations(html_text, items):
 HIDE_TITLE = re.compile(
     # 미성년 (영어·일본어·중국어·태국어·베트남어)
     r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
-    r'|ロリ|児童|未成年|幼女|萝莉|蘿莉|初中|國中|高中生|小学|小學'
+    r'|(?<!ゴス)ロリ|児童|未成年|幼女|萝莉|蘿莉|初中(?!出)|國中|高中生|小学|小學'
     r'|มัธยม|ม\.ต้น|ม\.ปลาย|ประถม|เด็กนักเรียน|นักเรียนหญิง'
     r'|học sinh|cấp 2|cấp 3|trẻ em|ấu dâm'
     # 몰카: 언어마다 1개
@@ -1263,10 +1263,11 @@ def meta_fc2(num):
         a, b, c = int(dur.group(1)), int(dur.group(2)), dur.group(3)
         mins = a * 60 + b if c else a + (1 if b >= 30 else 0)
     seller = re.search(r'data-pdp-seller-profile-link[^>]*>.*?<h4><a [^>]*>([^<]+)</a>', page, re.S)
+    seller_u = re.search(r'<h4><a href="(https://adult\.contents\.fc2\.com/users/[\w.-]+/)"[^>]*data-pdp-seller-profile-link', page)
     cover = re.search(r'<meta property="og:image" content="(https://[^"]+)"', page)
     out = {'ok': True, 'code': 'FC2-PPV-' + num, 'title': title, 'date': '-'.join(date.groups()) if date else '', 'mins': mins,
            'maker': H.unescape(seller.group(1)).strip() if seller else '', 'label': '', 'series': '', 'director': '', 'acts': [], 'tags': tags,
-           'cover': cover.group(1) if cover else '', 'src': 'fc2'}
+           'cover': cover.group(1) if cover else '', 'src': 'fc2', 'seller': seller_u.group(1) if seller_u else ''}
     try:   # 공식 샘플 영상 (사이트 재생기가 쓰는 주소)
         st, body, _ = _fc2_get(f'{_FC2}/api/v2/videos/{num}/sample')
         sp = json.loads(body).get('path') if st == 200 else ''
@@ -1274,6 +1275,47 @@ def meta_fc2(num):
             out['sample'] = sp
     except (ValueError, AttributeError):
         pass
+    return out
+
+
+
+# 9.7: 👤 FC2 판매자 따라가기 — 판매자의 새 작품 목록 (공식 마켓 · 로그인 없이 열림) · 거르기는 품번 정보와 같음 (원래 거르는 말)
+_FC2_SELLER = re.compile(r'^https://adult\.contents\.fc2\.com/users/[\w.-]+/$')
+_FC2_CARD = re.compile(r'<a href="/article_search\.php\?id=(\d{5,8})"[^>]*?title="([^"]*)"[^>]*>\s*<img src="([^"]+)"')
+_FC2_DUR = re.compile(r'_thumb_num">([\d:]+)<')
+_seller_cache = {}
+
+
+def fc2_seller(u):
+    if not _FC2_SELLER.match(u or ''):
+        return {'ok': False, 'why': 'bad'}
+    c = _seller_cache.get(u)
+    if c and time.time() - c[0] < 3600:
+        return c[1]
+    items, seen = [], set()
+    try:
+        for _ in range(3):   # 첫 접속은 로그인 화면으로 돌릴 때가 있음 (품번 정보와 같음)
+            st, page, fu = _fc2_get(u + 'articles?sort=date&order=desc')
+            if '/users/' in fu:
+                break
+        for m in _FC2_CARD.finditer(page):
+            num, title = m.group(1), H.unescape(m.group(2)).strip()
+            if num in seen or HIDE_TITLE.search(title) or KO_SKIP_MINOR.search(title):
+                continue
+            seen.add(num)
+            th = m.group(3); th = ('https:' + th) if th.startswith('//') else th
+            nx = page.find('/article_search.php?id=', m.end())   # 다음 카드 앞까지만 (길이 없는 카드에 옆 카드 길이가 붙지 않게)
+            d = _FC2_DUR.search(page, m.end(), min(nx if nx > 0 else len(page), m.end() + 4000))
+            _thumbs[th] = u
+            items.append({'code': 'FC2-PPV-' + num, 'title': title, 'thumb': th, 'dur': d.group(1) if d else ''})
+            if len(items) >= 30:
+                break
+    except (OSError, ValueError):
+        return {'ok': False, 'why': 'err'}
+    out = {'ok': bool(items), 'items': items}
+    _seller_cache[u] = (time.time(), out)
+    if len(_seller_cache) > 200:
+        _seller_cache.clear()
     return out
 
 
@@ -2554,6 +2596,8 @@ class Handler(SimpleHTTPRequestHandler):
             except Exception:
                 res = {'ok': False, 'why': 'err'}
             return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
+        if p.path == '/fc2seller':   # 9.7: 👤 FC2 판매자의 다른 작품
+            return self.send_bytes('application/json', json.dumps(fc2_seller((urllib.parse.parse_qs(p.query).get('u') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/meta':   # 8.2: 🎞 품번 정보
             return self.send_bytes('application/json', json.dumps(meta_of((urllib.parse.parse_qs(p.query).get('c') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
