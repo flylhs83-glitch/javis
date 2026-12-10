@@ -140,6 +140,11 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
         const v = document.querySelector('#pvModal video.pvm-info-sample'), h = (document.querySelector('#pvModal .pvm-info-h') || {}).textContent;
         pvList = keep; openPvModal(0); return { h, v: v && v.getAttribute('src') }; }, fake);
       check('🎞 FC2 품번 정보 · 공식 샘플 영상', /FC2-PPV-1234567.*2026-01-06/.test(r.h || '') && r.v === 'https://video29.fc2.com/up/a.mp4', JSON.stringify(r)); }
+    // v24.7: 🎞 FC2 번호 검색 → 미리보기에 공식 샘플 카드 (표지·샘플 영상)
+    { const r = await p.evaluate(async () => { _metaGot.delete('FC2-PPV-1234567'); fc2Cards('fc2-ppv-1234567');
+        for (let i = 0; i < 30 && !_metaGot.has('FC2-PPV-1234567'); i++) await new Promise(ok => setTimeout(ok, 100));
+        const c = fc2Cards('fc2-ppv-1234567')[0] || {}; return { href: c.href, pv: c.pv, site: c.site, none: fc2Cards('ssis-001').length }; });
+      check('🎞 FC2 미리보기 카드', r.href === 'https://adult.contents.fc2.com/article/1234567/' && r.pv === 'https://video29.fc2.com/up/a.mp4' && r.site === 'FC2' && r.none === 0, JSON.stringify(r)); }
     // v23.3: 📺 업로더 구독 — 재생 창 버튼 → 구독 목록 · 📺 구독 모아 보기에 그 업로더 목록 주소
     { const r = await p.evaluate(async () => { const keep = chanSubs; chanSubs = [];
         let b = null; for (let i = 0; i < 30 && !(b = [...document.querySelectorAll('#pvModal .pvm-extra button')].find(x => /Uploader 구독/.test(x.textContent))); i++) await new Promise(ok => setTimeout(ok, 100));

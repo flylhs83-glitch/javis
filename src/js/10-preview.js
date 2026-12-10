@@ -333,7 +333,7 @@ function previewData() {
         cards.length = 0; cards.push(...ok);
       }
       // v22.4: MissAV는 Cloudflare라 서버가 목록을 못 읽음 → MissAV 미리보기 서버(표지)로 그 품번이 있는지 확인해서 카드 (v22.5: 무수정 유출판·영어 자막판까지)
-      { const add = codesNow.flatMap(missavCards).filter(m => !cards.some(c => c.href === m.href));
+      { const add = [...codesNow.flatMap(fc2Cards), ...codesNow.flatMap(missavCards)].filter(m => !cards.some(c => c.href === m.href));   // v24.7: FC2 공식 샘플 카드
         if (add.length) { cards.unshift(...add); codeMiss = Math.max(0, codeMiss - add.length); } }
     }
   }
@@ -440,6 +440,19 @@ function missavCards(code) {
   }
   if ($('nomo').checked || $('leakOn').checked) out.sort((x, y) => (y.msv === '-uncensored-leak') - (x.msv === '-uncensored-leak'));   // 노모·유출 켜면 무수정판 먼저
   return out;
+}
+// v24.7: 🎞 FC2 — 공식 마켓 정보(서버 9.2+)의 표지·공식 샘플 영상으로 미리보기 카드 (거르는 말에 걸리면 서버가 안 줌)
+const _fc2Wait = new Set();
+function fc2Cards(code) {
+  if (!/^fc2-ppv-\d{5,8}$/i.test(code) || !SRV82) return [];
+  const k = code.toUpperCase(), r = _metaGot.get(k);
+  if (!r) {
+    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && y.ok) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
+    return [];
+  }
+  if (!r.ok || !r.sample || !/^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) return [];
+  return [{ href: 'https://adult.contents.fc2.com/article/' + k.replace(/^FC2-PPV-/, '') + '/', title: [k, r.title, '· FC2 공식 샘플'].filter(Boolean).join(' '),
+    site: 'FC2', label: 'FC2 공식 샘플', sites: ['FC2'], alts: [], pv: r.sample, thumb: /^https:\/\//.test(r.cover || '') ? r.cover : '', dur: r.mins ? r.mins + ':00' : '' }];
 }
 function javFill(c) {
   if (c.pv && c.thumb) return c;

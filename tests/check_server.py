@@ -250,6 +250,12 @@ finally:
     S._fc2_get = _g2; S._meta_cache.clear()
 eq('🎞 FC2 품번 정보 · 流出은 FC2에서만 거름', [f2[0] and (f2[0].get('code'), f2[0].get('title'), f2[0].get('date'), f2[0].get('mins'), f2[0].get('maker'), f2[0].get('tags'), f2[0].get('sample'))] + [(m.get('ok'), m.get('why')) for m in f2[1:]],
    [('FC2-PPV-1234567', 'テスト作品', '2026-01-06', 17, 'GS', ['巨乳'], 'https://video29.fc2.com/up/a/b.mp4?mid=1'), (False, 'hidden'), (False, 'hidden'), (False, 'none')])
+_mo = S.meta_of; S.meta_of = lambda c: {'ok': True, 'sample': 'https://video29.fc2.com/a.mp4'} if c == 'fc2-ppv-1234567' else {'ok': False, 'why': 'hidden'}
+try:
+    vs = [S.video_src('https://adult.contents.fc2.com/article/1234567/'), S.video_src('https://adult.contents.fc2.com/article/1234568/')]
+finally:
+    S.meta_of = _mo
+eq('▶ FC2 공식 샘플을 우리 플레이어로 (거른 건 안 줌)', vs, [{'st': 'ok', 'kind': 'mp4', 'src': 'https://video29.fc2.com/a.mp4'}, {'st': 'no'}])
 eq('流出은 다른 사이트 거르기에 안 씀', bool(S.HIDE_TITLE.search('素人 流出')), False)
 # 8.2: 📺 업로더 구독 — 영상 페이지에서 올린 사람 · XVideos 업로더 목록(JSON)
 CH = {'https://www.xvideos.com/video.ab1/x': '<li class="main-uploader"><a href="/naughty-1" class="btn"><span class="name"><span class="icon"></span> Naughty One</span></a>',

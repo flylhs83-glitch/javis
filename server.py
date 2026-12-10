@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '9.2'
+SERVER_VERSION = '9.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2248,6 +2248,10 @@ _src_cache = OrderedDict()
 
 def video_src(url):
     host = (urlsplit(url).hostname or '').lower()
+    f2 = re.fullmatch(r'https://adult\.contents\.fc2\.com/article/(\d{5,8})/?', url.split('?')[0])
+    if f2:   # 9.3: FC2 — 공식 샘플 영상 (품번 정보와 같은 거르기를 거친 것만)
+        m = meta_of('fc2-ppv-' + f2.group(1))
+        return {'st': 'ok', 'kind': 'mp4', 'src': m['sample']} if m.get('ok') and m.get('sample') else {'st': 'no'}
     rules = next((r for hre, r in SRC_RULES if hre.search(host)), None)
     if not rules or not host_ok(url):
         return {'st': 'no'}
