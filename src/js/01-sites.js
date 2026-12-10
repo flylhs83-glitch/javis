@@ -230,6 +230,7 @@ const SITES = {
     { name: 'MyLust',     mirrors: ['https://mylust.com'],        search: '{base}/search/?q={q}' },
     { name: 'InXXX',      mirrors: ['https://www.inxxx.com'],     search: '{base}/s/{q}/' },
     { name: 'PornGem',    mirrors: ['https://www.porngem.com'],   search: '{base}/search/{q}/' },   // 26.4: 맨 앞 8개는 검색어와 상관없는 고정 카드
+    { name: 'PornTop',    mirrors: ['https://porntop.com'],       search: '{base}/videos.php?q={q}' },
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -256,7 +257,7 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'CrocoTube': '일반 사이트 · 미리보기 · 길이 · 짧은 검색어에 강함', 'MyLust': '아마추어·홈메이드 많음 · 미리보기 · 길이', 'InXXX': '결과 많음 · 미리보기 · 길이', 'PornGem': '일반 사이트 · 미리보기', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'CrocoTube': '일반 사이트 · 미리보기 · 길이 · 짧은 검색어에 강함', 'MyLust': '아마추어·홈메이드 많음 · 미리보기 · 길이', 'InXXX': '결과 많음 · 미리보기 · 길이', 'PornGem': '일반 사이트 · 미리보기', 'PornTop': '일반 사이트 · 미리보기 · 길이 · 일본어·중국어 검색 됨', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
   'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
   'SxyPrn': '최신 업로드 빠름', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
