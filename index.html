@@ -3393,7 +3393,19 @@ const WORD_ROWS = [
 ["건마","massage parlor|massage","メンズエステ","按摩店","ร้านนวด","tiệm massage"],
 ["1인샵","massage parlor|private massage","メンズエステ","按摩店","ร้านนวด","tiệm massage"],
 ["마사지녀","masseuse","マッサージ嬢","按摩女","หมอนวด","gái massage"],
-["발마사지","foot massage","足つぼ","足疗","นวดเท้า","massage chân"]
+["발마사지","foot massage","足つぼ","足疗","นวดเท้า","massage chân"],
+["북창동","hostess club show|hostess club","キャバクラ","夜总会表演","โชว์คาราโอเกะ","show karaoke"],
+["북창동식","hostess club show|hostess club","キャバクラ","夜总会表演","โชว์คาราโอเกะ","show karaoke"],
+["하드룸","hostess club|hostess","セクキャバ","夜总会","คาราโอเกะ","câu lạc bộ tiếp viên"],
+["하드풀","hostess club|hostess","セクキャバ","夜总会","คาราโอเกะ","câu lạc bộ tiếp viên"],
+["테이블쇼","table dance|lapdance","テーブルダンス","桌上舞","เต้นบนโต๊ะ","nhảy trên bàn"],
+["룸쇼","table dance|private show","テーブルダンス","包厢表演","โชว์ในห้อง","show trong phòng"],
+["테이블댄스","table dance|lapdance","テーブルダンス","桌上舞","เต้นบนโต๊ะ","nhảy trên bàn"],
+["ktv쇼","ktv show|karaoke strip","カラオケ ストリップ","KTV表演","โชว์คาราโอเกะ","show karaoke"],
+["노래방쇼","karaoke strip|ktv show","カラオケ ストリップ","KTV表演","โชว์คาราโอเกะ","show karaoke"],
+["초이스","girl selection|choose girl","指名","选妃","เลือกสาว","chọn gái"],
+["키스방","kiss room|kissing","セクキャバ","亲吻房","ห้องจูบ","phòng hôn"],
+["립카페","kiss room|kissing","セクキャバ","亲吻房","ห้องจูบ","phòng hôn"]
 ];
 /* ───────── 기본 사전 (값이 배열이면 동의어, 첫 번째가 기본) ─────────
    v18.7: 사전은 src/words.tsv 한 표에 있음 (한 줄 = 한국어 · 영어 · 일본어 · 중국어 · 태국어 · 베트남어)
@@ -3420,7 +3432,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.9', APP_DATE = '2026-12-11';
+const APP_VERSION = '28.0', APP_DATE = '2026-12-11';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
