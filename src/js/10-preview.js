@@ -742,6 +742,9 @@ document.addEventListener('pointerdown', e => {
   let th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
   if (!th || !th.dataset.pv || e.button > 0) return;
   _lpAt = [e.clientX, e.clientY]; _lpDown = Date.now();
+  // v27.5: 폰 브라우저(삼성 인터넷 등)는 링크를 꾹 누르면 자기 메뉴(링크 복사·저장)를 띄우고 누르기를 끊음 → 누르는 동안만 링크 표시를 떼어 둠
+  const a = th.closest('a.pv-card');
+  if (a && a.hasAttribute('href')) { _lpA = a; a.dataset.lpHref = a.getAttribute('href'); a.removeAttribute('href'); }
   const pv = th.dataset.pv;
   _lpT = setTimeout(() => {
     _lpDone = Date.now();
@@ -753,7 +756,9 @@ document.addEventListener('pointerdown', e => {
     try { navigator.vibrate && navigator.vibrate(15); } catch {}
   }, PV_HOLD_MS);
 }, { passive: true });
-const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; };
+let _lpA = null;
+const _lpRestore = () => { if (_lpA && _lpA.dataset.lpHref != null) { _lpA.setAttribute('href', _lpA.dataset.lpHref); delete _lpA.dataset.lpHref; } _lpA = null; };
+const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; _lpRestore(); };
 document.addEventListener('pointerup', _lpCancel, { passive: true });
 document.addEventListener('pointercancel', _lpCancel, { passive: true });
 document.addEventListener('pointermove', e => { if (_lpAt && Math.hypot(e.clientX - _lpAt[0], e.clientY - _lpAt[1]) > 12) _lpCancel(); }, { passive: true });
