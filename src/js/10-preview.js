@@ -680,7 +680,7 @@ let pvList = [];          // 지금 화면에 보이는 카드 순서 (이전/�
 let pvListMain = null;    // v22.0: 검색 결과에서 만든 목록일 때만 (끝에서 ▶ → 다음 쪽 불러오기)
 let pvNow = -1;
 /* ───────── 🎞 움직이는 미리보기 (v12.0) ─────────
-   사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 줄(v22.9) 또는 꾹 누른 카드만 소리 없이 반복 재생 */
+   사이트가 주는 짧은 미리보기 영상 — 저절로: 화면에 보이는 카드 최대 6개(v27.6) · 또는 꾹 누른 카드만 소리 없이 반복 재생 */
 // v22.7: YouPorn·RedTube·Tube8 미리보기는 그 사이트에서 온 요청(Referer)이어야 줌 (아니면 410) → 우리 서버 중계로 (서버 5.0부터 있는 기능)
 //   v22.7(서버 7.9): Pornhub ew.phncdn(410·404)·XGroovy 미리보기(403)도 같은 문제
 const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.)rdtcdn\.com$/i, 'https://www.redtube.com/'], [/(?:^|\.)t8cdn\.com$/i, 'https://www.tube8.com/'],
@@ -702,37 +702,53 @@ function stopMotion(keep) {
     th.classList.remove('pv-moving'); _mNow.delete(th);
   }
 }
-function playMotion(ths) {
+function playMotion(ths, stagger = 0) {
   ths = [].concat(ths).filter(th => th && th.isConnected && th.dataset.pv);
   stopMotion(ths);
   if (!pvMotion) return;
+  let n = 0;
   for (const th of ths) {
     if (_mNow.has(th)) continue;
-    const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
-    v.src = pvSrc(th.dataset.pv);
-    th.appendChild(v); th.classList.add('pv-moving'); _mNow.add(th);
-    v.play().catch(() => {});
+    _mNow.add(th);
+    // v27.6: 저절로 여러 개 켤 때는 0.15초씩 나눠서 시작 (한꺼번에 받고 풀면 폰이 버벅임)
+    const start = () => {
+      if (!_mNow.has(th) || !th.isConnected || th.querySelector('video.pv-motion')) return;
+      const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', disableRemotePlayback: true });
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
+      v.src = pvSrc(th.dataset.pv);
+      th.appendChild(v); th.classList.add('pv-moving');
+      v.play().catch(() => {});
+    };
+    if (stagger && n) setTimeout(start, stagger * n); else start();
+    n++;
   }
 }
+// v27.6: 저절로 = 화면에 보이는 카드 전부 (가운데에 가까운 순 · 최대 PV_AUTO_MAX개 · 데이터 절약 모드면 2개)
+//   스크롤이 멈추고 0.5초 뒤에만 고름 → 내리는 동안엔 새로 안 켜서 버벅이지 않음 · 화면 밖으로 나간 카드는 바로 멈춤
+const PV_AUTO_MAX = 6;
+let _mLastScroll = 0;
+function autoMotionSoon() { clearTimeout(_mTimer); _mTimer = setTimeout(autoMotionPick, 500); }
+function autoMotionPick() {
+  if (pvHold || !pvMotion || document.hidden) return;
+  if (Date.now() - _mLastScroll < 450) return autoMotionSoon();
+  const max = (navigator.connection && navigator.connection.saveData) ? 2 : PV_AUTO_MAX, mid = innerHeight / 2;
+  const vis = [..._mVis.keys()].filter(th => th.isConnected || (_mVis.delete(th), false))
+    .map(th => { const r = th.getBoundingClientRect(); return [th, Math.abs(r.top + r.height / 2 - mid)]; })
+    .sort((a, b) => a[1] - b[1]).slice(0, max).map(x => x[0]);
+  if (vis.length) playMotion(vis, 150); else stopMotion();
+}
+addEventListener('scroll', () => { _mLastScroll = Date.now(); if (_mIO && !pvHold) autoMotionSoon(); }, { passive: true });
 function motionIO() {
   if (_mIO) return _mIO;
   _mIO = new IntersectionObserver(es => {
     for (const e of es) {
-      if (e.isIntersecting && e.intersectionRatio >= 0.7) _mVis.set(e.target, 1); else _mVis.delete(e.target);
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) _mVis.set(e.target, 1); else _mVis.delete(e.target);
       if (!e.isIntersecting && _mNow.has(e.target)) stopMotion([..._mNow].filter(t => t !== e.target));   // 화면 밖으로 나가면 멈춤
     }
     if (pvHold) return;   // 👆 꾹 누르기 모드: 저절로 틀지 않음
-    clearTimeout(_mTimer);
-    _mTimer = setTimeout(() => {   // 화면 가운데에 가장 가까운 줄 (그 줄 카드 전부)
-      const mid = innerHeight / 2; let bt = null, bd = 1e9;
-      const vis = [..._mVis.keys()].filter(th => th.isConnected || (_mVis.delete(th), false));
-      for (const th of vis) { const r = th.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; bt = r.top; } }
-      const row = bt === null ? [] : vis.filter(th => Math.abs(th.getBoundingClientRect().top - bt) < 12);
-      if (row.length) playMotion(row); else stopMotion();
-    }, 450);
-  }, { threshold: [0, 0.7, 1] });
+    autoMotionSoon();
+  }, { threshold: [0, 0.6, 1] });
   return _mIO;
 }
 // v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
@@ -881,3 +897,4 @@ function renderRecent() {
     return a;
   }));
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && _mIO && !pvHold) autoMotionSoon(); });   // v27.6: 다른 앱 갔다 오면 다시 움직임

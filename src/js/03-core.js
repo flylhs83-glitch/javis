@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.5', APP_DATE = '2026-12-10';
+const APP_VERSION = '27.6', APP_DATE = '2026-12-10';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -28,7 +28,7 @@ let pvJpAlt = [], pvJpAltKey = '';
 let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false), enOpen = store.get('ms.enOpen', false);
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
-let pvHold = store.get('ms.pvHold', true);   // v22.9: 👆 꾹 눌러야 움직임 (끄면 화면 가운데 줄이 저절로)
+let pvHold = store.get('ms.pvHold', true);   // v22.9: 👆 꾹 눌러야 움직임 (끄면 화면에 보이는 카드 최대 6개가 저절로 · v27.6)
 const PV_HOLD_MS = 1000, PV_HOLD_MAX = 6;
 let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
 let codeTagWait = false;
