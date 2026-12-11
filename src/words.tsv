@@ -1968,25 +1968,25 @@ vip룸	vip room|private room	VIPルーム	包厢	ห้องวีไอพี	
 디스코	disco|club	ディスコ	迪厅	ดิสโก้	vũ trường
 댄스	dance|dancing	ダンス	跳舞	เต้น	nhảy
 dj	dj	DJ	DJ	ดีเจ	dj
-고고바	gogo bar|go go bar	ゴーゴーバー	钢管舞吧	โกโก้บาร์	gogo bar
+고고바	gogo bar|go go bar	ゴーゴーバー	夜店	อะโกโก้	quán gogo
 쇼클럽	show club|gogo bar	ショーパブ	表演酒吧	โกโก้บาร์	câu lạc bộ show
 쇼바	show club|gogo bar	ショーパブ	表演酒吧	โกโก้บาร์	câu lạc bộ show
 쇼걸	showgirl	ショーガール	舞女	โชว์เกิร์ล	vũ nữ
 라이브쇼	live sex show|sex show	生板ショー	真人秀	โชว์สด	show trực tiếp
-성인쇼	sex show|live sex show	生板ショー	成人秀	โชว์ผู้ใหญ่	show người lớn
-섹스쇼	sex show|live sex show	生板ショー	真人秀	เซ็กส์โชว์	show sex
+성인쇼	live sex show|sex show	生板ショー	真人秀	โชว์สด	show trực tiếp
+섹스쇼	live sex show|sex show	生板ショー	真人秀	โชว์สด	show trực tiếp
 카바레	cabaret	キャバレー	歌舞厅	คาบาเร่ต์	cabaret
 핑퐁쇼	ping pong show	ピンポンショー	乒乓秀	ปิงปองโชว์	ping pong show
-호텔서비스	hotel room service|room service	ルームサービス	酒店服务	รูมเซอร์วิส	dịch vụ phòng khách sạn
+호텔서비스	room service|hotel room service	ルームサービス	客房服务	รูมเซอร์วิส	dịch vụ phòng
 룸서비스	room service|hotel room service	ルームサービス	客房服务	รูมเซอร์วิส	dịch vụ phòng
 호텔방	hotel room|hotel	ホテルの部屋	酒店房间	ห้องโรงแรม	phòng khách sạn
 객실	hotel room|room	客室	客房	ห้องพัก	phòng khách sạn
 러브호텔	love hotel	ラブホテル	情趣酒店	โรงแรมม่านรูด	nhà nghỉ tình yêu
-무인텔	love hotel|motel	ラブホテル	情趣酒店	โรงแรมม่านรูด	nhà nghỉ
+무인텔	love hotel|motel	ラブホテル	情趣酒店	โรงแรมม่านรูด	nhà nghỉ tình yêu
 마사지서비스	massage service|erotic massage	回春マッサージ	按摩服务	นวดบริการ	dịch vụ massage
-출장안마	outcall massage|erotic massage	出張マッサージ	上门按摩	นวดนอกสถานที่	massage tận nơi
+출장안마	outcall massage|erotic massage	出張マッサージ	上门按摩	นวด	massage tại nhà
 스웨디시	sensual massage|swedish massage	アロマエステ	精油按摩	นวดสวีดิช	massage thụy điển
-아로마마사지	aroma oil massage|oil massage	アロマエステ	精油按摩	นวดอโรมา	massage tinh dầu
+아로마마사지	sensual massage|aroma oil massage|oil massage	アロマエステ	精油按摩	นวดสวีดิช	massage thụy điển
 건마	massage parlor|massage	メンズエステ	按摩店	ร้านนวด	tiệm massage
 1인샵	massage parlor|private massage	メンズエステ	按摩店	ร้านนวด	tiệm massage
 마사지녀	masseuse	マッサージ嬢	按摩女	หมอนวด	gái massage
@@ -1996,10 +1996,10 @@ dj	dj	DJ	DJ	ดีเจ	dj
 하드룸	hostess club|hostess	セクキャバ	夜总会	คาราโอเกะ	câu lạc bộ tiếp viên
 하드풀	hostess club|hostess	セクキャバ	夜总会	คาราโอเกะ	câu lạc bộ tiếp viên
 테이블쇼	table dance|lapdance	テーブルダンス	桌上舞	เต้นบนโต๊ะ	nhảy trên bàn
-룸쇼	table dance|private show	テーブルダンス	包厢表演	โชว์ในห้อง	show trong phòng
+룸쇼	table dance|private show|lapdance	テーブルダンス	桌上舞	เต้นบนโต๊ะ	nhảy trên bàn
 테이블댄스	table dance|lapdance	テーブルダンス	桌上舞	เต้นบนโต๊ะ	nhảy trên bàn
 ktv쇼	ktv show|karaoke strip	カラオケ ストリップ	KTV表演	โชว์คาราโอเกะ	show karaoke
 노래방쇼	karaoke strip|ktv show	カラオケ ストリップ	KTV表演	โชว์คาราโอเกะ	show karaoke
 초이스	girl selection|choose girl	指名	选妃	เลือกสาว	chọn gái
-키스방	kiss room|kissing	セクキャバ	亲吻房	ห้องจูบ	phòng hôn
-립카페	kiss room|kissing	セクキャバ	亲吻房	ห้องจูบ	phòng hôn
+키스방	kissing|making out|kiss room	セクキャバ	亲吻房	ห้องจูบ	phòng hôn
+립카페	kissing|making out|kiss room	セクキャバ	亲吻房	ห้องจูบ	phòng hôn
