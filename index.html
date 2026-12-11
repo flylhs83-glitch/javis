@@ -3346,7 +3346,40 @@ const WORD_ROWS = [
 ["소변","piss|pee","放尿","尿","เยี่ยว","nước tiểu"],
 ["뚱뚱","bbw|chubby|fat","ぽっちゃり","胖女","สาวอวบ","mập"],
 ["비만","bbw|fat","ぽっちゃり","胖女","สาวอวบ","béo"],
-["스캇","scat","スカトロ","粪便","ขี้","phân"]
+["스캇","scat","スカトロ","粪便","ขี้","phân"],
+["나이트","nightclub|club","クラブ","夜店","ไนท์คลับ","hộp đêm"],
+["나이트클럽","nightclub|club","クラブ","夜店","ไนท์คลับ","hộp đêm"],
+["프라이빗룸","private room","個室","包间","ห้องส่วนตัว","phòng riêng"],
+["개인실","private room","個室","包间","ห้องส่วนตัว","phòng riêng"],
+["vip룸","vip room|private room","VIPルーム","包厢","ห้องวีไอพี","phòng vip"],
+["라운지","lounge|bar","ラウンジ","酒廊","เลานจ์","lounge"],
+["펍","pub|bar","パブ","酒吧","ผับ","quán pub"],
+["스트립바","strip club","ストリップ劇場","脱衣舞俱乐部","สตริปคลับ","câu lạc bộ thoát y"],
+["스트립클럽","strip club","ストリップ劇場","脱衣舞俱乐部","สตริปคลับ","câu lạc bộ thoát y"],
+["호스트바","host club","ホストクラブ","牛郎店","โฮสต์คลับ","host club"],
+["호빠","host club","ホストクラブ","牛郎店","โฮสต์คลับ","host club"],
+["걸스바","girls bar|hostess bar","ガールズバー","陪酒吧","เกิร์ลบาร์","girl bar"],
+["셔츠룸","hostess club|hostess","キャバクラ","夜总会","คาราโอเกะ","câu lạc bộ tiếp viên"],
+["풀싸롱","hostess club|hostess","キャバクラ","夜总会","คาราโอเกะ","câu lạc bộ tiếp viên"],
+["단란주점","hostess club|karaoke","スナック","夜总会","คาราโอเกะ","karaoke"],
+["노래방도우미","karaoke hostess|hostess","コンパニオン","陪酒","สาวคาราโอเกะ","tiếp viên karaoke"],
+["접대부","hostess","コンパニオン","陪酒","สาวบาร์","tiếp viên"],
+["마담","madam|hostess","ママ","妈咪","มาม่าซัง","má mì"],
+["부킹","club pickup|pickup","ナンパ","夜店搭讪","จีบสาว","tán gái"],
+["헌팅녀","pickup|picked up","ナンパ","搭讪","จีบสาว","tán gái"],
+["클럽녀","club girl|club pickup","クラブ女子","夜店女","สาวผับ","gái bar"],
+["디스코","disco|club","ディスコ","迪厅","ดิสโก้","vũ trường"],
+["댄스","dance|dancing","ダンス","跳舞","เต้น","nhảy"],
+["dj","dj","DJ","DJ","ดีเจ","dj"],
+["고고바","gogo bar|go go bar","ゴーゴーバー","钢管舞吧","โกโก้บาร์","gogo bar"],
+["쇼클럽","show club|gogo bar","ショーパブ","表演酒吧","โกโก้บาร์","câu lạc bộ show"],
+["쇼바","show club|gogo bar","ショーパブ","表演酒吧","โกโก้บาร์","câu lạc bộ show"],
+["쇼걸","showgirl","ショーガール","舞女","โชว์เกิร์ล","vũ nữ"],
+["라이브쇼","live sex show|sex show","生板ショー","真人秀","โชว์สด","show trực tiếp"],
+["성인쇼","sex show|live sex show","生板ショー","成人秀","โชว์ผู้ใหญ่","show người lớn"],
+["섹스쇼","sex show|live sex show","生板ショー","真人秀","เซ็กส์โชว์","show sex"],
+["카바레","cabaret","キャバレー","歌舞厅","คาบาเร่ต์","cabaret"],
+["핑퐁쇼","ping pong show","ピンポンショー","乒乓秀","ปิงปองโชว์","ping pong show"]
 ];
 /* ───────── 기본 사전 (값이 배열이면 동의어, 첫 번째가 기본) ─────────
    v18.7: 사전은 src/words.tsv 한 표에 있음 (한 줄 = 한국어 · 영어 · 일본어 · 중국어 · 태국어 · 베트남어)
@@ -3373,7 +3406,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.6', APP_DATE = '2026-12-10';
+const APP_VERSION = '27.7', APP_DATE = '2026-12-11';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3956,9 +3989,10 @@ function translate(korean) {
     if (!HANGUL_RE.test(tok)) { push(tok, [tok]); continue; }
 
     // 원형 → 조사 뗀 것 → 어미 뗀 것 → 둘 다 뗀 것 순서로 시도
-    const p1 = tok.replace(PARTICLE_RE, '');
-    const e1 = tok.replace(ENDING_RE, '');
-    const cands = [...new Set([tok, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
+    const tk = tok.toLowerCase();   // v27.7: 'VIP룸'처럼 영문이 섞인 말도 소문자 사전 말로 찾음
+    const p1 = tk.replace(PARTICLE_RE, '');
+    const e1 = tk.replace(ENDING_RE, '');
+    const cands = [...new Set([tok, tk, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
     // 단어 그대로 불용어면 생략 ('입은'이 '입'(mouth)으로 바뀌지 않게), 아니면 사전에 없을 때만 생략
     if (!dict[tok] && (STOPWORDS.has(tok) || (cands.some(c => STOPWORDS.has(c)) && !cands.some(c => dict[c])))) { skipped.push(tok); cands.forEach(c => seenSkip.add(c)); continue; }
 

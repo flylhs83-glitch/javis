@@ -91,9 +91,10 @@ function translate(korean) {
     if (!HANGUL_RE.test(tok)) { push(tok, [tok]); continue; }
 
     // 원형 → 조사 뗀 것 → 어미 뗀 것 → 둘 다 뗀 것 순서로 시도
-    const p1 = tok.replace(PARTICLE_RE, '');
-    const e1 = tok.replace(ENDING_RE, '');
-    const cands = [...new Set([tok, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
+    const tk = tok.toLowerCase();   // v27.7: 'VIP룸'처럼 영문이 섞인 말도 소문자 사전 말로 찾음
+    const p1 = tk.replace(PARTICLE_RE, '');
+    const e1 = tk.replace(ENDING_RE, '');
+    const cands = [...new Set([tok, tk, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
     // 단어 그대로 불용어면 생략 ('입은'이 '입'(mouth)으로 바뀌지 않게), 아니면 사전에 없을 때만 생략
     if (!dict[tok] && (STOPWORDS.has(tok) || (cands.some(c => STOPWORDS.has(c)) && !cands.some(c => dict[c])))) { skipped.push(tok); cands.forEach(c => seenSkip.add(c)); continue; }
 
