@@ -5,13 +5,13 @@
 - /check?u=<검색 주소> : 그 검색 페이지를 받아서 결과 있음/없음/확인불가를 JSON으로 돌려줌
 - 도구(index.html)에 적힌 사이트 주소로만 요청함 (아무 주소나 대신 받아주는 프록시가 되지 않게)
 """
-import gzip, html as H, json, os, re, sys, time, zlib
+import datetime, gzip, html as H, json, os, re, sys, time, zlib
 from html.parser import HTMLParser
 import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '6.3'
+SERVER_VERSION = '10.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -22,11 +22,11 @@ UA = ('Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 '
 
 NO_RESULT = re.compile(
     r'no (?:videos?|results?|matches|movies|clips|posts|stories|galleries) (?:were )?found'
-    r'|(?:^|\D)0 (?:results|matches)\b|(?:^|\D)0 videos? (?:found|for|match)|found 0 videos|nothing (?:was )?found|did not match any'
+    r'|(?<!\d)0 (?:results|matches)\b|(?<!\d)0 videos? (?:found|for|match)|found 0 videos|nothing (?:was )?found|did not match any'
     r'|no video match|\(no results?\)|no results for|sorry,? (?:we )?(?:could ?n.t|did ?n.t) find|we couldn.t find'
     r'|there (?:are|were) no (?:videos|results)|your search .{0,40}? returned no'
     r'|검색\s*결과가\s*없|결과가\s*없습니다|見つかりませんでした|該当する.{0,20}?ありません'
-    r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件', re.I)
+    r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件')   # 8.7: 소문자로 바꾼 글에 씀 (re.I보다 2배 빠름)
 # VPN 출구 국가에서 막힌 화면 (Pornhub 계열 등: 지역 법 때문에 접속 차단 · 연령 인증 강제)
 GEO_BLOCK = re.compile(r'(?:has been|is) disabled in your (?:state|country|region)|not available in your (?:country|region|state)'
                        r'|access to (?:this site|pornhub|our site) (?:has been|is) (?:disabled|restricted|blocked)'
@@ -49,7 +49,7 @@ VIDEO_HREF = re.compile(
 SKIP_HREF = re.compile(
     r'/(?:categor|tags?/|pornstar|model|channel|users?/|members?/|profile|login|signup|register|premium'
     r'|upload|search|playlist|gallery|photo|album|live|cams?/|dmca|terms|privacy|faq|contact|lang|cat/|c/|genres?/|makers?/|actress|series/|labels?/|directors?/|information/|porno/)', re.I)   # 3.0: porno/ = Yaeby 분류 페이지
-THUMB_ATTRS = ('data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'data-mediumthumb', 'data-poster',
+THUMB_ATTRS = ('data-rd-src', 'data-src', 'data-thumb_url', 'data-thumb', 'data-original', 'data-mediumthumb', 'data-poster',
                'data-lazy-src', 'data-preview', 'poster', 'data-srcset', 'srcset', 'src')
 # 3.0: 썸네일 전용 이름표 — 주소에 .jpg 같은 확장자가 없어도 썸네일로 인정 (YouPorn·RedTube 계열은 확장자 없는 주소)
 THUMB_SURE = ('data-thumb_url', 'data-thumb', 'data-mediumthumb', 'data-poster', 'poster', 'data-srcset', 'srcset')
@@ -60,6 +60,9 @@ _THUMB_LOOK = re.compile(r'\.(?:jpe?g|webp|png|gif)|thumb|/t/|img', re.I)
 _THUMB_SET = frozenset(THUMB_ATTRS)
 
 
+_SRCSET_NEXT = re.compile(r',(?=https?:|//|/)')   # 띄어쓰기 없이 붙은 다음 주소
+
+
 def thumb_of(a, keys=THUMB_ATTRS):
     if _THUMB_SET.isdisjoint(a):   # 5.5: 썸네일 이름표가 하나도 없는 칸은 바로 넘김 (폰에서 페이지 읽기가 빨라짐)
         return ''
@@ -67,20 +70,33 @@ def thumb_of(a, keys=THUMB_ATTRS):
         v = (a.get(k) or '').strip()
         if not v or v.startswith('data:'):
             continue
-        v = v.split(',')[0].strip().split(' ')[0]          # srcset: '주소 1x, 주소 2x' → 첫 주소
+        v = v.split()[0].rstrip(',')          # srcset: '주소 1x, 주소 2x' → 첫 주소 (7.5: 주소 안의 쉼표는 살림 — XHamster s(w:526,h:298))
+        v = _SRCSET_NEXT.split(v, 1)[0]
         if k in THUMB_SURE and _THUMB_URL.match(v) or _THUMB_LOOK.search(v):
             return v
     return ''
 
 
 # 3.9: 움직이는 미리보기 (사이트가 주는 짧은 mp4) — XVideos data-pvv · XHamster data-previewvideo · Pornhub data-mediabook 등
-PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url')
+PV_KEYS = ('data-previewvideo-fallback', 'data-pvv', 'data-webm', 'data-mediabook', 'data-previewvideo', 'data-preview', 'data-trailer', 'data-video-preview', 'data-preview-url',
+           'data-clip', 'data-front-video-preview-src', 'data-trailer_url', 'data-preview-custom', 'vthumb')   # 6.5: YouJizz data-clip · 9.8: Noodlemagazine data-trailer_url · 9.9: PornHat data-preview-custom · Xozilla vthumb
 
 
 _PV_SET = frozenset(PV_KEYS)
+_EPO_PV = re.compile(r'^(https://static-[a-z-]+\.eporner\.com/thumbs/[^?#]*/(\d+))/[^/]+\.jpg', re.I)
 
 
-def pv_of(a):
+_VID_MP4 = re.compile(r'\.(?:mp4|webm)(?:\?|$)', re.I)
+
+
+def pv_of(a, tag=''):
+    # 7.0: 카드 안 <video>·<source>에 바로 들어 있는 짧은 영상 (nJAV preview.mp4 · TwistedAsian trailer.mp4 · AsianSexDiary _preview.mp4)
+    #      주소가 .mp4로 끝나는 것만 (LuxureTV·PornDroids의 '…mp4-6.jpg' 표지 그림은 아님)
+    if tag in ('video', 'source'):
+        for k in ('data-src', 'data-video-url', 'src'):
+            v = (a.get(k) or '').strip()
+            if v and _VID_MP4.search(v) and not v.startswith('blob:'):
+                return v
     if _PV_SET.isdisjoint(a):   # 5.5: 대부분의 칸엔 미리보기 이름표가 없음 → 바로 넘김
         return ''
     for k in PV_KEYS:
@@ -92,6 +108,10 @@ def pv_of(a):
 
 _BG_RE = re.compile(r'background-image\s*:\s*url\([\'"]?([^\'")]+)', re.I)
 _BG_IMG = re.compile(r'\.(?:jpe?g|webp|png)', re.I)
+
+
+_HL_TAGS = ('span', 'b', 'strong', 'em', 'mark')
+_HL_CLS = re.compile(r'marker|highlight|\bhl\b|\bmatch', re.I)
 
 
 class P(HTMLParser):
@@ -113,7 +133,7 @@ class P(HTMLParser):
             self.bg = urljoin(self.base, m.group(1))
         if tag != 'a' and (a.get('aria-label') or a.get('data-title')) and tag in ('article', 'div', 'li', 'section'):
             self.lab = a.get('data-title') or a.get('aria-label')
-        pv = pv_of(a)
+        pv = pv_of(a, tag)
         if pv and tag != 'a':
             if self.stack and self.stack[-1]:
                 it0 = self.get(self.stack[-1])
@@ -147,8 +167,11 @@ class P(HTMLParser):
                 if v:
                     it['thumb'] = urljoin(self.base, v)
             alt = a.get('alt') or a.get('title') or ''
-            if alt and len(alt) > len(it['title']):
+            icon = (a.get('src') or '').lower().split('?')[0].endswith('.svg') or any(str(a.get(k) or '').isdigit() and int(a[k]) <= 40 for k in ('width', 'height'))
+            if alt and not icon and len(alt) > len(it['title']):   # 7.3: HD·담기 같은 작은 아이콘 그림 설명은 제목 아님 (PornOne)
                 it['title'] = alt
+        elif self.stack and self.stack[-1] and tag in _HL_TAGS and _HL_CLS.search(a.get('class') or ''):
+            self.items[self.stack[-1]]['hl'] = True   # 10.0: 검색어 강조 칸 (VivaTube <span class='marker'>) — 짧은 조각도 제목에 이어 붙임
         elif self.stack and self.stack[-1]:
             for k in ('data-duration', 'data-time'):
                 if a.get(k) and not self.items[self.stack[-1]]['dur']:
@@ -156,7 +179,12 @@ class P(HTMLParser):
 
     def handle_endtag(self, tag):
         if tag == 'a' and self.stack:
-            self.stack.pop()
+            top = self.stack.pop()
+            it = self.items.get(top)
+            if it and it.get('pend'):   # 10.0: 강조 칸이 있던 링크면 끝에 남은 짧은 말도 붙임
+                if it.get('hl') and it['text']:
+                    it['text'] = (it['text'] + ' ' + ' '.join(it['pend']))[:200]
+                it['pend'] = []
 
     def handle_data(self, data):
         if not self.stack or not self.stack[-1]:
@@ -169,7 +197,11 @@ class P(HTMLParser):
         if m and not it['dur']:
             it['dur'] = m.group(0)
         elif len(d) > 8 and not DUR.fullmatch(d):
-            it['text'] = (it['text'] + ' ' + d)[:200]
+            pend = it.get('pend') or []
+            it['text'] = (it['text'] + ' ' + ' '.join((pend if it.get('hl') else []) + [d])).strip()[:200]
+            it['pend'] = []
+        elif not m:
+            it.setdefault('pend', []).append(d)   # 10.0: 짧은 조각은 잠깐 모아 둠 (강조 칸이 있는 링크에서만 씀)
 
     def get(self, href):
         if href not in self.items:
@@ -211,6 +243,9 @@ def json_items(html_text, base):
     return out
 
 
+_BARE_CODE = re.compile(r'[A-Za-z]{2,6}-?\d{2,5}(?:-[A-Za-z-]+)?')
+
+
 def extract(html_text, base, limit=24, loose=False, skip=()):
     p = P(base)
     try:
@@ -240,6 +275,9 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         if not it['thumb']:
             continue
         title = H.unescape(it['title'] or it['text']).strip()
+        tx = H.unescape(it['text']).strip()
+        if _BARE_CODE.fullmatch(title) and len(tx) > 12:   # 7.4: 제목이 품번뿐이면 링크 안의 설명 글을 붙임 (Javmost)
+            title = tx if title.split('-')[0].lower() in tx.lower()[:20] else title + ' ' + tx
         title = re.sub(r'\s+', ' ', title)[:140]
         if len(title) < 4:
             continue
@@ -250,6 +288,10 @@ def extract(html_text, base, limit=24, loose=False, skip=()):
         o = {'href': https(href), 'title': title, 'thumb': https(it['thumb']), 'dur': d}
         if it['pv']:
             o['pv'] = https(it['pv'])
+        else:   # 6.5: Eporner는 썸네일 폴더에 '<번호>-preview.mp4'가 있음 (사이트가 마우스 올릴 때 쓰는 주소)
+            m = _EPO_PV.search(o['thumb'])
+            if m:
+                o['pv'] = m.group(1).replace('static-key-cdn', 'static-ca-cdn') + '/' + m.group(2) + '-preview.mp4'
         out.append(o)
         if len(out) >= limit:
             break
@@ -299,7 +341,7 @@ def fill_durations(html_text, items):
 HIDE_TITLE = re.compile(
     # 미성년 (영어·일본어·중국어·태국어·베트남어)
     r'\b(?:underage|preteens?|child|children|kids?|loli|lolita|jailbait)\b'
-    r'|ロリ|児童|未成年|幼女|萝莉|蘿莉|初中|國中|高中生|小学|小學'
+    r'|(?<!ゴス)ロリ|児童|未成年|幼女|萝莉|蘿莉|初中(?!出)|國中|高中生|小学|小學'
     r'|มัธยม|ม\.ต้น|ม\.ปลาย|ประถม|เด็กนักเรียน|นักเรียนหญิง'
     r'|học sinh|cấp 2|cấp 3|trẻ em|ấu dâm'
     # 몰카: 언어마다 1개
@@ -354,7 +396,7 @@ def preview_items(html_text, base):
 # 5.6: 🔎 숨김 이유 — 걸린 말이 어느 종류인지만 셈 (제목·링크는 화면에 안 보냄 · 거르는 말 목록은 그대로)
 _HID_CAM = re.compile(r'hidden ?cams?|盗撮|偷拍|แอบถ่าย|quay lén|c[aâá]mera escondida|c[aá]mara oculta|скрытая камера|skrytá kamera|прихована камера', re.I)
 _HID_ANIMAL = re.compile(r'bestiality|獣姦|兽交', re.I)
-_last_hidkind = {}   # 검색 주소 → {'minor': n, 'cam': n, 'animal': n}
+_last_hidkind = {}   # 검색 주소 → {'minor': n, 'cam': n, 'animal': n, 'force': n}
 
 
 def hid_kind(m):
@@ -362,14 +404,35 @@ def hid_kind(m):
     return 'cam' if _HID_CAM.search(w) else 'animal' if _HID_ANIMAL.search(w) else 'minor'
 
 
+# 7.3: 사이트가 제목 앞뒤에 붙이는 군더더기 (그림 설명 · 올린 사람 표시)
+_TITLE_JUNK = re.compile(r'^(?:Thumbnail for|Anteprima del video:|Preview (?:of|for)|Watch)\s+|\s+-\s+Owner LuxureTV$', re.I)
+
+
+# 8.5: 사용자 업로드 익스트림 3곳 — 이 사이트들 미리보기에만 몰카(voyeur) 한 단어 (8.6: 사용자 결정으로 sleep 뺌 · 다른 사이트는 그대로)
+# 10.3: 사이트마다 따로 거르는 말 (사이트별로 딱 1개 · 사용자 규칙) — (사이트 주소, 거르는 말, 숨김 이유 종류)
+SITE_HIDE = [
+    (re.compile(r'(?:^|\.)(?:perverttube\.com|heavy-r\.com|efukt\.com)$'), re.compile(r'voyeur', re.I), 'cam'),
+    (re.compile(r'(?:^|\.)pornid\.xxx$'), re.compile(r'\b[jz]abardasti\b', re.I), 'force'),   # 10.2→10.3: PornID에만 · 힌디어 '강제로' (철자 2가지)
+]
+
+
 def screen(items, base):
     # 거르는 말(HIDE_TITLE) 적용 + 썸네일 대신 받기 목록에 올림 — 모든 미리보기가 여기를 거침
     out, hidden, kinds = [], 0, {}
+    host = (urlsplit(base).hostname or '').lower() if '://' in base else ''
+    site_hide = [(w, k) for h, w, k in SITE_HIDE if host and h.search(host)]
     for it in items:
+        t = _TITLE_JUNK.sub('', it['title']).strip()
+        if len(t) >= 4:
+            it['title'] = t
         m = HIDE_TITLE.search(it['title'])
         if m:
             hidden += 1
             k = hid_kind(m); kinds[k] = kinds.get(k, 0) + 1
+            continue
+        sk = next((k for w, k in site_hide if w.search(it['title'])), None)
+        if sk:
+            hidden += 1; kinds[sk] = kinds.get(sk, 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)
@@ -715,6 +778,14 @@ _proxy = urllib.parse.urlsplit(os.environ.get('HTTPS_PROXY') or os.environ.get('
 BODY_MAX = 2_500_000
 
 
+# 7.4: 응답이 15초 넘게 걸리는 사이트 — 30초 기다림 (처음부터 아는 곳 + 한 번 시간 초과 난 곳을 기억)
+_slow_hosts = {'www.porndroids.com', 'porndroids.com'}
+
+
+def _tmo(host):
+    return 30 if host in _slow_hosts else 15
+
+
 def _conn(scheme, host, port):
     key = (scheme, host, port)
     with _pool_lock:
@@ -722,12 +793,12 @@ def _conn(scheme, host, port):
         if lst:
             return key, lst.pop()
     if scheme == 'http':
-        return key, http.client.HTTPConnection(host, port or 80, timeout=15)
+        return key, http.client.HTTPConnection(host, port or 80, timeout=_tmo(host))
     if _proxy.hostname:
-        c = http.client.HTTPSConnection(_proxy.hostname, _proxy.port or 443, context=_ssl, timeout=15)
+        c = http.client.HTTPSConnection(_proxy.hostname, _proxy.port or 443, context=_ssl, timeout=_tmo(host))
         c.set_tunnel(host, port or 443)
         return key, c
-    return key, http.client.HTTPSConnection(host, port or 443, context=_ssl, timeout=15)
+    return key, http.client.HTTPSConnection(host, port or 443, context=_ssl, timeout=_tmo(host))
 
 
 def _release(key, c):
@@ -777,12 +848,31 @@ def fetch_pooled(url, headers):
 _old_hosts = set()   # 연결 재사용을 거절(403 등)하는 사이트 → 이후 계속 예전 방식
 
 
+_IRI_SAFE = ":/?&=%#+,;@!$()*~-._[]'"
+
+
+def _iri(u):   # 7.8: 주소에 일본어·한글이 그대로 있으면 %로 (전에는 ascii 오류로 그 사이트 실패)
+    return u if u.isascii() else urllib.parse.quote(u, safe=_IRI_SAFE)
+
+
+# 8.8: 버튼 하나짜리 성인 확인 — 사람이 [18세 이상] 누를 때 사이트가 남기는 표시를 같이 보냄 (나이 인증·신분증 요구는 해당 없음)
+AGE_COOKIES = {'javbus.com': 'age=verified; dv=1'}   # 8.9: PornTube는 유료(Bang!)라 뺌 · 9.0: JavBus(품번 정보 대신 채우기)
+
+
+def age_cookie(host):
+    h = (host or '').lower()
+    return next((v for k, v in AGE_COOKIES.items() if h == k or h.endswith('.' + k)), '')
+
+
 def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    url = _iri(url)
     host = urllib.parse.urlsplit(url).hostname or ''
     if host in _old_hosts:
         return fetch_old(url, lang)
     headers = {'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
                'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'}
+    if age_cookie(host):
+        headers['Cookie'] = age_cookie(host)
     try:
         code, raw, hd, final = fetch_pooled(url, headers)
         enc = (hd.get('Content-Encoding') or '').lower()
@@ -799,23 +889,32 @@ def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
                 _old_hosts.add(host)
             return old
         return code, raw.decode('utf-8', errors='ignore'), final
-    except Exception:
+    except Exception as e:
+        if isinstance(e, TimeoutError):   # 7.4: 느린 사이트로 기억 → 예전 방식은 30초로 한 번만
+            _slow_hosts.add(host)
         return fetch_old(url, lang)   # 연결 재사용이 안 되면 예전 방식
 
 
 def fetch_old(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    url = _iri(url)
     req = urllib.request.Request(url, headers={
         'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'})
+    host = urllib.parse.urlsplit(url).hostname or ''
+    if age_cookie(host):
+        req.add_header('Cookie', age_cookie(host))
     for attempt in (1, 2):                 # VPN은 가끔 연결이 끊김 → 한 번 더
         try:
-            r = urllib.request.urlopen(req, timeout=15)
+            r = urllib.request.urlopen(req, timeout=_tmo(host))
             code = r.status
             break
         except urllib.error.HTTPError as e:
             r, code = e, e.code
             break
-        except Exception:
+        except Exception as e:
+            if isinstance(e, TimeoutError) or 'timed out' in str(e):   # 7.4: 시간 초과는 다시 해도 똑같이 오래 걸림 → 느린 곳으로 기억만 하고 그만
+                _slow_hosts.add(host)
+                raise
             if attempt == 2:
                 raise
             time.sleep(0.8)
@@ -845,7 +944,7 @@ def judge_reddit(url):
 
 
 # 3.0: TXXX·HClips·HotMovs — 화면을 자바스크립트로 그려서 HTML엔 영상이 없음. 사이트가 쓰는 목록 주소(JSON)로 받음
-TXXX_NET = ('txxx.com', 'hclips.com', 'hotmovs.com')
+TXXX_NET = ('txxx.com', 'hclips.com', 'hotmovs.com', 'upornia.com', 'vjav.com')   # 7.8: Upornia·VJAV (같은 API)
 
 
 def txxx_query(u):
@@ -855,6 +954,38 @@ def txxx_query(u):
         m = re.match(r'/search/([^/?]+)', u.path)
         q = urllib.parse.unquote_plus(m.group(1)) if m else ''
     return q.strip()
+
+
+def _txxx_items(base, vids):
+    items = []
+    for v in vids:
+        if not isinstance(v, dict) or not (v.get('video_id') and v.get('dir') and v.get('scr') and v.get('title')):
+            continue
+        items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
+                      'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
+        pv = (v.get('pv') or '').strip()   # 7.1: 목록이 주는 짧은 미리보기 (…_tr.mp4)
+        if pv and _VID_MP4.search(pv) and ' ' not in pv:
+            items[-1]['pv'] = pv if pv.startswith('https://') else 'https://' + pv.lstrip('/')
+    return items
+
+
+# 9.1: 🔁 관련 영상 — 같은 사이트 API의 관련 영상 목록 (영상 번호를 백만·천 단위로 나눈 주소)
+def txxx_related(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower().removeprefix('www.')
+    m = re.match(r'/videos/(\d+)/', sp.path)
+    if host not in TXXX_NET or not m:
+        return None
+    vid = int(m.group(1))
+    base = 'https://' + host
+    code, body, _ = fetch(f'{base}/api/json/videos_related2/432000/40/{vid // 1000000 * 1000000}/{vid // 1000 * 1000}/{vid}.all.1.json')
+    if code != 200:
+        return None
+    try:
+        vids = json.loads(body).get('videos') or []
+    except (ValueError, AttributeError):
+        return None
+    return [it for it in _txxx_items(base, vids) if f'/videos/{vid}/' not in it['href']] or None
 
 
 def judge_txxx(url):
@@ -873,17 +1004,680 @@ def judge_txxx(url):
     vids = d.get('videos') or []
     if not vids:
         return {'st': 'no', 'why': 'api'}
-    items = []
-    for v in vids:
-        if not (v.get('video_id') and v.get('dir') and v.get('scr') and v.get('title')):
-            continue
-        items.append({'href': f"{base}/videos/{v['video_id']}/{v['dir']}/", 'title': H.unescape(v['title'])[:140],
-                      'thumb': v['scr'] if v['scr'].startswith('http') else urljoin(base, v['scr']), 'dur': v.get('duration') or ''})
-    items = screen(items, url)
+    items = screen(_txxx_items(base, vids), url)
     return {'st': 'yes', 'n': int(d.get('total_count') or len(items)), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
 
 
+# 6.7: RedGIFs — 화면은 자바스크립트로 그림. 사이트가 공식 문서로 공개한 방법(임시 열쇠 → 검색)으로 받음
+#      https://github.com/Redgifs/api/wiki/Temporary-tokens · 열쇠는 기기(주소·브라우저)마다 하나 · 하루 동안 씀
+_rg = {'tok': '', 'at': 0}
+
+
+def _rg_get(url, tok=''):
+    h = {'User-Agent': UA, 'Accept': 'application/json'}
+    if tok:
+        h['Authorization'] = 'Bearer ' + tok
+    code, raw, hd, _ = fetch_pooled(url, h)
+    if (hd.get('Content-Encoding') or '').lower() == 'gzip':
+        raw = gzip.decompress(raw)
+    return code, raw.decode('utf-8', errors='ignore')
+
+
+def rg_items(d):
+    items = []
+    for g in d.get('gifs') or []:
+        u = g.get('urls') or {}
+        th = u.get('poster') or u.get('thumbnail') or ''
+        if not (g.get('id') and th):
+            continue
+        t = (g.get('description') or '').strip() or ' · '.join((g.get('tags') or [])[:6]) or g.get('userName') or ''
+        sec = int(g.get('duration') or 0)
+        o = {'href': f"https://www.redgifs.com/watch/{g['id']}", 'title': re.sub(r'\s+', ' ', t)[:140], 'thumb': th,
+             'dur': f'{sec // 60}:{sec % 60:02d}' if sec else ''}
+        if u.get('sd'):
+            o['pv'] = u['sd']
+        if len(o['title']) >= 4:
+            items.append(o)
+    return items
+
+
+def judge_redgifs(url):
+    m = re.match(r'/(?:gifs|browse)/([^/?#]+)', urllib.parse.urlsplit(url).path)
+    q = urllib.parse.unquote_plus(m.group(1)) if m else ''
+    if not q:
+        return None
+    api = 'https://api.redgifs.com/v2/gifs/search?order=trending&count=%d&search_text=%s' % (min(LIMIT, 80), urllib.parse.quote(q))
+    for _ in range(2):
+        if not _rg['tok'] or time.time() - _rg['at'] > 20 * 3600:
+            code, body = _rg_get('https://api.redgifs.com/v2/auth/temporary')
+            if code != 200:
+                return {'st': 'unk', 'why': 'api', 'code': code}
+            _rg.update(tok=json.loads(body).get('token') or '', at=time.time())
+        code, body = _rg_get(api, _rg['tok'])
+        if code == 401:   # 열쇠가 다른 기기 것(폰 주소가 바뀜) · 만료 → 새로 받아 한 번 더
+            _rg['tok'] = ''
+            continue
+        if code != 200:
+            return {'st': 'unk', 'why': 'blocked' if code in (403, 429) else 'api', 'code': code}
+        items = screen(rg_items(json.loads(body)), url)
+        if not items:
+            return {'st': 'no', 'why': 'api'}
+        return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+    return {'st': 'unk', 'why': 'api', 'code': 401}
+
+
+# 6.8: 마두사(madou.club) — 링크 주소가 영상 모양이 아니라 일반 규칙으로는 못 읽음 → 이 사이트만 따로 읽음
+#      사용자 승인(1번): 학교 설정 시리즈(麻豆高校 등)는 이 사이트 카드로 만들지 않음 · 거르는 말 목록(HIDE_TITLE)과 별개
+MADOU_SKIP = re.compile(r'高校|校园|校園|学园|學園|学生|學生|女高|班主任|课堂|教室', re.I)
+
+
+_FS_ITEM = re.compile(r'<div class="item"([^>]*)>\s*<a class="th" href="([^"]+)" title="([^"]*)"[^>]*>\s*<img src="([^"]+)"', re.S)
+
+
+def judge_fanssoku(url):   # 7.8: myfans 속보 — 크리에이터 본인이 X에 올린 홍보 영상 · 카드마다 mp4가 있음 (미리보기 = 그 영상)
+    code, page, final = fetch(url, 'ja,en;q=0.8')
+    if code != 200:
+        return None
+    items = []
+    for attrs, href, title, thumb in _FS_ITEM.findall(page):
+        mp4 = re.search(r'data-mp4="(https://video\.twimg\.com/[^"]+)"', attrs)
+        tags = (re.search(r'data-tags="([^"]*)"', attrs) or [None, ''])[1]
+        t = H.unescape(title).strip()
+        if not re.search(r'[\w\u3040-\u9fff]', t):   # 제목이 ――― 같은 줄뿐이면 태그로
+            t = ' · '.join(tags.split('|')[:5])
+        it = {'href': urljoin(final, href), 'title': t or 'myfans', 'thumb': H.unescape(thumb)}
+        if mp4:
+            it['pv'] = H.unescape(mp4.group(1))
+        items.append(it)
+    if not items:
+        return None
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
+# 8.2: 📷 캡처로 찾기 — 사진을 Yandex 이미지 검색에 올려 같은 사진이 있는 페이지를 받음 → 품번(가장 많이 나온 것)·페이지 제목
+RIMG_MAX = 3_000_000
+_RIMG_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+_RIMG_ITEM = re.compile(r'<div class="CbirSites-ItemTitle"><a href="([^"]+)"[^>]*?aria-label="([^"]*)"[^>]*>(.*?)</a>', re.S)
+_RIMG_CODE = re.compile(r'\b(FC2-?PPV-?\d{5,8}|[A-Z]{2,6}-\d{2,5})\b')
+_CJK_SP = re.compile(r'(?<=[　-鿿＀-￯]) (?=[　-鿿＀-￯])')
+
+
+def rimg_search(img):
+    b = '----jarvis' + os.urandom(8).hex()
+    body = (f'--{b}\r\nContent-Disposition: form-data; name="upfile"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + img + f'\r\n--{b}--\r\n'.encode()
+    req = urllib.request.Request('https://yandex.com/images/search?rpt=imageview&format=json&request=' + urllib.parse.quote('{"blocks":[{"block":"b-page_type_search-by-image__link"}]}'),
+                                 data=body, headers={'User-Agent': _RIMG_UA, 'Content-Type': 'multipart/form-data; boundary=' + b})
+    d = json.loads(urllib.request.urlopen(req, timeout=25).read())
+    cid = (((d.get('blocks') or [{}])[0] or {}).get('params') or {}).get('cbirId')
+    if not cid:
+        return {'ok': False, 'why': 'upload'}
+    req = urllib.request.Request('https://yandex.com/images/search?rpt=imageview&cbir_page=sites&cbir_id=' + urllib.parse.quote(cid, safe=''), headers={'User-Agent': _RIMG_UA, 'Accept-Language': 'en,ko;q=0.8'})
+    page = urllib.request.urlopen(req, timeout=25).read(BODY_MAX).decode('utf-8', 'replace')
+    if 'captcha' in page[:5000].lower() and 'CbirSites' not in page:
+        return {'ok': False, 'why': 'captcha'}
+    hits, count = [], {}
+    for href, label, title in _RIMG_ITEM.findall(page):
+        t = _CJK_SP.sub('', re.sub(r'\s+', ' ', H.unescape(re.sub(r'<[^>]+>', '', title)))).strip()
+        lab = _CJK_SP.sub('', H.unescape(label))
+        if HIDE_TITLE.search(t) or KO_SKIP_MINOR.search(t):
+            continue
+        u = re.sub(r'[?&]utm_[^&]*', '', H.unescape(href)).rstrip('?&')
+        for i, c in enumerate(dict.fromkeys(m.upper().replace('FC2PPV', 'FC2-PPV') for m in _RIMG_CODE.findall(t + ' ' + lab.upper()))):
+            count[c] = count.get(c, 0) + (2 if i == 0 else 1)   # 제목 맨 앞 품번에 무게
+        hits.append({'title': t[:140], 'href': u, 'host': (urlsplit(u).hostname or '').removeprefix('www.')})
+    top = max(count.values(), default=0)
+    codes = [c for c, n in sorted(count.items(), key=lambda x: -x[1]) if n >= max(2, top / 3)][:5]   # 가장 많이 나온 품번과 비슷하게 나온 것만
+    if codes:   # 1순위 품번이 들어 있는 페이지를 먼저
+        hits.sort(key=lambda h: codes[0] not in h['title'].upper())
+    return {'ok': True, 'codes': codes, 'hits': hits[:20]}
+
+
+# 8.2: 🎞 품번 정보 — r18.dev(FANZA 공식 정보를 모아 둔 곳)의 공개 JSON: 배우·출시일·길이·제작사·레이블·시리즈·감독·장르
+_R18 = 'https://r18.dev/videos/vod/movies/detail/-/'
+_meta_cache = OrderedDict()
+
+
+def _r18(path):
+    code, body, _ = fetch(_R18 + path, 'en-US,en;q=0.9')
+    return json.loads(body) if code == 200 and body.lstrip().startswith('{') else None
+
+
+def meta_of(code):
+    code = (code or '').strip().lower()
+    f2 = re.fullmatch(r'fc2[-_ ]?(?:ppv[-_ ]?)?(\d{5,8})', code)
+    if f2:   # 9.2: FC2 개인 판매 — 공식 마켓 작품 페이지
+        code = 'fc2-ppv-' + f2.group(1)
+    elif not re.fullmatch(r'[a-z0-9]{2,8}-\d{2,6}', code):
+        return {'ok': False, 'why': 'code'}
+    hit = _meta_cache.get(code)
+    if hit and time.time() - hit[0] < 86400:
+        return hit[1]
+    try:   # 9.1: FANZA 사이트 자체 정보(원래 출처)를 먼저 · 없으면 r18.dev → JavBus
+        out = meta_fc2(f2.group(1)) if f2 else meta_fanza(code)
+    except Exception:
+        out = {'ok': False, 'why': 'none'} if f2 else None
+    if out:
+        d = None
+    else:
+        try:
+            a = _r18('dvd_id=' + code + '/json')
+            d = a and a.get('content_id') and _r18('combined=' + a['content_id'] + '/json')
+        except Exception:
+            d = None
+    if out:
+        pass
+    elif not d:   # 9.0: r18.dev가 막히거나 없으면 JavBus로 대신
+        try:
+            out = meta_javbus(code)
+        except Exception:
+            out = {'ok': False, 'why': 'none'}
+    else:
+        cats = [c.get('name_ja') or c.get('name_en') or '' for c in d.get('categories') or []]
+        if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in ((y or '').replace('美少女', '') for y in [d.get('title_ja'), d.get('title_en')] + cats)):   # 美少女 = '예쁜 여자' 장르 이름 (성인 배우)
+            out = {'ok': False, 'why': 'hidden'}
+        else:
+            out = {'ok': True, 'code': (d.get('dvd_id') or code).upper(), 'title': d.get('title_ja') or d.get('title_en') or '',
+                   'date': d.get('release_date') or '', 'mins': d.get('runtime_mins') or 0,
+                   'maker': d.get('maker_name_ja') or d.get('maker_name_en') or '', 'label': d.get('label_name_ja') or d.get('label_name_en') or '',
+                   'series': d.get('series_name_ja') or d.get('series_name_en') or '',
+                   'director': ' · '.join(x.get('name_kanji') or x.get('name_romaji') or '' for x in d.get('directors') or []),
+                   'acts': [{'ja': x.get('name_kanji') or '', 'en': x.get('name_romaji') or ''} for x in d.get('actresses') or []][:8],
+                   'tags': [x for x in cats if x][:12], 'cover': d.get('jacket_thumb_url') or ''}
+    _meta_cache[code] = (time.time(), out)
+    while len(_meta_cache) > 2000:
+        _meta_cache.popitem(last=False)
+    return out
+
+
+# 9.1: 🎞 품번 정보 — FANZA 홈페이지가 쓰는 정보 주소(키 없음 · 일본 밖에서도 열림). 공개 설명서가 없어 바뀌면 r18.dev·JavBus가 대신
+_FZ = 'https://api.video.dmm.co.jp/graphql'
+_FZ_SKIP = ('ハイビジョン', '単体作品', '独占配信', 'デジモ', '4K', 'サンプル動画', '期間限定セール', 'セール中')
+
+
+def _fz(query, var):
+    req = urllib.request.Request(_FZ, data=json.dumps({'query': query, 'variables': var}).encode(), method='POST',
+                                 headers={'User-Agent': UA, 'Content-Type': 'application/json', 'Accept': 'application/json'})
+    return (json.loads(urllib.request.urlopen(req, timeout=15).read(BODY_MAX)) or {}).get('data') or {}
+
+
+def meta_fanza(code):
+    pre, num = code.split('-', 1)
+    one = lambda cid: _fz('query($id:ID!){ppvContent(id:$id){title makerReleasedAt deliveryStartDate duration makerContentId actresses{name} directors{name} series{name} maker{name} label{name} genres{name} packageImage{largeUrl}}}', {'id': cid}).get('ppvContent')
+    guess = pre + num.zfill(5)   # 보통 midv-402 → midv00402
+    d = one(guess)
+    for q in ([] if d else [guess, f'{pre.upper()} {num}']):   # 앞에 숫자가 붙은 것(1stars00100·h_086…)은 검색으로
+        r = _fz('query($q:String){legacySearchPPV(limit:8,offset:0,sort:RELEASE_DATE,queryWord:$q){result{contents{id}}}}', {'q': q})
+        cid = None
+        for c in ((r.get('legacySearchPPV') or {}).get('result') or {}).get('contents') or []:
+            m = re.fullmatch(r'(?:h_\d+|\d+)?([a-z]+)(\d+)', str(c.get('id') or '').lower())
+            if m and m.group(1) == pre and int(m.group(2)) == int(num):   # ERK-116이 gerk116에 붙지 않게 · 숫자 앞 0은 상관없이
+                cid = c['id']
+                break
+        if cid:
+            d = one(cid)
+            break
+    if not d or not d.get('title'):
+        return None
+    acts = [a.get('name') or '' for a in d.get('actresses') or [] if a.get('name')][:8]
+    tags = [g['name'] for g in d.get('genres') or [] if g.get('name') and g['name'] not in _FZ_SKIP][:12]
+    title = d['title'].strip()
+    tail = re.compile(r'\s*(?:' + '|'.join(map(re.escape, acts)) + r')\s*$') if acts else None
+    while tail and tail.search(title) and len(tail.sub('', title)) >= 4:   # 끝에 붙은 배우 이름
+        title = tail.sub('', title)
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in (y.replace('美少女', '') for y in [title] + tags)):
+        return {'ok': False, 'why': 'hidden'}
+    date = ''
+    try:   # 세계 시각 → 일본 날짜
+        date = (datetime.datetime.fromisoformat((d.get('makerReleasedAt') or d['deliveryStartDate']).replace('Z', '+00:00')) + datetime.timedelta(hours=9)).strftime('%Y-%m-%d')
+    except Exception:
+        pass
+    nm = lambda k: (d.get(k) or {}).get('name') or ''
+    return {'ok': True, 'code': (d.get('makerContentId') or code).upper(), 'title': title, 'date': date, 'mins': int(d.get('duration') or 0) // 60,
+            'maker': nm('maker'), 'label': nm('label'), 'series': nm('series'), 'director': ' · '.join(x.get('name') or '' for x in d.get('directors') or []),
+            'acts': [{'ja': a, 'en': ''} for a in acts], 'tags': tags, 'cover': (d.get('packageImage') or {}).get('largeUrl') or '', 'src': 'fanza'}
+
+
+# 9.2: 🎞 FC2 품번 정보 — FC2 공식 마켓 작품 페이지 + 공식 샘플 영상 주소 (검색은 로그인이 필요해 안 함 · 번호로만)
+#      거르기는 원래 시스템(HIDE_TITLE·KO_SKIP_MINOR)만 — 9.6: FC2 전용 流出 거르기 뺌 (사용자 요청)
+_FC2 = 'https://adult.contents.fc2.com'
+_fc2_open = None
+_FC2_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'   # PC 화면에만 작품 정보(JSON)가 있음
+
+
+def _fc2_get(url):
+    # 처음 열면 방문 쿠키만 주고 로그인 화면으로 넘김 → 그 쿠키를 들고 다시 열면 작품 페이지 (로그인은 필요 없음)
+    global _fc2_open
+    if _fc2_open is None:
+        import http.cookiejar
+        _fc2_open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    req = urllib.request.Request(url, headers={'User-Agent': _FC2_UA, 'Accept-Language': 'ja,en;q=0.9', 'Accept': 'text/html,application/json;q=0.9,*/*;q=0.8'})
+    with _fc2_open.open(req, timeout=20) as r:
+        return r.status, r.read(BODY_MAX).decode('utf-8', 'replace'), r.geturl()
+
+
+def meta_fc2(num):
+    page = ''
+    for _ in range(3):
+        st, page, final = _fc2_get(f'{_FC2}/article/{num}/?lang=ja')
+        if st == 200 and f'/article/{num}/' in final:
+            break
+        page = ''
+    ld = None
+    for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+        try:
+            d = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get('@type') == 'Product' and str(d.get('sku') or '') == num:
+            ld = d
+    if not ld or not ld.get('name'):
+        return {'ok': False, 'why': 'none'}
+    title = H.unescape(ld['name']).strip()
+    tags = [H.unescape(x) for x in re.findall(r'data-tag="([^"]+)"', page)][:12]
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in [title] + tags):
+        return {'ok': False, 'why': 'hidden'}
+    date = re.search(r'販売日\s*:\s*(\d{4})/(\d{2})/(\d{2})', page)
+    dur = re.search(r'class="items_article_info">(\d+):(\d{2})(?::(\d{2}))?<', page)
+    mins = 0
+    if dur:
+        a, b, c = int(dur.group(1)), int(dur.group(2)), dur.group(3)
+        mins = a * 60 + b if c else a + (1 if b >= 30 else 0)
+    seller = re.search(r'data-pdp-seller-profile-link[^>]*>.*?<h4><a [^>]*>([^<]+)</a>', page, re.S)
+    seller_u = re.search(r'<h4><a href="(https://adult\.contents\.fc2\.com/users/[\w.-]+/)"[^>]*data-pdp-seller-profile-link', page)
+    cover = re.search(r'<meta property="og:image" content="(https://[^"]+)"', page)
+    out = {'ok': True, 'code': 'FC2-PPV-' + num, 'title': title, 'date': '-'.join(date.groups()) if date else '', 'mins': mins,
+           'maker': H.unescape(seller.group(1)).strip() if seller else '', 'label': '', 'series': '', 'director': '', 'acts': [], 'tags': tags,
+           'cover': cover.group(1) if cover else '', 'src': 'fc2', 'seller': seller_u.group(1) if seller_u else ''}
+    try:   # 공식 샘플 영상 (사이트 재생기가 쓰는 주소)
+        st, body, _ = _fc2_get(f'{_FC2}/api/v2/videos/{num}/sample')
+        sp = json.loads(body).get('path') if st == 200 else ''
+        if sp and re.match(r'https://video\d*\.fc2\.com/[^\s"]+\.mp4', sp):
+            out['sample'] = sp
+    except (ValueError, AttributeError):
+        pass
+    return out
+
+
+
+# 9.7: 👤 FC2 판매자 따라가기 — 판매자의 새 작품 목록 (공식 마켓 · 로그인 없이 열림) · 거르기는 품번 정보와 같음 (원래 거르는 말)
+_FC2_SELLER = re.compile(r'^https://adult\.contents\.fc2\.com/users/[\w.-]+/$')
+_FC2_CARD = re.compile(r'<a href="/article_search\.php\?id=(\d{5,8})"[^>]*?title="([^"]*)"[^>]*>\s*<img src="([^"]+)"')
+_FC2_DUR = re.compile(r'_thumb_num">([\d:]+)<')
+_seller_cache = {}
+
+
+def fc2_seller(u):
+    if not _FC2_SELLER.match(u or ''):
+        return {'ok': False, 'why': 'bad'}
+    c = _seller_cache.get(u)
+    if c and time.time() - c[0] < 3600:
+        return c[1]
+    items, seen = [], set()
+    try:
+        for _ in range(3):   # 첫 접속은 로그인 화면으로 돌릴 때가 있음 (품번 정보와 같음)
+            st, page, fu = _fc2_get(u + 'articles?sort=date&order=desc')
+            if '/users/' in fu:
+                break
+        for m in _FC2_CARD.finditer(page):
+            num, title = m.group(1), H.unescape(m.group(2)).strip()
+            if num in seen or HIDE_TITLE.search(title) or KO_SKIP_MINOR.search(title):
+                continue
+            seen.add(num)
+            th = m.group(3); th = ('https:' + th) if th.startswith('//') else th
+            nx = page.find('/article_search.php?id=', m.end())   # 다음 카드 앞까지만 (길이 없는 카드에 옆 카드 길이가 붙지 않게)
+            d = _FC2_DUR.search(page, m.end(), min(nx if nx > 0 else len(page), m.end() + 4000))
+            _thumbs[th] = u
+            items.append({'code': 'FC2-PPV-' + num, 'title': title, 'thumb': th, 'dur': d.group(1) if d else ''})
+            if len(items) >= 30:
+                break
+    except (OSError, ValueError):
+        return {'ok': False, 'why': 'err'}
+    out = {'ok': bool(items), 'items': items}
+    _seller_cache[u] = (time.time(), out)
+    if len(_seller_cache) > 200:
+        _seller_cache.clear()
+    return out
+
+
+# 9.0: 🎞 품번 정보 대신 채우기 — JavBus 작품 페이지 (버튼 하나짜리 성인 확인은 AGE_COOKIES가 넘김)
+_JB_P = re.compile(r'<span class="header">([^<:]+):</span>\s*(?:<(?:a|span)\b[^>]*>)?([^<]*)')
+_JB_G = re.compile(r'<span class="genre"><label><input[^>]*><a [^>]*>([^<]+)</a>')
+_JB_S = re.compile(r'<div class="star-name"><a [^>]*title="([^"]+)"')
+
+
+def meta_javbus(code):
+    st, page, _ = fetch('https://www.javbus.com/' + code.upper(), 'ja,en;q=0.8')
+    m = re.search(r'<h3>([^<]+)</h3>', page or '') if st == 200 else None
+    if not m:
+        return {'ok': False, 'why': 'none'}
+    info = {k.strip(): H.unescape(v).strip() for k, v in _JB_P.findall(page)}
+    acts = [H.unescape(x) for x in _JB_S.findall(page)][:8]
+    tags = [H.unescape(x) for x in _JB_G.findall(page) if x not in ('高畫質', '數位馬賽克', '單體作品', 'DMM獨家')][:12]
+    title = H.unescape(m.group(1)).strip()
+    title = re.sub(r'^' + re.escape(info.get('識別碼') or code.upper()) + r'\s*', '', title, flags=re.I)
+    tail = re.compile(r'\s*(?:' + '|'.join(map(re.escape, acts)) + r')\s*$') if acts else None
+    while tail and tail.search(title) and len(tail.sub('', title)) >= 4:   # 끝에 붙은 배우 이름들 (순서 상관없이)
+        title = tail.sub('', title)
+    if any(HIDE_TITLE.search(x) or KO_SKIP_MINOR.search(x) for x in (y.replace('美少女', '') for y in [title] + tags)):
+        return {'ok': False, 'why': 'hidden'}
+    cv = re.search(r'<a class="bigImage" href="([^"]+)"', page)
+    mins = re.match(r'\d+', info.get('長度', ''))
+    return {'ok': True, 'code': info.get('識別碼') or code.upper(), 'title': title, 'date': info.get('發行日期', ''), 'mins': int(mins.group(0)) if mins else 0,
+            'maker': info.get('製作商', ''), 'label': info.get('發行商', ''), 'series': info.get('系列', ''), 'director': info.get('導演', ''),
+            'acts': [{'ja': a, 'en': ''} for a in acts], 'tags': tags, 'cover': urljoin('https://www.javbus.com/', cv.group(1)) if cv else '', 'src': 'javbus'}
+
+
+# 8.2: 📺 업로더·채널 구독 — 영상 페이지에서 올린 사람(채널) 찾기 → 그 사람의 최신 영상 목록 주소 (미리보기는 /check가 읽음)
+CHAN_RULES = [
+    (re.compile(r'(?:^|\.)xvideos\.com$'), re.compile(r'<li class="main-uploader"><a href="/([A-Za-z0-9_-]+)"[^>]*>.*?<span class="name">(?:<span[^>]*></span>)?\s*([^<]+)</span>', re.S),
+     lambda b, slug: f'{b}/profiles/{slug}/videos/new/0'),
+    (re.compile(r'(?:^|\.)pornhub\.com$'), re.compile(r'<span class="usernameWrapper">\s*<a href="(/(?:channels|model|users|pornstar)/[^"]+)"[^>]*>([^<]+)</a>'),
+     lambda b, path: b + path + ('/videos?o=da' if path.startswith('/channels/') else '/videos?o=mr')),
+    (re.compile(r'(?:^|\.)eporner\.com$'), re.compile(r'<li class="vit-uploader"><a href="(/profile/[^"/]+)/?"[^>]*>([^<]+)</a>'),
+     lambda b, path: b + path + '/uploaded-videos/'),
+    (re.compile(r'(?:^|\.)youporn\.com$'), re.compile(r'<div class="submitByLink">\s*<a href="(/(?:amateur|channel|pornstar|uservids)/[^"]+)">([^<]+)</a>'),
+     lambda b, path: b + path),
+    (re.compile(r'(?:^|\.)redtube\.com$'), re.compile(r'<div class="video_uploader_name">\s*<a href="(/(?:channels|amateur|users)/[^"]+)"()|<a class="author-title-text\s*" href="(/(?:amateur|channels)/[^"]+)">([^<]+)</a>'),
+     lambda b, path: b + path),
+    (re.compile(r'(?:^|\.)xhamster\.com$'), re.compile(r'href="https://xhamster\.com(/(?:channels|creators)/[^"/?#]+)"()'),
+     lambda b, path: b + path + '/newest'),
+]
+
+
+def chan_of(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower()
+    rule = next((r for r in CHAN_RULES if r[0].search(host)), None)
+    if not rule or not host_ok(url):
+        return {'ok': False, 'why': 'site'}
+    code, page, final = fetch(url)
+    if code != 200:
+        return {'ok': False, 'why': str(code)}
+    m = rule[1].search(page)
+    if not m:
+        return {'ok': False, 'why': 'none'}
+    g = [x for x in m.groups() if x is not None]
+    path, name = (g + ['', ''])[:2]
+    if not path and len(g) > 2:
+        path, name = g[2], g[3]
+    name = H.unescape(name or '').strip() or path.rstrip('/').rsplit('/', 1)[-1].replace('-', ' ')
+    base = f'{sp.scheme}://{sp.netloc}'
+    return {'ok': True, 'name': name[:40], 'page': rule[2](base, path), 'site': host.removeprefix('www.')}
+
+
+def judge_xvchan(url):   # XVideos 업로더 최신 영상 — 목록이 POST로만 나옴 (JSON)
+    req = urllib.request.Request(url, data=b'', headers={'User-Agent': UA, 'X-Requested-With': 'XMLHttpRequest'})
+    d = json.loads(urllib.request.urlopen(req, timeout=20).read(BODY_MAX))
+    items = []
+    for v in d.get('videos') or []:
+        eid, slug = v.get('eid'), (v.get('u') or '').rstrip('/').rsplit('/', 1)[-1]
+        if not eid:
+            continue
+        items.append({'href': f'https://www.xvideos.com/video.{eid}/{slug}', 'title': H.unescape(v.get('tf') or v.get('t') or ''), 'thumb': v.get('i') or '', 'dur': (v.get('d') or '').replace(' min', ':00') if re.fullmatch(r'\d+ min', v.get('d') or '') else ''})
+    if not items:
+        return {'st': 'no', 'why': 'text'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
+# 8.4: 공식 API로 검색 — Eporner(v2 API) · Pornhub·RedTube(웹마스터 API)
+#   화면(HTML)이 막히거나(지역·연령 인증·접속 검사) 결과를 못 읽을 때만 대신 씀 · 한글 검색은 API가 못 찾아서 화면이 먼저
+def _api_json(u):
+    req = urllib.request.Request(u, headers={'User-Agent': UA, 'Accept': 'application/json'})
+    return json.loads(urllib.request.urlopen(req, timeout=20).read(BODY_MAX))
+
+
+def _hms(sec):
+    try:
+        s = int(sec)
+    except (TypeError, ValueError):
+        return ''
+    return f'{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}' if s >= 3600 else f'{s // 60}:{s % 60:02d}'
+
+
+def api_search(url):
+    sp = urlsplit(url)
+    host = (sp.hostname or '').lower().removeprefix('www.')
+    qs = urllib.parse.parse_qs(sp.query)
+    items = []
+    if host == 'eporner.com':
+        m = re.match(r'/search/([^/]+)/(?:(\d+)/)?$', sp.path)
+        if not m:
+            return None
+        d = _api_json('https://www.eporner.com/api/v2/video/search/?' + urllib.parse.urlencode(
+            {'query': urllib.parse.unquote_plus(m.group(1)), 'per_page': 60, 'page': m.group(2) or 1, 'thumbsize': 'big', 'order': 'most-popular', 'gay': 0, 'lq': 1, 'format': 'json'}))
+        for v in d.get('videos') or []:
+            th = (v.get('default_thumb') or {}).get('src') or ''
+            it = {'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': th, 'dur': _hms(v.get('length_sec'))}
+            m2 = _EPO_PV.search(th)
+            if m2:
+                it['pv'] = m2.group(1).replace('static-key-cdn', 'static-ca-cdn') + '/' + m2.group(2) + '-preview.mp4'
+            items.append(it)
+    elif host == 'pornhub.com' and sp.path == '/video/search' and qs.get('search'):
+        a = {'search': qs['search'][0], 'page': (qs.get('page') or ['1'])[0], 'thumbsize': 'large'}   # 분류(아마추어)까지 넘기면 검색어와 상관없는 게 섞여서 검색어만
+        d = _api_json('https://www.pornhub.com/webmasters/search?' + urllib.parse.urlencode(a))
+        for v in d.get('videos') or []:
+            if v.get('segment') not in (None, '', 'straight'):
+                continue
+            items.append({'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': v.get('default_thumb') or v.get('thumb') or '', 'dur': v.get('duration') or ''})
+    elif host == 'redtube.com' and qs.get('search'):
+        d = _api_json('https://api.redtube.com/?' + urllib.parse.urlencode(
+            {'data': 'redtube.Videos.searchVideos', 'output': 'json', 'search': qs['search'][0], 'page': (qs.get('page') or ['1'])[0], 'thumbsize': 'big'}))
+        for w in d.get('videos') or []:
+            v = w.get('video') or {}
+            items.append({'href': v.get('url') or '', 'title': H.unescape(v.get('title') or ''), 'thumb': v.get('default_thumb') or v.get('thumb') or '', 'dur': v.get('duration') or ''})
+    else:
+        return None
+    items = [i for i in items if i['href'].startswith('https://') and len(i['title']) >= 4]
+    if not items:
+        return {'st': 'no', 'why': 'text', 'api': 1}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {}), 'api': 1}
+
+
+# 8.3: 🌐 사이트 추천 관련 영상 — 영상 페이지에 사이트가 넣어 둔 '관련 영상' (XVideos·XNXX는 페이지 안 JSON · 나머지는 페이지의 영상 카드)
+_rel_cache = OrderedDict()
+_XV_REL = re.compile(r'video_related=(\[.*?\]);')
+
+
+def related_of(url):
+    sp = urlsplit(url)
+    if sp.scheme not in ('http', 'https') or not host_ok(url):
+        return {'ok': False, 'why': 'site'}
+    hit = _rel_cache.get(url)
+    if hit and time.time() - hit[0] < 1800:
+        return hit[1]
+    try:
+        tx = txxx_related(url)
+    except Exception:
+        tx = None
+    if tx:
+        out = {'ok': True, 'items': screen(tx, url)[:40]}
+        out['ok'] = bool(out['items'])
+        _rel_cache[url] = (time.time(), out)
+        return out
+    code, page, final = fetch(url)
+    if code != 200:
+        return {'ok': False, 'why': str(code)}
+    base, me = f'{sp.scheme}://{sp.netloc}', url.split('#')[0].rstrip('/')
+    items = []
+    m = _XV_REL.search(page)
+    if m:
+        try:
+            for v in json.loads(m.group(1)):
+                if isinstance(v, dict) and v.get('u'):
+                    it = {'href': urljoin(base, v['u']), 'title': H.unescape(v.get('tf') or v.get('t') or ''), 'thumb': v.get('i') or '', 'dur': v.get('d') or ''}
+                    if v.get('ipu'):
+                        it['pv'] = v['ipu']
+                    items.append(it)
+        except (ValueError, TypeError, AttributeError):
+            items = []
+    if not items:
+        host = (sp.hostname or '').lower().removeprefix('www.')
+        seen = set()
+        for it in preview_items(page, final or url):
+            h2 = it['href'].split('#')[0].rstrip('/')
+            t = (it.get('title') or '').strip().lower()
+            if h2 == me or not t or t in seen or re.search(r'\.(?:jpe?g|png|webp|gif)$', h2, re.I):
+                continue
+            if (urlsplit(h2).hostname or '').lower().removeprefix('www.') != host or not VIDEO_HREF.search(urlsplit(h2).path + ('?' + urlsplit(h2).query if urlsplit(h2).query else '')):
+                continue
+            seen.add(t)
+            items.append(it)
+    items = screen([it for it in items if it['href'].split('#')[0].rstrip('/') != me], url)[:40] if items else []
+    out = {'ok': bool(items), 'items': items}
+    _rel_cache[url] = (time.time(), out)
+    while len(_rel_cache) > 500:
+        _rel_cache.popitem(last=False)
+    return out
+
+
+def judge_madou(url):
+    code, html, final = fetch(url)
+    if code != 200:
+        return None
+    items = [it for it in extract(html, final or url, limit=LIMIT, loose=True)
+             if urlsplit(it['href']).path.endswith('.html') and not MADOU_SKIP.search(it['title']) and not KO_SKIP_MINOR.search(it['title'])]
+    if not items:
+        return {'st': 'no', 'why': 'text'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
+# 6.9: 사이트가 공개로 내놓은 새 영상 알림(RSS) — 검색 화면은 접속 검사로 막혀도 이건 열려 있는 곳 (Jable)
+def judge_rss(url):
+    code, body, final = fetch(url)
+    if code != 200 or '<rss' not in body[:2000]:
+        return None
+    items = []
+    for it in re.findall(r'<item>(.*?)</item>', body, re.S)[:LIMIT]:
+        g = lambda tag: (re.search(r'<%s>\s*(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?\s*</%s>' % (tag, tag), it, re.S) or [None, ''])[1]
+        t = re.sub(r'\s+', ' ', H.unescape(re.sub(r'<[^>]+>', ' ', g('title')))).strip()
+        img = re.search(r'<img[^>]+src="([^"]+)"', g('description'))
+        link = g('link').strip()
+        if link.startswith('https://') and img and len(t) >= 4:
+            items.append({'href': link, 'title': t[:140], 'thumb': H.unescape(img.group(1)), 'dur': ''})
+    if not items:
+        return {'st': 'no', 'why': 'rss'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
+# 6.7: WordPress 사이트 — 화면에서 카드를 못 읽으면 WordPress가 공개로 여는 글 목록(/wp-json)으로 받음
+def judge_wp(url):
+    u = urllib.parse.urlsplit(url)
+    q = (urllib.parse.parse_qs(u.query).get('s') or [''])[0].strip()
+    if not q:
+        return None
+    api = f'{u.scheme}://{u.netloc}/wp-json/wp/v2/posts?search={urllib.parse.quote(q)}&per_page={LIMIT}&_embed=wp:featuredmedia'
+    code, body, _ = fetch(api)
+    if code != 200 or not body.lstrip().startswith('['):
+        return None
+    items = []
+    for x in json.loads(body):
+        t = re.sub(r'<[^>]+>', '', H.unescape((x.get('title') or {}).get('rendered') or '')).strip()
+        med = ((x.get('_embedded') or {}).get('wp:featuredmedia') or [{}])[0] or {}
+        sz = (med.get('media_details') or {}).get('sizes') or {}
+        th = (sz.get('medium') or sz.get('medium_large') or {}).get('source_url') or med.get('source_url') or ''
+        if x.get('link') and len(t) >= 4 and th:
+            items.append({'href': x['link'], 'title': t[:140], 'thumb': th, 'dur': ''})
+    if not items:
+        return {'st': 'no', 'why': 'wp'}
+    items = screen(items, url)
+    return {'st': 'yes', 'n': len(items), 'items': items, 'hid': _last_hidden.get(url, 0), 'hidk': _last_hidkind.get(url, {})}
+
+
 def judge(url, lang=None):
+    if (urllib.parse.urlsplit(url).hostname or '').lower().endswith('redgifs.com'):
+        try:
+            r = judge_redgifs(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'madou.club':
+        try:
+            r = judge_madou(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if (urllib.parse.urlsplit(url).hostname or '').lower().removeprefix('www.') == 'fans-sokuhou.com':
+        try:
+            r = judge_fanssoku(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    if re.match(r'https://www\.xvideos\.com/profiles/[A-Za-z0-9_-]+/videos/new/\d+$', url):   # 8.2: 📺 구독한 XVideos 업로더
+        try:
+            return judge_xvchan(url)
+        except Exception:
+            return {'st': 'unk', 'why': 'err'}
+    if re.search(r'/rss/?$', urllib.parse.urlsplit(url).path):
+        try:
+            r = judge_rss(url)
+        except Exception:
+            r = None
+        if r:
+            return r
+    r = judge_html(url, lang)
+    if r.get('st') != 'yes' and r.get('why') != '404':   # 8.4: 화면이 막히거나 못 읽으면 공식 API로
+        try:
+            a = api_search(url)
+        except Exception:
+            a = None
+        if a and a['st'] == 'yes':   # API도 못 찾으면 원래 결과(막힘 등) 그대로
+            return a
+    # 6.10: SunPorno — 검색 주소(/s/)는 접속 검사로 막혀도 태그 주소(/tags/…/)는 열려 있음 → 전체 말 태그 → 첫 단어 태그
+    sp = urllib.parse.urlsplit(url)
+    if r.get('st') != 'yes' and (sp.hostname or '').lower().endswith('sunporno.com') and sp.path.startswith('/s/'):
+        q = urllib.parse.unquote_plus(sp.path[3:].strip('/')).lower()
+        dash = lambda x: re.sub(r'[^a-z0-9]+', '-', x).strip('-')
+        for slug in dict.fromkeys([dash(q), dash(q.split()[0] if q.split() else '')]):
+            if slug:
+                t = judge_html(f'{sp.scheme}://{sp.netloc}/tags/{slug}/', lang)
+                if t.get('st') == 'yes':
+                    for it in t.get('items') or []:
+                        it['title'] = re.sub(r'^Porn Videos\s*', '', it['title'])
+                    return t
+    if r.get('st') != 'yes' and r.get('why') in ('few', 'js-or-empty') and '?s=' in url:
+        try:
+            w = judge_wp(url)
+        except Exception:
+            w = None
+        if w:
+            return w
+    if r.get('st') == 'yes' and (sp.hostname or '').lower().removeprefix('www.') == '91porn.com':
+        try:
+            add_91pv(r.get('items') or [], f'{sp.scheme}://{sp.netloc}')
+        except Exception:
+            pass
+    return r
+
+
+# 7.2: 91Porn — 사이트 스크립트(/js/rotator.js)에 적힌 미리보기 주소 규칙 ('…/thumb/'+번호+'.mp4')을 읽어 씀 · 하루 한 번 새로 읽음
+_91pv = {'pre': '', 'at': 0}
+_91RE = re.compile(r'''src=["'](https://[a-z0-9.-]+/thumb/)'\s*\+\s*video_id\s*\+\s*'\.mp4''')
+
+
+def add_91pv(items, base):
+    if time.time() - _91pv['at'] > 86400:
+        _91pv['at'] = time.time()
+        code, body, _ = fetch(base + '/js/rotator.js')
+        m = _91RE.search(body or '') if code == 200 else None
+        if m:
+            _91pv['pre'] = m.group(1)
+    if not _91pv['pre']:
+        return
+    for it in items:
+        m = re.search(r'/thumb/(\d+)\.jpg', it.get('thumb') or '')
+        if m and not it.get('pv'):
+            it['pv'] = _91pv['pre'] + m.group(1) + '.mp4'
+
+
+def judge_html(url, lang=None):
     q = urllib.parse.urlsplit(url)
     if (q.hostname or '').endswith('reddit.com') and '/search' in q.path:
         return judge_reddit(url)
@@ -903,7 +1697,7 @@ def judge(url, lang=None):
         return {'st': 'unk', 'code': code}
     body = re.sub(r'<script\b.*?</script>|<style\b.*?</style>', ' ', html, flags=re.S | re.I)
     text = re.sub(r'<[^>]+>', ' ', body)
-    if NO_RESULT.search(text, 0, 400_000):          # 휴대폰 CPU 절약: 앞부분만 확인 (안내 문구는 위쪽에 있음)
+    if NO_RESULT.search(text[:400_000].lower()):          # 휴대폰 CPU 절약: 앞부분만 확인 (안내 문구는 위쪽에 있음)
         return {'st': 'no', 'why': 'text'}
     items = preview_items(html, final or url)
     hid = _last_hidden.get(final or url, 0)
@@ -920,24 +1714,95 @@ def judge(url, lang=None):
     return {'st': 'unk', 'why': 'few', 'n': n}
 
 
-def cached_judge(url, lang=None):
-    key = url + ('|' + lang if lang else '')
-    with _cache_lock:
-        hit = _cache.get(key)
-        if hit:
-            _cache.move_to_end(key)
-    if hit and time.time() - hit[0] < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
-        return hit[1]
+# 10.1: 🔌 사이트별 차단기 (Netflix Hystrix·pybreaker 방식) — 연결 오류가 3번 이어진 사이트는 2분 쉼 (또 그러면 4·8·16분)
+#       → 죽은 사이트 때문에 검색마다 30초씩 기다리지 않음. 여러 사이트가 한꺼번에 끊기면(VPN 꺼짐 등) 사이트 탓이 아니라서 안 쉼
+_brk, _brk_lock, _err_hosts = {}, threading.Lock(), OrderedDict()
+BRK_FAILS, BRK_BASE, BRK_MAXLV, NET_DOWN = 3, 120, 4, 8
+
+
+def _brk_host(url):
+    return (urllib.parse.urlsplit(url).hostname or '').lower()
+
+
+def brk_open(host):
+    with _brk_lock:
+        b = _brk.get(host)
+        return bool(b and b[1] > time.time())
+
+
+def brk_note(host, err):
+    now = time.time()
+    with _brk_lock:
+        b = _brk.setdefault(host, [0, 0, 0])   # [이어진 실패 수, 쉬는 끝 시각, 단계]
+        if not err:
+            _brk[host] = [0, 0, 0] if b[1] < now else b
+            return
+        _err_hosts[host] = now
+        for h in [h for h, t in _err_hosts.items() if now - t > 30]:
+            del _err_hosts[h]
+        if len(_err_hosts) >= NET_DOWN:   # 30초 안에 8곳 넘게 끊김 = 내 쪽 연결 문제 → 아무도 안 쉬게
+            for x in _brk.values():
+                x[0], x[1] = 0, 0
+            return
+        b[0] += 1
+        if b[0] >= BRK_FAILS:
+            b[2] = min(b[2] + 1, BRK_MAXLV)
+            b[1] = now + BRK_BASE * 2 ** (b[2] - 1)
+            b[0] = 0
+
+
+def brk_reset():
+    with _brk_lock:
+        _brk.clear(); _err_hosts.clear()
+
+
+# 10.1: ⚡ 지난 결과 먼저 (stale-while-revalidate · HTTP 캐시·SWR 방식) — 10분~1시간 된 결과는 바로 돌려주고 뒤에서 새로 받음
+SWR_MAX = 3600
+_refreshing = set()
+
+
+def _judge_store(key, url, lang):
+    host = _brk_host(url)
+    if brk_open(host):
+        return {'st': 'unk', 'why': 'resting', 'err': 1}
     try:
         res = judge(url, lang)
     except Exception as e:
         res = {'st': 'unk', 'why': type(e).__name__, 'err': 1}
+    brk_note(host, bool(res.get('err')))
     with _cache_lock:
         _cache[key] = (time.time(), res)
         _cache.move_to_end(key)
         while len(_cache) > CACHE_MAX:
             _cache.popitem(last=False)
     return res
+
+
+def _refresh_bg(key, url, lang):
+    try:
+        _judge_store(key, url, lang)
+    finally:
+        with _cache_lock:
+            _refreshing.discard(key)
+
+
+def cached_judge(url, lang=None):
+    key = url + ('|' + lang if lang else '')
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit:
+            _cache.move_to_end(key)
+    age = time.time() - hit[0] if hit else 1e9
+    if hit and age < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
+        return hit[1]
+    if hit and not hit[1].get('err') and hit[1].get('st') == 'yes' and age < SWR_MAX:
+        with _cache_lock:
+            go = key not in _refreshing
+            _refreshing.add(key)
+        if go:
+            threading.Thread(target=_refresh_bg, args=(key, url, lang), daemon=True).start()
+        return hit[1]
+    return _judge_store(key, url, lang)
 
 
 # XVideos·XNXX는 요청 언어에 맞춰 제목을 번역해서 보여줌 (한국어로 바뀌면 일본 작품인지 알 수 없음)
@@ -1373,20 +2238,65 @@ SRC_RULES = [
     # 5.9: YouJizz(화질 목록) · PornOne(<source>) · KVS 계열(get_file → 쿠키가 있어야 진짜 파일 주소로 넘겨줌 → 서버가 풀어 줌)
     (re.compile(r'(?:^|\.)youjizz\.com$'), [('yj', re.compile(r'"filename"\s*:\s*"(//(?![^"]*/_hls/)[^"]+?-\d+-(\d+)-\d+-h264\.mp4[^"]*)"'))]),   # _hls(조각 방식)는 빼고 mp4만
     (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
-    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com)$'), [('txxx', None)]),
+    (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com|upornia\.com|vjav\.com)$'), [('txxx', None)]),
     # 6.1: 페이지에 파일 주소가 그대로 있는 곳 (pg = 서버 중계 · hls = 바로) · 실측으로 뺀 곳: JavDock(10초 맛보기만) · AV01(조각 막힘)
     (re.compile(r'(?:^|\.)porndroids\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.porndroids\.com/[^"]+?\.mp4[^"]*)"'))]),   # 6.2
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
+    (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
+    (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|xasiat\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
+    (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
+    (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
+def nuvid_src(url):
+    """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
+    m = re.search(r'/video/(\d+)', urlsplit(url).path)
+    if not m:
+        return {'st': 'no'}
+    d = _api_json(f'https://www.nuvid.com/player_config_json/?vid={m.group(1)}&aid=0&domain_id=0&embed=0&check_speed=0')
+    files = d.get('files') if isinstance(d, dict) else None
+    u2 = files and (files.get('hq') or files.get('lq'))
+    if not u2 or not u2.startswith('https://'):
+        return {'st': 'no'}
+    _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+    return {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+
+
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
 
 
+_PRIVATE_HOST = re.compile(r'^(?:localhost|[\d.]+|\[[0-9a-f:.]+\]|.*\.(?:local|lan|home|internal|localdomain))$', re.I)
+
+
+def epo_dload_ok(u):
+    """6.6: Eporner 다운로드 주소가 영상을 주는지 (로그인 화면으로 넘기면 False) — 1바이트만 받아 봄"""
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': UA, 'Referer': 'https://www.eporner.com/', 'Range': 'bytes=0-0'}), timeout=12)
+        try:
+            ct = (r.headers.get('Content-Type') or '').lower()
+            return '/login' not in urlsplit(r.geturl()).path and 'text/html' not in ct
+        finally:
+            r.close()
+    except urllib.error.HTTPError as e:
+        return e.code not in (401, 403)
+    except Exception:
+        return True   # 잠깐 안 되는 건 예전처럼 (재생하면서 다시 시도)
+
+
 def vproxy_ok(host):
+    # 6.4: IP 숫자 주소·localhost·내부망 이름은 절대 중계 안 함 (사이트 페이지가 집 공유기 같은 내부 주소를 적어 두는 경우 막기)
+    if not host or _PRIVATE_HOST.match(host):
+        return False
     t = _vproxy_dyn.get(host)
+    if len(_vproxy_dyn) > 300:   # 오래된 허락은 정리 (끝없이 쌓이지 않게)
+        now = time.time()
+        for k in [k for k, v in _vproxy_dyn.items() if now - v > 10800]:
+            _vproxy_dyn.pop(k, None)
     return bool(VPROXY_HOSTS.search(host)) or (t is not None and time.time() - t < 10800)
 
 
@@ -1482,21 +2392,25 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
     return loc if loc.startswith('https://') else None
 _EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
 _XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner)\.com$')   # 5.0: Referer가 있어야 주는 곳만 서버가 중계
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy|analdin)\.com$')   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계   # 10.2: Analdin 미리보기
 _src_cache = OrderedDict()
 
 
 def video_src(url):
     host = (urlsplit(url).hostname or '').lower()
+    f2 = re.fullmatch(r'https://adult\.contents\.fc2\.com/article/(\d{5,8})/?', url.split('?')[0])
+    if f2:   # 9.3: FC2 — 공식 샘플 영상 (품번 정보와 같은 거르기를 거친 것만)
+        m = meta_of('fc2-ppv-' + f2.group(1))
+        return {'st': 'ok', 'kind': 'mp4', 'src': m['sample']} if m.get('ok') and m.get('sample') else {'st': 'no'}
     rules = next((r for hre, r in SRC_RULES if hre.search(host)), None)
     if not rules or not host_ok(url):
         return {'st': 'no'}
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
-    if rules[0][0] in ('kvs', 'txxx'):
+    if rules[0][0] in ('kvs', 'txxx', 'nuvid'):
         try:
-            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url)
+            out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url) if rules[0][0] == 'txxx' else nuvid_src(url)
         except Exception:
             out = {'st': 'err'}
         if out.get('st') == 'ok':
@@ -1509,7 +2423,7 @@ def video_src(url):
     out = {'st': 'no'}
     for kind, rx in rules:
         if kind in ('yj', 'src'):   # 5.9: (주소, 화질) 목록 → 720 이하 중 가장 큰 것 → 서버 중계
-            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/'))}
+            cands = {int(q): (('https:' + p_) if p_.startswith('//') else p_).replace('&amp;', '&') for p_, q in rx.findall(html_.replace('\\/', '/').replace('\\u0026', '&'))}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
                 u2 = cands[q]
@@ -1521,6 +2435,9 @@ def video_src(url):
             cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
+                if not epo_dload_ok(cands[q]):   # 6.6: 로그인해야 받는 영상(긴 영상 등) → 우리 플레이어 말고 원래 플레이어로 (예전엔 0:00에서 멈춰 있었음)
+                    out = {'st': 'no', 'why': 'login'}
+                    break
                 # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
                 out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
                 th = [[int(t_), u_] for t_, u_ in _EPO_THUMBS.findall(html_)][:40]   # 6.3: 장면 사진 (시간 · 사진) — 영상을 안 받고 바로
@@ -1534,11 +2451,26 @@ def video_src(url):
                 out = {'st': 'ok', 'kind': 'mp4', 'src': cands[0]}
                 break
             continue
+        if kind == 'frame':   # 8.0: 페이지 → 영상 창(iframe) → 그 안의 mp4 → 서버 중계 (Fyptt)
+            m = rx[0].search(html_)
+            if not m:
+                continue
+            try:
+                c2, h2, _ = fetch(H.unescape(m.group(1)))
+            except Exception:
+                continue
+            m = c2 == 200 and rx[1].search(h2.replace('&amp;', '&'))
+            if m:
+                u2 = m.group(1)
+                _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
+                out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+                break
+            continue
         m = rx.search(html_.replace('\\/', '/').replace('\\u0026', '&').replace('&amp;', '&'))
         if not m:
             continue
         if kind == 'pg':   # 6.1: 그 파일을 서버가 중계 (Referer 필요한 곳 · 같은 곳이라 소리 분석도 됨)
-            u2 = urllib.parse.quote(m.group(1), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도
+            u2 = urllib.parse.quote(H.unescape(m.group(1)), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도 · 7.7: &#039; 같은 HTML 글자도 풀어서 (KoreanPornMovie)
             _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
             out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
             break
@@ -1553,7 +2485,16 @@ def video_src(url):
             except Exception:
                 out = {'st': 'no'}
             break
-        out = {'st': 'ok', 'kind': kind, 'src': m.group(1)}
+        src_ = m.group(1)
+        if kind == 'hls' and '.av1.' in src_:   # 7.6: XHamster가 AV1만 적어 둠 → 같은 열쇠로 H.264판이 있으면 그쪽 (AV1은 폰에 따라 안 나옴)
+            h264 = src_.replace('.av1.', '.h264.')
+            try:
+                c3, b3, _ = fetch(h264)
+                if c3 == 200 and b3.lstrip().startswith('#EXTM3U'):
+                    src_ = h264
+            except Exception:
+                pass
+        out = {'st': 'ok', 'kind': kind, 'src': src_}
         sp_ = _XV_SPRITE.search(html_)   # 6.3: XVideos·XNXX 장면 묶음 사진 (10×10 = 영상 전체를 100장)
         if sp_:
             out['sprite'] = {'url': sp_.group(1), 'cols': 10, 'rows': 10}
@@ -1626,9 +2567,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlsplit(self.path)
-        if p.path not in ('/apply-update', '/backup') or not self.host_ok_local() or not self.headers.get('Origin'):
+        if p.path not in ('/apply-update', '/backup', '/rimg') or not self.host_ok_local() or not self.headers.get('Origin'):
             self.send_error(403)
             return
+        if p.path == '/rimg':   # 8.2: 📷 캡처로 찾기
+            n = int(self.headers.get('Content-Length') or 0)
+            if not 0 < n <= RIMG_MAX or not (self.headers.get('Content-Type') or '').startswith('image/'):
+                self.send_error(400)
+                return
+            try:
+                res = rimg_search(self.rfile.read(n))
+            except Exception as e:
+                res = {'ok': False, 'why': 'err', 'err': str(e)[:100]}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
         if p.path == '/backup':   # 5.3: 📦 자동 백업 저장
             n = int(self.headers.get('Content-Length') or 0)
             if not 0 < n <= BACKUP_MAX or 'json' not in (self.headers.get('Content-Type') or ''):
@@ -1719,6 +2670,9 @@ class Handler(SimpleHTTPRequestHandler):
             if any((it.get('manual') and not it.get('title') and it.get('t_try', 0) < 2) or (it.get('title') and not it.get('thumb') and not it.get('th_try')) for it in d['items']) and not _fill_busy[0]:
                 threading.Thread(target=codes_fill_manual, daemon=True).start()   # 4.4: 못 찾은 제목 다시 (JavDB)
             return self.send_bytes('application/json', json.dumps({**codes_view(d), 'added': added}, ensure_ascii=False).encode())
+        if p.path == '/brk-reset':   # 10.1: [다시 확인] — 쉬는 사이트도 바로 다시
+            brk_reset()
+            return self.send_bytes('application/json', b'{"ok":1}')
         if p.path == '/info':
             sync_files()
             return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
@@ -1740,6 +2694,24 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/tags':   # 4.9: 🏷 영상 태그
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_tags(u), ensure_ascii=False).encode())
+        if p.path == '/chan':   # 8.2: 📺 이 영상 올린 사람
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            try:
+                res = chan_of(u)
+            except Exception:
+                res = {'ok': False, 'why': 'err'}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
+        if p.path == '/related':   # 8.3: 🌐 사이트 추천 관련 영상
+            u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
+            try:
+                res = related_of(u)
+            except Exception:
+                res = {'ok': False, 'why': 'err'}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
+        if p.path == '/fc2seller':   # 9.7: 👤 FC2 판매자의 다른 작품
+            return self.send_bytes('application/json', json.dumps(fc2_seller((urllib.parse.parse_qs(p.query).get('u') or [''])[0]), ensure_ascii=False).encode())
+        if p.path == '/meta':   # 8.2: 🎞 품번 정보
+            return self.send_bytes('application/json', json.dumps(meta_of((urllib.parse.parse_qs(p.query).get('c') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/src':   # 4.1: 🎬 영상 파일 주소
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             return self.send_bytes('application/json', json.dumps(video_src(u)).encode())
@@ -1799,6 +2771,8 @@ class Handler(SimpleHTTPRequestHandler):
         if sp.scheme != 'https' or not vproxy_ok((sp.hostname or '').lower()) or not re.match(r'^https://[a-z0-9.-]+/$', ref):
             self.send_error(403); return
         hdr = {'User-Agent': UA, 'Referer': ref}
+        if (sp.hostname or '').lower().endswith('twimg.com'):   # 7.8: X 영상 서버는 남의 Referer가 붙으면 403 (myfans 속보)
+            hdr.pop('Referer')
         if self.headers.get('Range'):
             hdr['Range'] = self.headers['Range']
         try:
@@ -1807,6 +2781,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(e.code); return
         except Exception:
             self.send_error(502); return
+        if 'text/html' in (r.headers.get('Content-Type') or '').lower():   # 6.6: 영상 대신 웹페이지(로그인 화면 등) → 바로 실패로 (재생 화면이 멈춰 있지 않고 원래 플레이어로 넘어가게)
+            r.close(); self.send_error(502); return
         self.send_response(r.status)
         for k in ('Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges'):
             if r.headers.get(k):

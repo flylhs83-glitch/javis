@@ -2,10 +2,10 @@
    ① 사이트 인기 목록 (실측으로 되는 61곳 · 오늘 인기·급상승·베스트, 없으면 첫 화면 최신·인기 · v15.0: 9곳을 '오늘' 주소로)
    ② 시간대 조합 3개 (낮: 흔한 조합 · 저녁: 하드 1 · 새벽: 하드 2 · 🔥 내 취향 조합 1개 섞음) → 큰 사이트 몇 곳에서 검색
    노모·流出은 '찾는 조건': 켜면 처음부터 무수정·流出로 찾아옴 (인기 목록 대신 그 조건으로 검색) · 강도·거르는 말은 검색과 같음 */
-const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/"};
+const TREND_PAGES = {"koreanpornmovie.com": "/", "www.eporner.com": "/most-viewed/daily", "xhamster.com": "/most-viewed/daily", "www.xvideos.com": "/", "www.xnxx.com": "/hits/", "www.pornhub.com": "/video?o=ht", "www.youporn.com": "/most_viewed/?period=day", "www.redtube.com": "/hot/", "hqporner.com": "/", "www.nudevista.com": "/", "www.pornmd.com": "/popular/", "www.xasiat.com": "/most-popular/?sort_by=video_viewed_today", "tktube.live": "/", "javtiful.com": "/videos?sort=most_viewed&period=today", "javgiga.com": "/", "kissjav.li": "/most-popular/?sort_by=video_viewed_today", "javtrailers.com": "/videos?o=mv&t=t", "sextb.net": "/", "brutaljav.com": "/best/", "roshy.tv": "/video?o=ht", "njavtv.com": "/", "www.bestjavporn.com": "/", "www.javhdporn.net": "/", "www.javdock.com": "/", "www.javxxx.me": "/", "www.av01.media": "/video?o=ht", "javdb.com": "/", "jav.guru": "/best/", "www.javmost.ws": "/", "taiav.com": "/", "asiansexdiary.com": "/", "tuktukpatrol.com": "/video?o=ht", "twistedasian.com": "/", "cnnamador.com": "/", "www.pornuj.cz": "/", "www.yaeby.pro": "/top-rated/", "www.tube8.com": "/", "www.tnaflix.com": "/", "www.youjizz.com": "/", "www.thumbzilla.com": "/", "www.drtuber.com": "/", "www.4tube.com": "/popular/?time=24h", "xxxbunker.com": "/", "www.sunporno.com": "/trending/", "pornone.com": "/", "luxuretv.com": "/most-viewed/", "www.fpo.xxx": "/video?o=ht", "zbporn.tv": "/most-popular/?sort_by=video_viewed_today", "www.sexvid.xxx": "/", "www.amaporn.com": "/", "www.solopornoitaliani.xxx": "/", "segavideo.it": "/most-popular/", "www.itpornit.com": "/most-popular/", "xgroovy.com": "/best/", "www.porndroids.com": "/most-viewed/", "www.porntrex.com": "/most-popular/daily/", "sxyprn.com": "/popular/", "www.tubeorigin.com": "/trending/", "fapindex.com": "/", "www.nuvid.club": "/", "anyporn.com": "/popular/", "www.anysex.com": "/most-popular/"};
 const TREND_WORD = { kr: 'korean', jp: 'japanese', cn: 'chinese', sea: 'asian', lat: 'latina', ee: 'czech' };
 const TREND_MS = 3 * 3600e3;   // 인기 목록은 3시간 지나면 새로 읽음
-let trendActs = false;   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
+let trendActs = false, trendSubs = false;   // v23.3: 📺 구독 새 영상만   // v16.0: ⭐ 따라가는 배우 신작만 모아 보기
 let trendOn = false, trendSeed = 0, trendSrc = [], trendCombos = [], trendTimer = 0;
 const trendActive = () => trendOn && RES_OK && !$('english').value.trim() && !koOnly();
 const curRegionKey = () => pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
@@ -33,7 +33,7 @@ function comboQueries(combo) {
   return [en.join(' '), ja || null];
 }
 function trendSites(ids) {
-  return ids.flatMap(id => SITES[id] || []).filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !STORY_SITES.has(s.name));
+  return ids.flatMap(id => SITES[id] || []).filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !STORY_SITES.has(s.name) && !s.noCheck);
 }
 function buildTrend() {
   const reg = curRegionKey(), nomo = $('nomo').checked, leak = $('leakOn').checked, word = TREND_WORD[reg] || '';
@@ -43,6 +43,12 @@ function buildTrend() {
   const sites = trendSites(ids);
   const src = [], seenU = new Set();
   const push = (s, u, tag) => { if (u && !seenU.has(u) && !isBlockedNow(u)) { seenU.add(u); src.push([s.name, s.name, u, tag]); } };
+  const subSite = p => ALL_SITES.find(x => !isHidden(x) && hostOf(baseOf(x)) === hostOf(p));
+  if (trendSubs && chanSubs.length) {   // v23.3: 📺 구독한 업로더 최신 영상 (최대 12명)
+    for (const c of chanSubs) { const s = subSite(c.p); if (s) push(s, c.p, '📺 ' + c.n); }
+    trendCombos = [];
+    return src;
+  }
   if (trendActs && followActs.length) {   // ⭐ 배우 신작: 따라가는 배우 최대 8명 × 사이트 4곳 · 사이트 최신순
     if (!ACT_RE) actressHits([]);
     filterOverride = { sort: 'new', dur: 0, hd: false };
@@ -66,6 +72,9 @@ function buildTrend() {
     } else if (TREND_PAGES[host] && !(reg !== 'all' && general.has(host))) push(s, baseOf(s).replace(/\/$/, '') + TREND_PAGES[host], 'pop');
     else if (reg !== 'all') push(s, siteHref(s, word, null, false), 'pop');   // 나라 칸의 큰 사이트: 나라 말로
   }
+  // v20.4: 검색은 막혀 있고 첫 화면(새 작품)만 열린 사이트 → 첫 화면을 인기 목록처럼 (일본·전체 · 노모·流出 아닐 때)
+  if (!nomo && !leak)   // v20.8: 그 지역 칸에 있는 사이트만 (Jable 中文 → 중화권)
+    for (const s of (reg === 'all' ? ALL_SITES : SITES[REGION_SEC[reg]] || []).filter(s => (s.trendHome && s.home || s.feed) && !isHidden(s))) push(s, baseOf(s).replace(/\/$/, '') + (s.feed || s.home), 'pop');   // v20.7: Jable 새 영상 알림(RSS)
   // ⭐ 따라가는 배우 (최대 3명): 일본 배우는 JAV 사이트 3곳 · 서양 배우는 큰 사이트 3곳에서 이름으로
   if (!ACT_RE) actressHits([]);
   for (const ko of followActs.slice(0, 3)) {
@@ -73,6 +82,8 @@ function buildTrend() {
     const pool = trendSites(a[2] ? ['javLinks'] : ['intlLinks']).filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 3);
     for (const s of pool) push(s, siteHref(s, a[1] + (nomo && a[2] ? ' uncensored' : ''), a[2] || null, nomo), '⭐ ' + ko);
   }
+  // v23.3: 📺 구독한 업로더 (최대 3명, 돌아가며)
+  for (let k = 0; k < Math.min(3, chanSubs.length); k++) { const c = chanSubs[(k + trendSeed) % chanSubs.length], s = subSite(c.p); if (s) push(s, c.p, '📺 ' + c.n); }
   // ② 시간대 조합: 조합마다 사이트 몇 곳씩 나눠서 (같은 사이트에 조합이 몰리지 않게)
   trendCombos = pickTrendCombos();
   const big = sites.filter(s => !/\{tag|\{dash/.test(s.search)).slice(0, 18);
@@ -111,7 +122,7 @@ async function trendRun() {
 }
 // v16.0: ⚡ 바로 뜨는 첫 화면 — 지금 뜨는 결과를 저장해 두고, 다음에 앱을 열면 그걸 먼저 보여준 뒤 뒤에서 새로 받음
 const TREND_CACHE_MS = 24 * 3600e3;
-const trendCond = () => [trendActs ? 'acts' : '', curRegionKey(), $('nomo').checked ? 1 : 0, $('leakOn').checked ? 1 : 0].join('|');
+const trendCond = () => [trendActs ? 'acts' : trendSubs ? 'subs' : '', curRegionKey(), $('nomo').checked ? 1 : 0, $('leakOn').checked ? 1 : 0].join('|');
 function saveTrendCache() {
   const data = {};
   for (const u of [...new Set(trendSrc.map(x => x[2]))]) {
@@ -150,7 +161,8 @@ function trendBar() {
   const urls = [...new Set(trendSrc.map(x => x[2]))], wait = urls.filter(u => (resInfo[u] || {}).st === 'wait').length;
   const ok = urls.filter(u => (resInfo[u] || {}).st === 'yes').length, re = urls.filter(u => (resInfo[u] || {}).re === resRun).length;
   const cond = [$('nomo').checked && '🇯🇵 노모', $('leakOn').checked && '流出'].filter(Boolean).join(' + ');
-  if (trendActs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `⭐ 따라가는 배우 신작 · ${followActs.slice(0, 8).join(' · ')} · 사이트 최신순` }));
+  if (trendSubs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `📺 구독 새 영상 · ${chanSubs.map(c => c.n).join(' · ')}` }));
+  else if (trendActs) bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `⭐ 따라가는 배우 신작 · ${followActs.slice(0, 8).join(' · ')} · 사이트 최신순` }));
   else bar.append(Object.assign(document.createElement('div'), { className: 'h', textContent: `🔥 지금 뜨는 ${{ all: '', kr: '🇰🇷', jp: '🇯🇵', cn: '🇨🇳', sea: '🌏', lat: '🌎', ee: '🇪🇺' }[curRegionKey()] || ''}${cond ? ' · ' + cond : ''} · ${trendSlot()[0]} 조합` }));
   const row = Object.assign(document.createElement('div'), { className: 'cs' });
   for (const c of trendCombos) {
@@ -160,11 +172,15 @@ function trendBar() {
   }
   const sh = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle', textContent: '🎲 다시 섞기' });
   sh.addEventListener('click', () => startTrend(true));
-  if (!trendActs) row.append(sh);
+  if (!trendActs && !trendSubs) row.append(sh);
   const ab = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle' + (trendActs ? ' on' : ''), textContent: trendActs ? '🔥 지금 뜨는으로' : '⭐ 배우 신작' + (followActs.length ? ` (${followActs.length})` : ''),
     title: followActs.length ? '따라가는 배우들의 새 작품만 모아 보기' : '재생 창에서 ☆ 따라가기를 누른 배우가 여기 모여요' });
-  ab.addEventListener('click', () => { if (!followActs.length && !trendActs) { ab.textContent = '재생 창에서 ☆ 배우 따라가기를 먼저 눌러 주세요'; return; } trendActs = !trendActs; startTrend(false, true); });
-  row.append(ab);
+  ab.addEventListener('click', () => { if (!followActs.length && !trendActs) { ab.textContent = '재생 창에서 ☆ 배우 따라가기를 먼저 눌러 주세요'; return; } trendActs = !trendActs; trendSubs = false; startTrend(false, true); });
+  if (!trendSubs) row.append(ab);
+  const sb = Object.assign(document.createElement('button'), { type: 'button', className: 'shuffle' + (trendSubs ? ' on' : ''), textContent: trendSubs ? '🔥 지금 뜨는으로' : '📺 구독' + (chanSubs.length ? ` (${chanSubs.length})` : ''),
+    title: chanSubs.length ? '구독한 업로더들의 새 영상만 모아 보기' : '재생 창 ⋯ 더보기에서 📺 구독을 누른 업로더가 여기 모여요' });
+  sb.addEventListener('click', () => { if (!chanSubs.length && !trendSubs) { sb.textContent = '재생 창 ⋯ 더보기에서 📺 구독을 먼저 눌러 주세요'; return; } trendSubs = !trendSubs; trendActs = false; startTrend(false, true); });
+  if (!trendActs) row.append(sb);
   if (followActs.length) row.append(Object.assign(document.createElement('span'), { className: 'fol', textContent: '⭐ ' + followActs.slice(0, 3).join(' · ') }));
   bar.append(row, Object.assign(document.createElement('div'), { className: 'st', textContent: wait ? `가져오는 중… ${urls.length - wait}/${urls.length}곳` : re ? `⚡ 지난번 결과 먼저 보여줌 · 새로 받는 중… ${re}곳 남음` : `${ok}곳에서 가져옴 · 인기 목록은 3시간마다 새로 · 본 영상은 뒤로` }));
   return bar;
@@ -183,12 +199,7 @@ function renderResBar() {
   urls.forEach(u => { const r = resInfo[u]; if (r) c[r.st]++; });
   const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: c.wait ? `확인 중… ${urls.length - c.wait}/${urls.length}` : '다시 확인' });
   btn.disabled = !!c.wait;
-  btn.addEventListener('click', () => {
-    if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
-    urls.forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
-    for (const h in blockedHosts) delete blockedHosts[h];
-    checkResults();
-  });
+  btn.addEventListener('click', () => resRecheck(urls));
   const info = document.createElement('span');
   info.textContent = !RES_OK ? '결과 확인은 자비스 서버로 열 때만 돼요'
     : (c.yes + c.no + c.unk) ? `사이트 ✅ ${c.yes} · ❌ ${c.no} · ? ${c.unk}` : '';
@@ -200,6 +211,16 @@ function renderResBar() {
     textContent: net >= 5 && net >= c.yes
       ? `⚠ 사이트 ${net}곳에 연결이 안 돼요. VPN이 켜져 있는지, VPN 앱에서 Termux를 빼 두지 않았는지(분할 터널링) 확인하세요.`
       : `🌐 VPN 위치에서 막힌 사이트 ${geo}곳 (Pornhub 계열 등). VPN 국가를 바꾸면 보일 수 있어요.` }) : null;
-  box.replaceChildren(info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : []));
+  // v26.8: 확인이 다 끝나고 안내할 것도 없으면 이 줄은 접고, 숫자·↻는 미리보기 제목 줄에 붙임 (첫 화면에 카드가 더 보이게)
+  const fold = RES_OK && !c.wait && !tip && !!$('pvBox').querySelector('.pv-head');
+  resHeadInfo = fold && info.textContent ? `✅${c.yes} ❌${c.no} ?${c.unk}` : '';
+  box.replaceChildren(...(fold ? [] : [info, ...(RES_OK ? [btn] : []), ...(tip ? [tip] : [])]));
   schedulePreview();
+}
+let resHeadInfo = '';
+function resRecheck(urls) {
+  if (!RES_OK) { alert('이 기능은 Termux 자비스 서버(http://localhost:8765)로 열었을 때만 돼요.\n파일(content://)로 열면 브라우저가 다른 사이트 내용을 읽지 못하게 막아요.\n\njarvis-setup.sh를 한 번 다시 실행한 뒤 홈 화면 "자비스" 위젯으로 열어주세요.'); return; }
+  (urls || [...new Set(resTargets())]).forEach(u => { if (resInfo[u] && resInfo[u].st !== 'wait') delete resInfo[u]; });
+  for (const h in blockedHosts) delete blockedHosts[h];
+  fetch('/brk-reset').catch(() => {}).finally(() => checkResults());   // 서버 10.1~: 쉬는 사이트도 다시 (예전 서버는 404 → 그냥 진행)
 }

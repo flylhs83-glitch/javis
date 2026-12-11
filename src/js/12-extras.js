@@ -6,6 +6,7 @@ const BAN_INFO = [
   { title: '① 미리보기에서 숨기는 제목', note: '자비스 서버(3.0)가 영상 제목에 아래 말(영어·일본어·중국어·태국어·베트남어·스페인어·포르투갈어·러시아어·체코어·우크라이나어)이 있으면 미리보기에 보여주지 않아요. 영상 자체가 범죄일 수 있는 것만 걸러요. 한국어로 번역된 제목은 검사하지 않아요.', groups: [
     ['미성년', [['미성년·아동', 'underage, preteen, child, children, kid, kids', '児童'], ['로리', 'loli, lolita, jailbait', 'ロリ'], ['중국어', '未成年, 幼女, 萝莉, 初中, 高中生, 小学', ''], ['태국어', 'มัธยม, ม.ต้น, ม.ปลาย, ประถม, เด็กนักเรียน', ''], ['베트남어', 'học sinh, cấp 2, cấp 3, trẻ em, ấu dâm', ''], ['라틴·동유럽 (언어마다 1개)', 'menor de idade/edad, несовершеннолетн, neplnolet, неповнолітн', '']]],
     ['동물', [['수간 (언어마다 1개)', 'bestiality, 兽交', '獣姦']]],
+    ['강제 (힌디어) · PornID에만', [['힌디어 \'강제로\' 1개 (서버 10.3부터 PornID 미리보기에만 · 사용자와 합의)', 'jabardasti, zabardasti', '']]],
     ['몰카', [['몰래카메라 (언어마다 1개)', 'hidden cam, 偷拍, แอบถ่าย, quay lén, câmera escondida, cámara oculta, скрытая камера, skrytá kamera, прихована камера', '盗撮']]],
   ] },
   { title: '② 사전에 넣지 않은 말', note: '한글로 검색창에 쳐도 영어·일본어 검색어로 바꾸지 않아요. (그록이 넣은 옵션·단어는 별도)', groups: [
@@ -81,10 +82,9 @@ function setRegion(k) {
 function renderRegionBar() {
   setTimeout(regionQueryLine, 0);   // v16.7: 나라 바꾸면 실제 검색어 줄도
   const region = pvJp ? 'jp' : pvCn ? 'cn' : pvSea ? pvSeaR : 'all';
-  // 버튼 6개라 짧게: 고른 것만 이름까지
   $('regionBar').replaceChildren(...[['all', '🌐', '전체'], ['kr', '🇰🇷', '한국'], ['jp', '🇯🇵', '일본'], ['cn', '🇨🇳', '중화권'], ['sea', '🌏', '동남아'], ['lat', '🌎', '라틴'], ['ee', '🇪🇺', '동유럽']].map(([k, ic, nm]) => {
-    const t = region === k ? ic + ' ' + nm : ic;
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: region === k ? 'on' : '', textContent: t });
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: region === k ? 'on' : '' });
+    b.append(ic, Object.assign(document.createElement('small'), { textContent: nm }));   // v22.2: 그림만으로는 뭔지 몰라서 이름을 늘 밑에
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', region === k); b.title = nm; b.setAttribute('aria-label', nm);
     b.addEventListener('click', () => { if (region !== k) setRegion(k); });
     return b;
@@ -104,9 +104,9 @@ function hiddenByFilter() {   // 이번 검색에서 서버 필터로 숨긴 카
 }
 // v17.0: 🔎 숨김 이유 — 종류별 개수만 (미성년·몰카·동물 · 제목·링크는 안 보여줌 · 서버 5.6부터)
 function hiddenKinds() {
-  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0 };
+  const urls = regionOn() ? regionSources().map(x => x[2]) : resTargets(), k = { minor: 0, cam: 0, animal: 0, force: 0 };
   for (const u of new Set([...urls, ...uncTargets().map(x => x[1])])) for (const [n, c] of Object.entries((resInfo[u] || {}).hidk || {})) if (n in k) k[n] += c;
-  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
+  return [['미성년', k.minor], ['몰카', k.cam], ['동물', k.animal], ['강제', k.force]].filter(x => x[1]).map(([n, c]) => `${n} ${c}`).join(' · ');
 }
 function openBanList() {
   $('banBox').open = true;
@@ -127,7 +127,7 @@ const NAV = {
   set: () => { $('toolsBox').open = true; $('setBox').open = true; goTo($('setBox')); },
   codes: () => { $('codesBox').open = true; goTo($('codesBox')); },   // v12.7
 };
-document.querySelectorAll('#bottomNav button').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
+document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.addEventListener('click', () => NAV[b.dataset.go]()));
 function updateNavFav() {
   const n = window.__watchExport ? window.__watchExport().length : 0;
   $('navFavN').hidden = !n; $('navFavN').textContent = n;
@@ -141,7 +141,7 @@ function updateNavActive() {
   if (y >= pos(document.querySelector('h2[data-target="intlLinks"]'))) cur = 'sites';
   if ($('playerBox').classList.contains('open') && y >= pos(document.querySelector('h2[data-target="playerBox"]'))) cur = 'fav';
   if (y >= pos('toolsBox')) cur = 'set';
-  document.querySelectorAll('#bottomNav button').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
+  document.querySelectorAll('#bottomNav button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === cur));
 }
 window.addEventListener('scroll', () => { if (!updateNavActive.t) updateNavActive.t = requestAnimationFrame(() => { updateNavActive.t = 0; updateNavActive(); }); }, { passive: true });
 

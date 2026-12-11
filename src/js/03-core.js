@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '19.7', APP_DATE = '2026-12-01';
+const APP_VERSION = '28.2', APP_DATE = '2026-12-11';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -28,6 +28,8 @@ let pvJpAlt = [], pvJpAltKey = '';
 let pvPage = 1, pvLoading = false, pvSetOpen = store.get('ms.pvSetOpen', false), enOpen = store.get('ms.enOpen', false);
 let myCombos = store.get('ms.myCombos', []);
 let favSnap = store.get('ms.favSnap', {}), favNew = store.get('ms.favNew', {}), favPrev = null;
+let pvHold = store.get('ms.pvHold', true);   // v22.9: 👆 꾹 눌러야 움직임 (끄면 화면에 보이는 카드 최대 6개가 저절로 · v27.6)
+const PV_HOLD_MS = 1000, PV_HOLD_MAX = 6;
 let pvMotion = store.get('ms.pvMotion', true), pvAutoNext = store.get('ms.pvAutoNext', false);
 let codeTagWait = false;
 let altKey = '', altPlanNow = [], altStamp = 0, pvShowCodeMiss = false, codeTrailers = [], codeCensored = 0, pvShowCensored = false, decensorHid = 0, pvShowKw = '';
@@ -40,7 +42,7 @@ const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
 let pvSea = store.get('ms.pvSea', false), pvSeaC = store.get('ms.pvSeaC', 'all'), pvSeaR = store.get('ms.pvSeaR', 'sea');   // 나라 고르는 지역 모드 · 나라 · 지역(sea/lat/ee)   // 🌏 동남아만 · 나라(all/th/ph/vi)   // 🇨🇳 중화권만 (일본만과 동시에 켜지지 않음)
-let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvSig = '', pvTimer = null;
+let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvLimitKey = '', pvSig = '', pvTimer = null;
 let tasteSlow = store.get('ms.tasteSlow', false);   // 켜면 하루 1%만 줄어듦 (기본 3%)
 let histOn = store.get('ms.histOn', false);           // 최근 검색 기록 (기본 꺼짐)
 let histList = store.get('ms.histList', []);
@@ -67,7 +69,7 @@ const ACTRESSES_WEST = [
 const ACTRESSES_JP = [
   ['미카미 유아', 'Yua Mikami', '三上悠亜'], ['아오이 소라', 'Sora Aoi', '蒼井そら'], ['하타노 유이', 'Yui Hatano', '波多野結衣'],
   ['츠보미', 'Tsubomi', 'つぼみ'], ['아스카 키라라', 'Kirara Asuka', '明日花キララ'], ['하시모토 아리나', 'Arina Hashimoto', '橋本ありな'],
-  ['시이나 소라', 'Sora Shiina', '椎名そら'], ['카와키타 사이카', 'Saika Kawakita', '河北彩花'], ['아마츠카 모에', 'Moe Amatsuka', '天使もえ'],
+  ['시이나 소라', 'Sora Shiina', '椎名そら'], ['카와키타 사이카', 'Saika Kawakita', '河北彩伽'], ['아마츠카 모에', 'Moe Amatsuka', '天使もえ'],
   ['사쿠라 마나', 'Mana Sakura', '紗倉まな'], ['요시자와 아키호', 'Akiho Yoshizawa', '吉沢明歩'], ['오츠키 히비키', 'Hibiki Otsuki', '大槻ひびき'],
   ['아이자와 미나미', 'Minami Aizawa', '相沢みなみ'], ['유메노 아이카', 'Aika Yumeno', '夢乃あいか'], ['키시 아이노', 'Aino Kishi', '希志あいの'],
   ['마츠모토 이치카', 'Ichika Matsumoto', '松本いちか'], ['아라타 아리나', 'Arina Arata', '新有菜'], ['사사키 아키', 'Aki Sasaki', '佐々木あき'],
@@ -77,6 +79,23 @@ const ACTRESSES_JP = [
   ['이시카와 미오', 'Mio Ishikawa', '石川澪'], ['오쿠다 사키', 'Saki Okuda', '奥田咲'], ['하츠카와 미나미', 'Minami Hatsukawa', '初川みなみ'],
   ['미즈노 아사히', 'Asahi Mizuno', '水野朝陽'], ['키자키 제시카', 'Jessica Kizaki', '希崎ジェシカ'],
 ];
+/* v23.4: 배우 별명 (v25.3: MDCx 배우 표로 옛 예명·간체·번체 보강 · 다른 사람과 겹칠 수 있는 짧은 이름은 뺌) (GitHub MDCz의 '배우 별명 묶기'에서 가져온 생각) — 같은 사람을 다르게 쓴 이름도 같은 배우로 알아봄
+   일본 배우는 이름 순서를 뒤집은 것(Mikami Yua)도 자동 · 장음 표기(Ootsuki)·바뀐 이름(河北彩花→河北彩伽)·중국어 사이트 표기(三上悠亞) */
+const ACT_ALIAS = {
+  'Yua Mikami': ['三上悠亞', '三上悠亚', '鬼头桃菜'], 'Sora Aoi': ['蒼井空', '苍井空'], 'Kirara Asuka': ['明日花綺羅', '明日花绮罗'],
+  'Arina Hashimoto': ['橋本有菜', '桥本有菜', '上乃木まな', '岩谷志季', '新ありな', '新有菜'], 'Sora Shiina': ['椎名空', '浅野奈都紀'], 'Saika Kawakita': ['河北彩花'], 'Moe Amatsuka': ['天使萌'],
+  'Mana Sakura': ['紗倉真奈', '纱仓真菜', '紗倉真菜'], 'Akiho Yoshizawa': ['吉澤明步', '吉沢明步', '吉澤明歩'],
+  'Hibiki Otsuki': ['Hibiki Ootsuki', 'Hibiki Ohtsuki', '大槻響', '大槻响', '安藤絵里', '本庄芹那', '浜田絵梨', '牧野里穂', '綿貫沙織'], 'Minami Aizawa': ['相澤南', '相泽南'],
+  'Aika Yumeno': ['夢乃愛華', '梦乃爱华', '夢野あいか'], 'Aino Kishi': ['希志愛野', '希志爱野'], 'Ichika Matsumoto': ['松本一香'], 'Aki Sasaki': ['佐佐木明希', '橋本楓'],
+  'Kana Momonogi': ['桃乃木香奈', '松嶋真麻'], 'Tsukasa Aoi': ['葵司'],
+  'Yu Shinoda': ['Yuu Shinoda', '篠田優', '筿田优', '中山ユウ', '城田優子', '松島智子', '桧山彩音', '橋本真紀', '白井ゆう', '秋元優子', '筱田优', '篠崎ゆう子', '篠田优', '高木早希'],
+  'Suzu Honjo': ['Suzu Honjou', '本莊鈴', '本庄铃'], 'Karen Kaede': ['楓花戀', '田中柠檬', '田中檸檬', '田中レモン', '枫可怜', '枫花恋', '楓可憐'], 'Miku Ohashi': ['Miku Oohashi', '大桥未久'],
+  'Mao Hamasaki': ['濱崎真緒', '浜崎真绪', '京野恵理奈', '京野恵里奈', '浜崎まお', '滨崎真绪'], 'Aoi Kururugi': ['樞木葵', '枢木葵', '吉岡さち', '山内愛'], 'Saki Okuda': ['奧田咲'], 'Minami Hatsukawa': ['初川南'],
+  'Jessica Kizaki': ['希崎傑西卡', '希崎洁西卡', '希崎潔西卡'], 'Lana Rhoades': ['Lana Rhodes'], 'Ana Foxxx': ['Ana Foxx'], 'Yui Hatano': ['波多野结衣', '酒井愛美'],
+  'Arina Arata': ['桥本有菜', '橋本有菜', '橋本ありな', '上乃木まな', '岩谷志季', '新ありな'], 'Aika Yamagishi': ['山岸あや花'], 'Asahi Mizuno': ['水野朝阳', '堀江麻里子', '奥村由実', '本多翼', '水野朝美', '白瀬真希'],
+};
+const actNames = a => [...new Set([a[1], ...(a[2] ? [a[1].split(' ').reverse().join(' ')] : []), a[2], ...(ACT_ALIAS[a[1]] || [])].filter(Boolean))];
+const actRe = a => new RegExp(actNames(a).map(n => { const e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /[a-z]/i.test(n) ? '\\b' + e + '\\b' : e; }).join('|'), 'i');
 const compactKo = ko => ko.replace(/ /g, '');
 const ACTRESS_KEYS = new Set([...ACTRESSES_WEST, ...ACTRESSES_JP].map(a => compactKo(a[0])));
 
@@ -199,7 +218,7 @@ const SITE_ALIAS = {
   '미스에이브이': 'MissAV', '미스av': 'MissAV', '미샙': 'MissAV', 'missav': 'MissAV',
   '유폰': 'YouPorn', '유포른': 'YouPorn', 'youporn': 'YouPorn', '레드튜브': 'RedTube', 'redtube': 'RedTube',
   '픽팹': 'FikFap', 'fikfap': 'FikFap', '판자': 'FANZA', '팬자': 'FANZA', 'fanza': 'FANZA',
-  '레드기프': 'RedGIFs', '레드짤': 'RedGIFs', 'redgifs': 'RedGIFs', '모더리스': 'Motherless', 'motherless': 'Motherless',
+  '레드기프': 'RedGIFs', '레드짤': 'RedGIFs', 'redgifs': 'RedGIFs',
   '비그': 'Beeg', 'beeg': 'Beeg', '에이치큐포너': 'HQPorner', 'hqporner': 'HQPorner', '누드비스타': 'NudeVista',
   '클립포세일': 'Clips4Sale', '팬슬리': 'Fansly', 'fansly': 'Fansly',
 };

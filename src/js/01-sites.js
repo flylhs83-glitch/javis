@@ -79,11 +79,17 @@ const SITES = {
     { name: 'JavTrailers', lang: 'ja', lazy: true, code: '{base}/search/{code}', mirrors: ['https://javtrailers.com'], search: '{base}/search/{q}' },   // 공식 예고편
     { name: 'JavGG', lazy: true, code: '{base}/?s={code}', mirrors: ['https://javgg.net'], search: '{base}/?s={q}' },   // 영어 제목 · 영어 자막
     { name: 'SexTB', code: '{base}/search/{code}', mirrors: ['https://sextb.net'] },   // 품번 전용
+    { name: 'JavCosmos', lang: 'ja', noCheck: true, trendHome: true, code: '{base}/en/search?q={code}', home: '/en', mirrors: ['https://javcosmos.com'], search: '{base}/en/search?q={q}' },   // v20.3 사용자 요청 · 작품 목록+재생·중국어 자막 · 품번 검색 정확 · 일본어 배우 이름 → 배우 페이지 (영어 이름은 안 됨) · 자동 접속 확인(Cloudflare)이 있어 서버가 결과를 못 읽음 → 결과 확인·미리보기 없이 버튼만 (noCheck)
+    { name: 'myfans 속보', lang: 'ja', trendHome: true, home: '/ranking/', mirrors: ['https://fans-sokuhou.com'], search: '{base}/genres/{q}/' },   // v22.6 사용자 요청 · myfans 크리에이터 본인이 X에 올린 홍보 영상 (장르로 찾음 · 앱 안 재생)
+    { name: 'VJAV', mirrors: ['https://vjav.com'], search: '{base}/search/{q}/' },   // v22.6 사용자 요청 · TXXX 계열 일본 (영어 검색)
     { name: 'BrutalJAV', linkOnly: true, mirrors: ['https://brutaljav.com'] },
+    { name: 'Avple', linkOnly: true, mirrors: ['https://avple.tv'] },   // v22.3 사용자 요청 · 중국어 자막 JAV · Cloudflare라 서버가 못 읽음 → 연결만
     { name: '딸튜브 일본', linkOnly: true, home: '/video/category/111', mirrors: ['https://kr33.ddaltube.com'] },   // v16.1 사용자 요청 · 일본 칸(유모·노모·일반)만 연결 (사이트 전체엔 국산 칸도 있어서 검색어 전달 없이 일본 칸 첫 화면만) · 여기선 Cloudflare로 내용 확인 못 함   // 사용자 요청으로 첫 화면 연결만 (검색어 전달·결과 확인·미리보기 없음)
     { name: 'Roshy', code: '{base}/?s={code}', mirrors: ['https://roshy.tv'], search: '{base}/?s={q}' },   // 사용자 요청 · 영어 검색만 됨 (일본어 0건 실측) · 서버 2.9부터 미리보기
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
-    // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · JavQuick(검색 고장) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
+    { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
+    // v26.1: Motherless 뺌 (2026-06 주소 정지 — 동의 없는 피해 영상 문제 · 대체 주소도 넣지 않음)
+    // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
     { name: 'JavHDPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.javhdporn.net'], search: '{base}/?s={q}' },   // v10.0 · 검색 실측 (일본어 143 · 영어 141 · 품번 됨)
@@ -92,7 +98,7 @@ const SITES = {
     { name: 'AV01', lang: 'ja', mirrors: ['https://www.av01.media'], search: '{base}/jp/search?q={q}' },   // v9.8: 베트남·대만 방문 상위 (Semrush 2026-11) · 일본어 검색 됨 · 품번 검색은 안 됨
     { name: '123AV', lang: 'ja', code: '{base}/en/search?keyword={code}', mirrors: ['https://123av.com', 'https://njav.tv'], search: '{base}/en/search?keyword={q}' },
     { name: 'JavDB', code: '{base}/search?q={code}&f=all', mirrors: ['https://javdb.com'] },   // 작품 정보 — 품번 전용 (일반 검색은 표지만 나와서 미리보기를 어지럽힘)
-    { name: 'Jable', lang: 'ja', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable', lang: 'ja', feed: '/rss/', code: '{base}/search/{code}/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'SupJav', code: '{base}/?s={code}', mirrors: ['https://supjav.com'], search: '{base}/?s={q}' },
     { name: 'JavGuru', code: '{base}/?s={code}', mirrors: ['https://jav.guru'], search: '{base}/?s={q}' },
     { name: 'Javmost', code: '{base}/search/{code}/', mirrors: ['https://www.javmost.ws', 'https://www.javmost.cx', 'https://www.javmost.com'], search: '{base}/search/{q}/' },
@@ -109,7 +115,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
-    { name: 'Jable 中文', lang: 'zh', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
+    { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
     { name: 'XHamster 中文', lang: 'zh', zhPre: 'chinese', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.6 실측: 'chinese + 중국어' 136 (중국어만 10)
@@ -181,6 +187,7 @@ const SITES = {
     { name: 'TXXX',      mirrors: ['https://txxx.com'],   // v9.8: www.txxx.com은 넘겨줄 때 검색어를 두 번 붙임 (실측)
           search: '{base}/search/?s={q}' },
     { name: 'HClips',    mirrors: ['https://hclips.com'],       search: '{base}/search/{q}/' },
+    { name: 'Upornia',   mirrors: ['https://upornia.com'],      search: '{base}/search/{q}/' },   // v22.6 사용자 요청 · TXXX 계열 (서버 7.8부터 미리보기·앱 안 재생)
     { name: 'LuxureTV',  mirrors: ['https://luxuretv.com'],     search: '{base}/searchgate.php?q={q}' },   // v10.0 · 유럽 일반 사이트 · 검색 실측 35
     // v10.2 (나라별 상위 사이트 다시 확인 · 실제 검색창으로 찾은 검색 주소 · 첫 화면에 거르는 말 없음 · 실측)
     { name: 'FPO',       mirrors: ['https://www.fpo.xxx'],      search: '{base}/search/{q}/' },   // 독일·스페인·이탈리아·중남미 상위 · 24
@@ -193,14 +200,44 @@ const SITES = {
     { name: 'XGroovy',   mirrors: ['https://xgroovy.com'],      search: '{base}/search/?q={q}' },   // v9.8: 독일 방문 상위 (Semrush 2026-11)
     { name: 'PornDroids', mirrors: ['https://www.porndroids.com'], search: '{base}/search/?q={q}' },   // v9.8: 프랑스 방문 상위 (Semrush 2026-11)
     { name: 'PornTrex',  mirrors: ['https://www.porntrex.com'], search: '{base}/search/{q}/' },
+    { name: 'Rule34Video', mirrors: ['https://rule34video.com'], search: '{base}/search/{dash}/' },   // v23.1 사용자 요청 · 게임·애니 캐릭터 3D·애니 (움직이는 미리보기 · 앱 안 재생)
+    { name: 'Fyptt', mirrors: ['https://fyptt.to'], search: '{base}/?s={q}' },   // v23.1 사용자 요청 · 틱톡식 짧은 세로 영상 (앱 안 재생)
+    // v23.9 사용자 요청 · 폰 시험: 여기선 Cloudflare 확인 화면이라 검색 주소·미리보기 확인 못 함 → 폰 서버가 통과하면 미리보기 · 검색 주소가 틀리면 🔧 자동 고치기가 찾음
+    { name: 'iXXX', mirrors: ['https://www.ixxx.com'], search: '{base}/search/{q}/' },
     { name: 'SxyPrn',    mirrors: ['https://sxyprn.com'],       search: '{base}/{dash}.html' },
-    { name: 'Motherless', mirrors: ['https://motherless.com'],    search: '{base}/term/videos/{q}' },
+    // v23.6 사용자 요청 · 사용자 업로드 익스트림 · v23.7 미리보기 켬 (서버 8.5~: 이 3곳만 voyeur 제목 숨김)
+    { name: 'PervertTube', mirrors: ['https://www.perverttube.com'], search: '{base}/search/{dash}/' },
+    { name: 'Heavy-R', mirrors: ['https://www.heavy-r.com'], search: '{base}/search/{q}.html' },
+    { name: 'eFukt', mirrors: ['https://efukt.com'], search: '{base}/search/{q}/' },   // 여기선 지역 차단이라 검색 주소 확인 못 함
     { name: 'Beeg',       mirrors: ['https://beeg.com'],          search: '{base}/search?q={q}' },
     { name: 'FemdomTube', mirrors: ['https://femdomtube.com'] },
     { name: 'PissJapanTV', mirrors: ['https://www.pissjapantv.com'] },
     { name: 'TubeOrigin', mirrors: ['https://www.tubeorigin.com'], search: '{base}/search?q={q}' },
     { name: 'AnalVids',   mirrors: ['https://www.analvids.com'],  search: '{base}/search?query={q}' },
     { name: 'FapIndex',   mirrors: ['https://fapindex.com'] },
+    // v21.9: 공개 저장소 scrappex(검색·다운로드 앱)가 쓰는 사이트 중 우리에게 없던 곳 — 서버로 검색 실측 (milf 40·40·50 · 움직이는 미리보기 전부)
+    { name: 'Nuvid',      mirrors: ['https://www.nuvid.club', 'https://www.nuvid.com'], search: '{base}/search/videos/{q}' },
+    { name: 'AnyPorn',    mirrors: ['https://anyporn.com'],       search: '{base}/search/{q}/' },
+    { name: 'AnySex',     mirrors: ['https://www.anysex.com'],    search: '{base}/search/?q={q}' },
+    // v25.4: yt-dlp가 지원하는 곳 중 우리에게 없던 곳 — 서버 실측 (움직이는 미리보기 · 접속 검사 없음 · 무료 · 우리 플레이어로 재생)
+    { name: 'Noodlemagazine', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },
+    // v26.1: 새 일반 튜브 3곳 — 서버 실측 (wife·big tits milf: 24~60개 · 움직이는 미리보기 전부 · 접속 검사 없음 · 무료 · 첫 화면 추천어 확인)
+    //        넣지 않은 곳: OK.XXX(PornHat과 같은 계열) · Megatube(길이 없음·webm)
+    { name: '3Movs',      mirrors: ['https://www.3movs.com'],     search: '{base}/search_videos/?q={q}' },
+    { name: 'PornHat',    mirrors: ['https://www.pornhat.com'],   search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 막힘)
+    { name: 'Xozilla',    mirrors: ['https://www.xozilla.com'],   search: '{base}/search/{q}/' },
+    { name: 'CrocoTube',  mirrors: ['https://www.crocotube.com'], search: '{base}/search/?q={q}' },   // 26.2: 검색어를 한 덩어리로 찾음 (3단어 이상은 0개가 잦음)
+    { name: 'MyLust',     mirrors: ['https://mylust.com'],        search: '{base}/search/?q={q}' },
+    { name: 'InXXX',      mirrors: ['https://www.inxxx.com'],     search: '{base}/s/{q}/' },
+    { name: 'PornGem',    mirrors: ['https://www.porngem.com'],   search: '{base}/search/{q}/' },   // 26.4: 맨 앞 8개는 검색어와 상관없는 고정 카드
+    { name: 'PornTop',    mirrors: ['https://porntop.com'],       search: '{base}/videos.php?q={q}' },
+    { name: 'AmateurPorn', mirrors: ['https://amateurporn.me'],    search: '{base}/search?q={q}' },
+    { name: 'PerfectGirls', mirrors: ['https://www.perfectgirls.xxx'], search: '{base}/search/{dash}/' },   // 26.6: 띄어쓰기 %20이면 막힘 → -
+    { name: 'VivaTube',   mirrors: ['https://m.vivatube.com'],    search: '{base}/?search={q}' },   // 26.6 · 서버 10.0부터 제목 온전함 (검색어 강조 칸)
+    { name: 'Ah-Me',      mirrors: ['https://www.ah-me.com'],     search: '{base}/search/{q}/' },   // 26.6: 제목 앞에 'Big Boobs Porn Video'가 붙음
+    { name: 'Analdin',    mirrors: ['https://www.analdin.com'],   search: '{base}/search/{dash}/' },   // 27.3: 애널·하드 · 미리보기는 서버 10.2 중계
+    { name: 'Shooshtime', mirrors: ['https://shooshtime.com'],    search: '{base}/search/{dash}/' },   // 27.3: 날것 아마추어 · 검색어에 따라 0개
+    { name: 'PornID',     mirrors: ['https://www.pornid.xxx'],    search: '{base}/search/{dash}/' },   // 27.3: 사용자와 합의 — 거르는 말 jabardasti 1개 추가하고 넣음
   ],
 };
 const ALL_SITES = Object.values(SITES).flat();
@@ -208,13 +245,15 @@ const ALL_SITES = Object.values(SITES).flat();
 /* ───────── 사이트 설명 (버튼 아래 한 줄) ───────── */
 const SITE_DESC = {
   'BrutalJAV': '🔗 연결만 · 첫 화면만 열림',
+  'myfans 속보': '일본 · myfans 크리에이터 본인 홍보 영상 · 장르 검색 · 앱 안 재생',
+  'Avple': '🔗 연결만 · 중국어 자막 JAV · 첫 화면만 열림',
   '딸튜브 일본': '🔗 연결만 · 일본 칸(유모·노모·일반) 첫 화면',
   'Pornhub 🇰🇷': '인증 업로더만 · korean 검색',
   '스트립챗 🇰🇷': '🔗 연결만 · 공식 캠 한국 카테고리 (실시간)',
   'Roshy': 'JAV · 영어 검색 · 품번 됨',
   'WatchFree': 'WatchFreeJavOnline · 영어 검색 · 품번 됨',
   'nJAV': 'JAV 무료 스트리밍 · 한국어 화면',
-  'Javtiful': 'JAV 스트리밍 · 무료', 'JavGiga': 'JAV 스트리밍 · 무료', 'KissJAV': 'JAV 스트리밍 · 무료', 'JavTrailers': '공식 예고편', 'JavGG': '영어 자막 JAV', 'SexTB': '품번 전용 (🎬 품번 버튼)',
+  'Javtiful': 'JAV 스트리밍 · 무료', 'JavGiga': 'JAV 스트리밍 · 무료', 'KissJAV': 'JAV 스트리밍 · 무료', 'JavTrailers': '공식 예고편', 'JavGG': '영어 자막 JAV', 'SexTB': '품번 전용 (🎬 품번 버튼)', 'JavCosmos': 'JAV 작품 목록·재생 · 중국어 자막 · 품번·일본어 배우 이름 (검색은 버튼만 · 새 작품은 🔥 지금 뜨는에)',
   'XVideos 🇧🇷': 'XVideos · brazilian', 'Eporner 🇧🇷': 'Eporner · brazilian', 'XVideos 🇨🇴': 'XVideos · colombian', 'Eporner 🇨🇴': 'Eporner · colombian', 'XVideos 🇲🇽': 'XVideos · mexican', 'Pornhub 🇲🇽': 'Pornhub · mexican', 'XVideos 🇨🇿': 'XVideos · czech', 'Eporner 🇨🇿': 'Eporner · czech', 'XVideos 🇷🇺': 'XVideos · russian', 'Eporner 🇷🇺': 'Eporner · russian', 'XVideos 🇺🇦': 'XVideos · ukrainian', 'Pornhub 🇺🇦': 'Pornhub · ukrainian', '123AV': 'JAV 스트리밍 · 무료', 'TKTube': '일본 방문 3위 · JAV · 짧은 검색어가 잘 됨', 'JavDB': '작품 정보 · 품번 전용 (🎬 품번 버튼)',
   'XVideos 🇹🇭': 'XVideos를 태국어로', 'XNXX 🇹🇭': 'XNXX를 태국어로', 'Pornhub 🇹🇭': 'Pornhub을 태국어로', 'XVideos 🇵🇭': 'XVideos에서 pinay', 'Pornhub 🇵🇭': 'Pornhub에서 pinay', 'Eporner 🇵🇭': 'Eporner에서 pinay', 'XVideos 🇻🇳': 'XVideos를 베트남어로', 'XNXX 🇻🇳': 'XNXX를 베트남어로', 'Eporner 🇻🇳': 'Eporner에서 vietnamese',
   '麻豆社': '중화권 제작사 드라마형 작품 모음', '91Porn': '중화권 개인 업로드 · 커플 셀프', '肉視頻': '중국어 AV 모음 · 국산·JAV', 'Jable 中文': '대만 · 중국어 자막 일본 AV (모자이크 · 중화권만 보기에선 뺌)', 'XVideos 中文': 'XVideos를 중국어로 검색', 'XNXX 中文': 'XNXX를 중국어로 검색', 'Eporner 中文': 'Eporner를 중국어로 검색',
@@ -225,10 +264,10 @@ const SITE_DESC = {
   'FANZA': '일본 공식 · 모자이크', 'JAVLibrary': '품번 → 배우·제목',
   'Tube8': 'Pornhub 계열', 'TNAFlix': '오래된 대형 튜브', 'YouJizz': '짧은 클립 많음',
   'Thumbzilla': '썸네일 보며 고르기', 'DrTuber': '카테고리 다양', '4tube': '프로 스튜디오 위주',
-  'XXXBunker': '풀영상 위주', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
+  'XXXBunker': '풀영상 위주', 'Noodlemagazine': '일반 모음 사이트 · 미리보기 · 우리 플레이어', 'Nuvid': '큰 일반 사이트 · 아시아 많음', 'AnyPorn': '프로 작품 · 미리보기', '3Movs': '일반 사이트 · 미리보기 · 길이', 'PornHat': '일반 사이트 · 미리보기 360p (서버 9.9~)', 'Xozilla': '일반 사이트 · 미리보기 (서버 9.9~) · 길이 없음', 'CrocoTube': '일반 사이트 · 미리보기 · 길이 · 짧은 검색어에 강함', 'MyLust': '아마추어·홈메이드 많음 · 미리보기 · 길이', 'InXXX': '결과 많음 · 미리보기 · 길이', 'PornGem': '일반 사이트 · 미리보기', 'PornTop': '일반 사이트 · 미리보기 · 길이 · 일본어·중국어 검색 됨', 'AmateurPorn': '날것 아마추어·홈메이드 · 미리보기 · 길이', 'PerfectGirls': '일반 사이트 · 미리보기 · 길이', 'VivaTube': '일반 사이트 · 미리보기 · 길이', 'Ah-Me': '일반 사이트 · 미리보기 · 결과 많음', 'Analdin': '애널·하드 프로 작품 · 미리보기 (서버 10.2~)', 'Shooshtime': '날것 아마추어 · 미리보기', 'PornID': '일반 사이트 · 미리보기 · 결과 많음', 'AnySex': '프로 작품 · 미리보기', 'HotMovs': 'TXXX 계열 · 프로 작품', 'SunPorno': '카테고리 탐색 편함',
   'PornOne': '중형 튜브 · 프로 작품', 'RedGIFs': 'GIF · 첫 단어만 검색', 'Eporner 하드': 'Eporner + hardcore',
-  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'PornTrex': '고화질 풀영상',
-  'SxyPrn': '최신 업로드 빠름', 'Motherless': '사용자 업로드 · 마이너', 'Beeg': '깔끔한 UI · 프로 작품',
+  'TXXX': '프로 풀영상 많음', 'HClips': 'TXXX 계열 · 클립', 'Upornia': 'TXXX 계열 · 풀영상', 'VJAV': 'TXXX 계열 · 일본', 'PornTrex': '고화질 풀영상', 'Rule34Video': '게임·애니 캐릭터 3D·애니', 'Fyptt': '틱톡식 짧은 세로 영상',
+  'SxyPrn': '최신 업로드 빠름', 'JavQuick': 'JAV 스트리밍 · 영어 제목', 'iXXX': '🧪 폰 시험 · 여러 튜브 통합검색', 'PervertTube': '익스트림 페티시 · 사용자 업로드', 'Heavy-R': '익스트림 · 사용자 업로드', 'eFukt': '엽기·유머 성인 · 사용자 업로드', 'Beeg': '깔끔한 UI · 프로 작품',
   'TubeOrigin': '중형 튜브', 'AnalVids': '애널 전문 스튜디오', 'FapIndex': '성인 사이트 모음 목록',
 };
 Object.assign(SITE_DESC, {
@@ -268,6 +307,6 @@ const SECTION_DESC = {
   seaLinks: '🇹🇭 태국어 · 🇵🇭 pinay + 영어 · 🇻🇳 베트남어로 검색 · 미리보기 🌏 동남아만에서 나라별로',
   latLinks: '🇧🇷 브라질 · 🇨🇴 콜롬비아 · 🇲🇽 멕시코 — 나라 이름 + 영어로 검색 · 스튜디오는 📖 🌍 지역 스튜디오 탭',
   eeLinks: '🇨🇿 체코 · 🇷🇺 러시아 · 🇺🇦 우크라이나 — 나라 이름 + 영어로 검색 · 스튜디오는 📖 🌍 지역 스튜디오 탭',
-  cnLinks: '중국어로 검색 · 마두·천미 같은 중화권 제작사 작품 (📖 🇨🇳 중화권 제작사 탭) · 麻豆社는 결과 확인이 ?로 떠도 열면 돼요',
+  cnLinks: '중국어로 검색 · 마두·천미 같은 중화권 제작사 작품 (📖 🇨🇳 중화권 제작사 탭) · 麻豆社 미리보기는 서버 6.8부터',
 };
 

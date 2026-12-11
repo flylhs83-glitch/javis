@@ -324,6 +324,26 @@ function applyHardCmds(hc) {
 }
 
 // live=true: 타이핑 중 자동 변환. 아직 치고 있는 마지막 단어는 '변환 안 됨' 경고에서 뺌
+// v25.5: ➖ 빼고 찾기 (SearXNG 등 검색엔진 공통 문법) — 검색창에 '-말'을 쓰면 이번 검색에서만 그 말이 든 카드를 뺌
+//   저장 안 함 · 고정 거르기 목록과 무관 · '-말'을 지우면 바로 다시 보임 · 사전으로 영어·일본어·중국어 제목까지
+const MINUS_RE = /(^|\s)[-－](?=[^\s\d])(\S+)/g;
+const minusWords = () => [...$('keyword').value.matchAll(MINUS_RE)].map(m => m[2]);
+const stripMinus = t => t.replace(MINUS_RE, ' ').replace(/\s+/g, ' ').trim();
+let _minusKey = null, _minusRe = null;
+function minusRe() {
+  const ws = minusWords(), key = ws.join('|');
+  if (key === _minusKey) return _minusRe;
+  _minusKey = key; _minusRe = null;
+  if (!ws.length) return null;
+  const terms = new Set();
+  for (const w of ws) {
+    terms.add(w.toLowerCase());
+    for (const p of translate(w).parts) for (const ph of [...(p.opts || []), JA_DICT[p.src], ZH_DICT[p.src]]) if (ph) terms.add(String(ph).toLowerCase().trim());
+  }
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alts = [...terms].filter(t => t.length >= 2).map(t => /^[a-z0-9 '-]+$/.test(t) ? '\\b' + esc(t).replace(/ +/g, '\\s+') + '\\b' : esc(t));
+  return (_minusRe = alts.length ? new RegExp(alts.join('|'), 'i') : null);
+}
 function convert(live = false) {
   const val = $('keyword').value;
   const raw = val.trim();
@@ -332,7 +352,7 @@ function convert(live = false) {
   // 🎤 하드 명령 (Enter·음성일 때만 실행, 타이핑 중엔 글자만 빼고 넘어감)
   const hc = parseHardCmds(raw);
   if (hc.any && !live) { applyHardCmds(hc); return; }
-  const cmd = extractCommand(hc.text || raw);
+  const cmd = extractCommand(stripMinus(hc.text || raw));
   lastCmdText = cmd.text;
   cmdTarget = cmd.target; cmdGo = cmd.go;
   const r = translate(cmd.text || '');
@@ -344,6 +364,7 @@ function convert(live = false) {
   $('english').value = partsToEnglish();
   renderChips();
   showStatus(r.unknown, r.fixed, r.skipped, r.combined);
+  lastUnknown = live ? [] : r.unknown;
   render();
   renderRelated();
   updateFavBtn();
@@ -367,7 +388,30 @@ function openSection(id, open) {
 }
 
 /* ───────── 내 사전 UI ───────── */
+// v25.2: 📝 자주 빠진 말 — 검색할 때 사전에 없어서 빠진 말을 모아 둠 (누르면 바로 사전에 추가 · 이 폰에만 저장)
+let lastUnknown = [];
+let unkLog = store.get('ms.unkLog', {});
+function logUnknown(ws) {
+  if (!ws || !ws.length) return;
+  for (const w of ws) unkLog[w] = (unkLog[w] || 0) + 1;
+  const keys = Object.keys(unkLog); if (keys.length > 60) for (const k of keys.sort((a, b) => unkLog[a] - unkLog[b]).slice(0, keys.length - 60)) delete unkLog[k];
+  store.set('ms.unkLog', unkLog);
+  const box = $('unkLog'); if (box && box.offsetParent) renderUnkLog();   // 닫혀 있으면 안 그림 (내 사전 열 때 그림)
+}
+function renderUnkLog() {
+  const box = $('unkLog'); if (!box) return;
+  for (const w of Object.keys(unkLog)) if (!translate(w).unknown.length) delete unkLog[w];   // 이미 사전에 들어간 말은 뺌
+  const ws = Object.entries(unkLog).sort((a, b) => b[1] - a[1]).slice(0, 30);
+  if (!ws.length) { box.replaceChildren(); return; }
+  const btns = ws.map(([w, n]) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'unknown-btn', textContent: `+ ${w}${n > 1 ? ` (${n})` : ''}`, title: '눌러서 사전에 추가' }); b.addEventListener('click', () => openQuickAdd(w)); return b; });
+  const clr = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '목록 비우기' });
+  clr.addEventListener('click', () => { unkLog = {}; store.set('ms.unkLog', unkLog); renderUnkLog(); });
+  box.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: '📝 자주 빠진 말 — 검색할 때 사전에 없어서 빠진 말이에요. 누르면 바로 추가할 수 있어요.' }), ...btns, clr);
+}
+
+{ const d = $('unkLog') && $('unkLog').closest('details'); if (d) d.addEventListener('toggle', () => { if (d.open) renderUnkLog(); }); }
 function renderUserDict() {
+  renderUnkLog();
   $('userDictList').replaceChildren(...Object.entries(userDict).map(([ko, en]) => {
     const li = document.createElement('li');
     const span = document.createElement('span');
@@ -502,14 +546,80 @@ $('keyword').addEventListener('keydown', e => {
     else doSearch();
   }
 });
+// v22.2: 🔍 버튼 — 키보드 Enter와 똑같이 (처음 쓰는 사람이 Enter를 모를 때)
+$('goBtn').addEventListener('pointerdown', e => e.preventDefault());   // 키보드가 먼저 닫혀 화면이 튀지 않게
+$('goBtn').addEventListener('click', () => $('keyword').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+// v23.3: 📷 캡처로 찾기 — 사진을 줄여서 서버로 → 서버가 Yandex 이미지 검색 → 품번 버튼(누르면 검색) · 같은 사진이 있는 페이지
+var SRV82 = false, SRV83 = false;
+$('rimgBtn').addEventListener('click', () => { $('rimgFile').value = ''; $('rimgFile').click(); });
+$('rimgFile').addEventListener('change', async () => {
+  const f = $('rimgFile').files[0], box = $('rimgBox');
+  if (!f) return;
+  box.hidden = false; box.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📷 사진으로 찾는 중… (사진은 Yandex 이미지 검색으로 보내져요)' }));
+  let r;
+  try {
+    const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+    const cv = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+    r = await (await fetch('/rimg', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })).json();
+  } catch { r = { ok: false, why: 'err' }; }
+  renderRimg(r);
+});
+function renderRimg(r) {
+  const box = $('rimgBox'), el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x || '' });
+  const close = Object.assign(el('button', 'rimg-x', '✕'), { type: 'button', title: '닫기' });
+  close.addEventListener('click', () => { box.hidden = true; box.replaceChildren(); });
+  const head = el('div', 'rimg-head'); head.append(el('b', '', '📷 사진으로 찾은 것'), close);
+  const out = [head];
+  if (!r || !r.ok) out.push(el('div', 'hint', r && r.why === 'captcha' ? '이미지 검색이 잠시 막혔어요. 조금 뒤에 다시 해 보세요.' : '찾지 못했어요. 영상 화면이 크게 나온 캡처일수록 잘 찾아요.'));
+  else {
+    if (r.codes.length) {
+      const row = el('div', 'rimg-codes');
+      r.codes.forEach((c, i) => { const b = Object.assign(el('button', i ? 'secondary' : '', '🗂 ' + c + ' 검색'), { type: 'button' });
+        b.addEventListener('click', () => { $('keyword').value = c; box.hidden = true; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
+        row.append(b); });
+      out.push(row);
+    } else out.push(el('div', 'hint', '품번은 못 찾았어요. 아래 페이지 제목을 참고하세요.'));
+    if (r.hits.length) {
+      const ul = el('div', 'rimg-hits');
+      r.hits.slice(0, 8).forEach(h => { const a = Object.assign(el('a', 'rimg-hit'), { href: h.href, target: '_blank', rel: 'noopener noreferrer' });
+        a.append(el('span', 'rimg-t', h.title), el('small', '', h.host)); ul.append(a); });
+      out.push(ul);
+    }
+  }
+  box.replaceChildren(...out); box.hidden = false;
+}
 // 🔍 검색 실행: 변환 → 키보드 닫기 → 결과 확인 바로 시작 → 결과(미리보기) 자리로 이동
+/* v25.8: ↩ 이전 검색 — 검색할 때마다 검색어·노모·지역을 기억 (이 화면을 여는 동안만 · 20개까지) */
+let searchSteps = [];
+const searchStep = () => ({ kw: $('keyword').value.trim(), nomo: $('nomo').checked, reg: curRegionKey() });
+function pushSearchStep() {
+  const s = searchStep(), l = searchSteps[searchSteps.length - 1];
+  if (!s.kw || (l && l.kw === s.kw && l.nomo === s.nomo && l.reg === s.reg)) return updateUndoBtn();
+  searchSteps = [...searchSteps, s].slice(-20); updateUndoBtn();
+}
+function updateUndoBtn() {
+  const p = searchSteps[searchSteps.length - 2];
+  $('undoBtn').hidden = !p; if (p) $('undoBtn').title = `이전 검색으로: ${p.kw}`;
+}
+function undoSearch() {
+  if (searchSteps.length < 2) return;
+  searchSteps.pop(); const p = searchSteps[searchSteps.length - 1];
+  if (p.reg !== curRegionKey()) setRegion(p.reg);
+  if (p.nomo !== $('nomo').checked) setNomo(p.nomo);
+  $('keyword').value = p.kw; doSearch();
+}
+$('undoBtn').addEventListener('click', undoSearch);
 function doSearch() {
   clearTimeout(liveTimer); convert();
+  logUnknown(lastUnknown);
   $('keyword').blur(); document.body.classList.remove('kw-focus');
   if (!$('english').value.trim() && !koOnly()) return;
-  recordHistory();
-  if (RES_OK) { clearTimeout(resTimer); checkResults(); }
-  setTimeout(() => { const r = $('resBar').getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo($('resBar')); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
+  recordHistory(); pushSearchStep();
+  { const n = store.get('ms.nSearch', 0); if (n < 3) store.set('ms.nSearch', n + 1); }   // v26.8: 처음 안내 문장은 검색 3번까지만
+  if (RES_OK) { clearTimeout(resTimer); pvLimitKey = ''; checkResults(); }   // v27.8: [찾기]를 새로 누르면 처음 24개부터
+  setTimeout(() => { const t = $('resBar').childElementCount ? $('resBar') : $('pvBox'), r = t.getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo(t); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }
 // 타이핑하면 0.4초 뒤 자동 변환 (Enter 안 눌러도 됨)
 let liveTimer;
@@ -524,7 +634,7 @@ $('english').addEventListener('input', () => {
 });
 /* 🇯🇵 노모 스위치: 노모 체크박스·사전 '무수정/노모' 단어·분위기 버튼·직접 쓴 무수정이 모두 이 값 하나를 바꿈 */
 const NOMO_WORDS = ['무수정', '노모'];
-const kwWords = () => $('keyword').value.trim().split(/\s+/).filter(Boolean);   // (kwTokens보다 먼저 쓰여서 따로 둠)
+const kwWords = () => $('keyword').value.trim().split(/\s+/).filter(w => w && !/^[-－]./.test(w));   // v25.5: '-말'(빼고 찾기)은 검색어가 아님   // (kwTokens보다 먼저 쓰여서 따로 둠)
 function setNomo(on, save = true) {
   $('nomo').checked = !!on;
   if (save) store.set('ms.nomo', !!on);
@@ -600,3 +710,6 @@ document.querySelectorAll('h2[data-target]').forEach(h => {
   h.addEventListener('click', () => openSection(h.dataset.target, !h.classList.contains('open')));
 });
 
+
+// v25.6: ⚙ 검색 옵션 접기 — 처음엔 접힘 · 열고 닫은 상태 기억
+{ const ob = $('optBox'); if (ob) { ob.open = store.get('ms.optOpen', false); ob.addEventListener('toggle', () => store.set('ms.optOpen', ob.open)); } }

@@ -44,13 +44,17 @@ function findCodes(text) {
     [/\bxxx[-_ ]?av[-_ ]?(\d{5})\b/gi, m => `xxx-av-${m[1]}`],
     [/\bgachi[-_ ]?(\d{3,4})\b/gi, m => `gachi${m[1]}`],
     [/\b91(cm|kcm)[-_ ]?(\d{2,4})\b/gi, m => `91${m[1].toLowerCase()}-${m[2]}`],   // v15.1: 91制片厂
+    [/\b(t28|t38|3dsvr|s2mbd|s2m)[-_ ]?(\d{3,4})(?![0-9])/gi, m => `${m[1].toLowerCase()}-${m[2]}`],   // v25.3: 영문+숫자 제작사 (T28-555 · 3DSVR-0123)
+    [/\b(mkbd|mkd)[-_]s(\d{2,3})\b/gi, m => `${m[1].toLowerCase()}-s${m[2]}`],   // v25.3: MKBD-S123 (S 붙은 번호)
   ];
   for (const [re, fmt] of SPECIAL) { for (const m of t.matchAll(re)) add(fmt(m)); t = t.replace(re, ' '); }
-  // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리
-  for (const m of t.matchAll(/(?:^|[^a-z0-9])([a-z]{2,6})([-_ ]?)(\d{3,5})(?![a-z0-9])/gi)) {
-    const [, letters, sep, num] = m;
+  t = t.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // v25.3: 앞에 숫자 붙은 소인물 259LUXU-1567 → LUXU-1567 (사이트마다 숫자를 빼고 올림)
+  // 구분자(- _ 공백) 있으면 영문 2~6자, 없으면 3~6자 + 숫자 3~5자리 · 꼬리표(ch·c·uc 자막·무수정 표시)는 붙어 있어도 됨
+  for (const m of t.matchAll(/(?:^|[^a-z0-9])([a-z]{2,6})([-_ ]?)(\d{3,5})(?=(?:ch|c|uc|u)?(?![a-z0-9]))/gi)) {
+    let [, letters, sep, num] = m;
     if (CODE_STOP.has(letters.toLowerCase())) continue;
     if (!sep && letters.length < 3) continue;
+    if (!sep && /^00\d{3}$/.test(num)) num = num.slice(2);   // v25.3: FANZA 주소식 ssni00123 → ssni-123
     add(`${letters.toLowerCase()}-${num}`);
   }
   return out.slice(0, 3);
@@ -87,9 +91,10 @@ function translate(korean) {
     if (!HANGUL_RE.test(tok)) { push(tok, [tok]); continue; }
 
     // 원형 → 조사 뗀 것 → 어미 뗀 것 → 둘 다 뗀 것 순서로 시도
-    const p1 = tok.replace(PARTICLE_RE, '');
-    const e1 = tok.replace(ENDING_RE, '');
-    const cands = [...new Set([tok, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
+    const tk = tok.toLowerCase();   // v27.7: 'VIP룸'처럼 영문이 섞인 말도 소문자 사전 말로 찾음
+    const p1 = tk.replace(PARTICLE_RE, '');
+    const e1 = tk.replace(ENDING_RE, '');
+    const cands = [...new Set([tok, tk, p1, e1, p1.replace(ENDING_RE, ''), e1.replace(PARTICLE_RE, '')])].filter(Boolean);
     // 단어 그대로 불용어면 생략 ('입은'이 '입'(mouth)으로 바뀌지 않게), 아니면 사전에 없을 때만 생략
     if (!dict[tok] && (STOPWORDS.has(tok) || (cands.some(c => STOPWORDS.has(c)) && !cands.some(c => dict[c])))) { skipped.push(tok); cands.forEach(c => seenSkip.add(c)); continue; }
 
@@ -209,10 +214,11 @@ function jaQuery() {
   if (!$('jaOn').checked || !parts.length) return null;
   if ($('english').value.trim() !== partsToEnglish()) return null;   // 직접 수정됨
   // 일본어 태그가 없는 한글 단어는 뺌 (일본어 검색에 영어가 섞이면 결과가 거의 0). 품번·직접 쓴 영어는 유지
-  const words = parts.filter(p => JA_DICT[p.src] || !HANGUL_RE.test(p.src))
-    .map(p => JA_DICT[p.src] || p.opts[p.sel]).join(' ').split(' ').filter(Boolean);
+  const runs = locRuns(JA_DICT);   // v24.5: 영어로 친 말도 일본어로 (big tits → 巨乳)
+  const words = runs.filter(([v, [p]]) => v || !HANGUL_RE.test(p.src))
+    .map(([v, run]) => v || run.map(p => p.opts[p.sel]).join(' ')).join(' ').split(' ').filter(Boolean);
   const q = [...new Set(words)].join(' ');
-  const hasJaTag = parts.some(p => JA_DICT[p.src]);
+  const hasJaTag = runs.some(([v]) => v);
   return /[ぁ-んァ-ン一-龯]/.test(q) || hasJaTag ? q : null;   // 일본어 글자나, SM·NTR·HEYZO처럼 영문 일본 태그가 하나라도 있을 때만
 }
 
@@ -311,7 +317,7 @@ function regionQueryLine() {
   const query = $('english').value.trim();
   if (!pvSea || !query || !MREG[pvSeaR]) { el.hidden = true; return; }
   const ja = jaQuery(), nomo = $('nomo').checked, by = new Map();
-  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
+  for (const s of (SITES[MREG[pvSeaR].sec] || []).filter(s => s.search && !s.linkOnly && !s.noCheck && !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC))) {
     const q = HREF_Q.get(siteHref(s, query, ja, nomo)) || query;
     if (!by.has(q)) by.set(q, []);
     by.get(q).push(s.name.replace(/\s*(?:[\u{1F1E6}-\u{1F1FF}]{2}|中文|한글)\s*/gu, ' ').trim());
@@ -545,7 +551,18 @@ function siteHref(site, query, ja, nomo) {
 }
 let goHref = '';
 
+// v25.6: ⚙ 검색 옵션 요약 줄 — 접혀 있어도 무엇이 켜졌는지 보임 (열고 닫은 상태는 기억)
+function updateOptSum() {
+  const sum = $('optSum'); if (!sum) return;
+  let on = [];
+  try { const F = curFilter(), R = { jp: '일본', cn: '중화권' };
+    on = [$('nomo').checked && '노모', $('leakOn').checked && '流出', !(hardSet.size === 1 && hardSet.has(0)) && '강도', pvJp ? R.jp : pvCn ? R.cn : pvSea ? (MREG[pvSeaR] || {}).label || '지역' : '',
+      F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', jpUncOnly && '일본 노모만'].filter(Boolean); } catch (e) {}
+  sum.textContent = '⚙ 검색 옵션 · ' + (on.length ? '켜짐: ' + on.join('·') : '기본');
+  sum.classList.toggle('on', on.length > 0);
+}
 function render() {
+  updateOptSum();
   const query = $('english').value.trim();
   $('enLineText').textContent = query ? '→ ' + query : '→ 검색어를 넣으면 영어로 바뀌어요';
   $('comboSaveBtn').disabled = !$('keyword').value.trim();
@@ -589,7 +606,8 @@ function render() {
       const miss = ALL_SITES.find(s => s.name === 'MissAV');
       const l1 = mk('MissAV', cls.unc ? `${baseOf(miss)}/search/${encodeURIComponent(code)}` : `${baseOf(miss)}/${code}`); l1.dataset.site = 'MissAV';
       const l2 = mk('구글 검색', `https://www.google.com/search?q=${encodeURIComponent((cls.ja || 'FC2') + ' ' + code)}`);
-      return [title, note, l1, l2];
+      const info = /^fc2-ppv-/i.test(code) ? metaBox({ title: code }) : null;   // v24.6: FC2 공식 마켓 정보·샘플 (서버 9.2+)
+      return [title, note, l1, l2, ...(info ? [info] : [])];
     }
     const links = ALL_SITES.filter(s => s.code && !isHidden(s)).map(site => {
       const a = document.createElement('a');
@@ -646,7 +664,7 @@ function render() {
       const nm = document.createElement('span');
       nm.className = 'nm';
       nm.textContent = (PAID.has(site.name) ? '💰 ' : '') + (SILENT.has(site.name) ? '🔇 ' : '') + (site.linkOnly ? '🔗 ' : '') + ((health[site.name] || {}).st === 'broken' ? '⚠ ' : '') + site.name;
-      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
+      if ((health[site.name] || {}).st === 'broken') { a.classList.add('broken'); a.title = ((health[site.name] || {}).why ? '[' + health[site.name].why + '] ' : '') + '🩺 오늘 확인에서 결과가 안 나왔어요 (주소·화면이 바뀐 듯) · 검색 결과 확인에서 건너뜀'; }
       if (site.linkOnly) {   // 연결만 한 곳: 검색어 안 넘기고 첫 화면만 · 결과 확인·미리보기 없음
         a.classList.add('link-only');
       } else if (query && !site.search) {

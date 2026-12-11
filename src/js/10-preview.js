@@ -51,6 +51,8 @@ let amaOn = store.get('ms.amaOn', false);
 // v17.7: 🇯🇵 일본은 노모만 — 여러 나라가 섞인 결과에서 일본 영상은 무수정·유출·모자이크 제거 표시가 있는 것만 (다른 나라는 그대로)
 let jpHid = 0;   // jpUncOnly · JAV_SITE_NAMES 는 03-core.js (주소 만들 때 먼저 필요)
 const isJpCard = c => { const t = (c.orig || '') + ' ' + c.title; return COUNTRY_MARK.jp.test(t) || JAV_CODE_TITLE.test(t) || JAV_SITE_NAMES.has(c.site); };
+// v24.8: 주소에 깨진 %가 있으면 decodeURIComponent가 오류 → 품번 검색 미리보기가 통째로 비던 것 (FC2 검색에서 발견)
+const decHref = h => { try { return decodeURIComponent(h); } catch { return h; } };
 const isUncCard = c => { let h = c.href; try { h = decodeURIComponent(h); } catch {} const t = (c.orig || '') + ' ' + c.title + ' ' + h; return UNC_LIKE(t) || LEAK_TITLE.test(t) || tagUnc(c.href); };
 const AMA_TITLE = /amateur|homemade|home ?made|self[- ]?shot|selfie|素人|ハメ撮り|個人撮影|个人|自拍|onlyfans|fansly|fc2|real couple|amador|amatoriale|webcam/i;
 const JAV_CODE_TITLE = /\b[A-Z]{2,6}-\d{3,5}\b/;
@@ -116,6 +118,10 @@ const DECENSOR_WORDS = ['모자이크 제거', 'AI 모자이크 제거'];
 const wantDecensor = () => DECENSOR_WORDS.some(w => $('keyword').value.includes(w));
 const LEAK_TITLE = /流出|\bleak(?:ed|s)?\b|unc(?:ensored)? ?leak/i;   // v11.4: ＋流出 표시
 let pvMarkOnly = store.get('ms.pvMarkOnly', false);   // v11.4: 🔓 무수정(流出) 표시 있는 영상만
+// v25.1: 🎞 FC2만 — 검색어에 fc2를 붙였을 때 제목·주소에 FC2가 있는 영상만 (보기 모드 · 끄면 그대로 · 거르는 말 아님)
+let pvFc2Only = store.get('ms.pvFc2Only', false);
+const fc2Kw = () => /(?:^|[^a-z0-9])fc2(?![0-9])/i.test($('keyword').value) && !findCodes($('keyword').value).length;
+const isFc2Card = c => /fc2/i.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href));
 const withUnc = q => q && $('nomo').checked && !q.includes('無修正') ? q + ' 無修正' : q;
 const jaOfPart = p => JA_DICT[p.src] || (!HANGUL_RE.test(p.src) ? p.opts[p.sel] : '');
 function jpAltQueries() {   // 자동: 조건은 그대로, 표현만 바꿈 (단어를 몰래 빼지 않음)
@@ -125,29 +131,57 @@ function jpAltQueries() {   // 자동: 조건은 그대로, 표현만 바꿈 (�
   if ($('nomo').checked && plain) out.push(plain);       // 노모인데 결과가 적으면 無修正 없이 한 번 (유모가 섞일 수 있음)
   return [...new Set(out)].filter(q => q && q !== withUnc(plain)).slice(0, 3);
 }
-// 🔎 '조건 하나 빼고 더 찾기' 버튼: 검색창에 쓴 순서로 뒤에서부터 n개 뺌 · 맨 앞 단어는 항상 남김 · 두 단어보다 줄이지 않음
-function jpDropQuery(n) {
-  const kw = $('keyword').value;
-  const ps = parts.filter(jaOfPart).map(p => [p, kw.indexOf(p.src)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+// 🔎 '조건 하나 빼고 더 찾기' 버튼 · v25.7: 결과에 가장 적게 나온 말부터 뺌 (같으면 뒤에 쓴 말) · 두 단어보다 줄이지 않음 · 모든 지역
+function dropPick(n) {
+  const kw = $('keyword').value, df = pvDf.key === $('english').value.trim() ? pvDf.m : {};
+  const ps = parts.filter(p => (p.opts[p.sel] || '').trim());
   if (ps.length - n < 2) return null;
-  return { q: withUnc([...new Set(ps.slice(0, ps.length - n).map(jaOfPart).join(' ').split(' '))].join(' ')), dropped: ps.slice(ps.length - n).map(p => p.src) };
+  const order = ps.map(p => [p, df[p.src] ?? 1e9, kw.indexOf(p.src)]).sort((a, b) => a[1] - b[1] || b[2] - a[2]).map(x => x[0]);
+  const drop = new Set(order.slice(0, n));
+  return { keep: ps.filter(p => !drop.has(p)), dropped: ps.filter(p => drop.has(p)).map(p => p.src) };
+}
+function jpDropQuery(n) {
+  const r = dropPick(n); if (!r) return null;
+  const ks = r.keep.filter(jaOfPart); if (ks.length < 2) return null;
+  return { q: withUnc([...new Set(ks.map(jaOfPart).join(' ').split(' '))].join(' ')), dropped: r.dropped };
+}
+function dropQuery(n) {   // 전체·중화권·동남아용: 영어·일본어 검색어를 같이 만듦
+  const r = dropPick(n); if (!r) return null;
+  const en = [...new Set(r.keep.map(p => p.opts[p.sel]).join(' ').split(' ').filter(Boolean))].join(' ');
+  const jw = r.keep.map(jaOfPart).filter(Boolean), ja = jw.length ? [...new Set(jw.join(' ').split(' '))].join(' ') : null;
+  return { en, ja, dropped: r.dropped };
+}
+let pvDrop = { key: '', qs: [] };   // 넓혀 찾은 검색어 [{en, ja}] (검색어마다 새로)
+let pvDf = { key: '', m: {} };      // 말마다 결과 제목에 나온 수 (빼는 말 고르기용)
+function dropSources() {   // [표시 이름, 사이트 이름, 검색 주소, true=넓혀 찾음]
+  const query = $('english').value.trim();
+  if (pvJp || pvDrop.key !== query || !pvDrop.qs.length) return [];
+  const nomo = $('nomo').checked, out = [];
+  for (const q of pvDrop.qs) {
+    if (pvCn) cnSources(q.en, q.ja).forEach(x => out.push([...x, true]));
+    else if (pvSea) seaSources(q.en, q.ja).forEach(x => out.push([...x, true]));
+    else ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)))
+      .map((s, i) => [s, siteQuality(s.name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 12)   // 잘 나오던 12곳만 (데이터 절약)
+      .forEach(([s]) => out.push([s.name, s.name, siteHref(s, q.en, q.ja, nomo), true]));
+  }
+  return out;
 }
 let pvJpDrop = 0;
 // 🇨🇳 중화권만: 중화권 섹션 사이트를 중국어로. 큰 튜브(XVideos·XNXX·Eporner 中文)는 중국어 아닌 영상이 섞여서 제목으로 거름(라벨 끝 🇨🇳)
 const CN_TUBES = new Set(['XVideos 中文', 'XNXX 中文', 'Eporner 中文', 'XHamster 中文']);
-function cnSources() {   // [표시 이름, 사이트 이름, 검색 주소]
-  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+function cnSources(query = $('english').value.trim(), ja = jaQuery()) {   // [표시 이름, 사이트 이름, 검색 주소]
+  const nomo = $('nomo').checked;
   if (!query) return [];
   return (SITES.cnLinks || []).filter(s => s.search && !isHidden(s) && s.name !== 'Jable 中文').map(s => [CN_TUBES.has(s.name) ? s.name + ' 🇨🇳' : s.name, s.name, siteHref(s, query, ja, nomo)]);
 }
 // 🌏 동남아만: 나라를 고르면 그 나라 칸만
-function seaSources() {
-  const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+function seaSources(query = $('english').value.trim(), ja = jaQuery()) {
+  const nomo = $('nomo').checked;
   if (!query) return [];
   return (SITES[MREG[pvSeaR].sec] || []).filter(s => !isHidden(s) && (pvSeaC === 'all' || seaCountry(s.name) === pvSeaC)).map(s => [s.name, s.name, siteHref(s, query, ja, nomo)]);
 }
 const regionOn = () => pvJp || pvCn || pvSea;
-const regionSources = () => pvJp ? jpSources() : pvCn ? cnSources() : pvSea ? seaSources() : [];
+const regionSources = () => pvJp ? jpSources() : pvCn ? [...cnSources(), ...dropSources()] : pvSea ? [...seaSources(), ...dropSources()] : [];
 function jpSources() {   // [표시 이름, 사이트 이름, 검색 주소]
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   if (!query) return [];
@@ -182,11 +216,14 @@ const PAGE_RULES = {
   const qpage = (u, n) => setQ(u, 'page', n), qfrom = (u, n) => setQ(u, 'from', n), fromV = (u, n) => setQ(u, 'from_videos', n);
   const wp = (u, n) => addPath(u, `page/${n}/`);
   const wpSearch = (u, n) => { const x = new URL(u); return `${x.origin}/search/${encodeURIComponent(x.searchParams.get('s') || '')}/page/${n}/`; };   // ?s= → /search/말/page/2/
-  for (const k of ['YouPorn', 'RedTube', 'TKTube', 'Javtiful', 'JavTrailers', 'nJAV', 'AV01', '123AV', 'TaiAV', 'Tube8', 'Thumbzilla', 'HotMovs', 'TXXX', 'HClips', 'PornDroids']) PAGE_RULES[k] = qpage;
+  for (const k of ['YouPorn', 'RedTube', 'TKTube', 'Javtiful', 'JavTrailers', 'nJAV', 'AV01', '123AV', 'TaiAV', 'Tube8', 'Thumbzilla', 'HotMovs', 'TXXX', 'HClips', 'Upornia', 'VJAV', 'PornDroids']) PAGE_RULES[k] = qpage;
   for (const k of ['JavGiga', 'JavGG', 'Roshy', 'WatchFree', 'JavXXX', 'TwistedAsian', 'Pornuj', 'XGroovy', 'KoreanPornMovie']) PAGE_RULES[k] = wp;
   for (const k of ['CNNAmador', 'ZBPorn', 'SexVid']) PAGE_RULES[k] = qfrom;
   for (const k of ['XAsiat', 'Yaeby', 'FPO', 'Amaporn', 'SoloPornoItaliani', 'Segavideo', 'ItPornIt']) PAGE_RULES[k] = fromV;
   for (const k of ['BestJavPorn', 'JavHDPorn', 'JavDock']) PAGE_RULES[k] = wpSearch;
+  PAGE_RULES.Nuvid = (u, n) => u.replace(/\/?$/, '') + '/' + n;   // v21.9: /search/videos/말/2
+  PAGE_RULES.AnyPorn = fromV;
+  PAGE_RULES.AnySex = (u, n) => { const x = new URL(u); x.pathname = x.pathname.replace(/\/?$/, '/') + n + '/'; return x.toString(); };   // /search/2/?q=
   PAGE_RULES.XXXBunker = (u, n) => u.replace(/\/?$/, '') + '/page-' + n;
   PAGE_RULES.LuxureTV = (u, n) => { const x = new URL(u); const q = (x.searchParams.get('q') || '').trim().toLowerCase().split(/\s+/).map(encodeURIComponent).join('-'); return `${x.origin}/searchgate/videos/${q}/page${n}.html`; };
 }
@@ -229,7 +266,7 @@ async function loadMorePages() {
 // ── 👩 결과 속 배우 ── 미리보기 제목에 나온 배우 이름(사전 70명)을 모아 칩으로
 let ACT_RE = null;
 function actressHits(cards) {
-  if (!ACT_RE) ACT_RE = [...ACTRESSES_JP, ...ACTRESSES_WEST].map(([ko, en, jp]) => [ko, new RegExp('\\b' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'), jp]);
+  if (!ACT_RE) ACT_RE = [...ACTRESSES_JP, ...ACTRESSES_WEST].map(a => [a[0], actRe(a), a[2]]);   // v23.4: 별명·뒤집은 이름·중국어 표기도
   const kw = $('keyword').value.replace(/\s/g, '');
   const hit = [];
   for (const [ko, re, jp] of ACT_RE) {
@@ -243,7 +280,9 @@ function actressHits(cards) {
 function previewData() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   let hidden = 0, notJp = 0;
-  const keep = it => { const bad = (pvMin > 0 && isSample(it)) || !durOk(it); if (bad) hidden++; return !bad; };
+  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0, minus: 0 };   // v25.2: 숨김 이유별 개수
+  const mre = minusRe();   // v25.5: ➖ 빼고 찾기
+  const keep = it => { const s = pvMin > 0 && isSample(it), d = !s && !durOk(it), m = !s && !d && !!mre && mre.test((it.orig || '') + ' ' + it.title); if (s) hidBy.sample++; if (d) hidBy.dur++; if (m) hidBy.minus++; if (s || d || m) hidden++; return !(s || d || m); };
   // 🇯🇵 일본만: 큰 튜브 사이트(XVideos 🇯🇵 등)는 일본어로 검색해도 일본과 무관한 영상이 섞임 → 제목이 일본 작품으로 보이는 것만
   // (일본어 글자·japan·JAV·품번 모양·'일본' — XVideos는 제목을 한국어로 번역해서 보여주기도 함)
   const JP_TITLE = /[\u3040-\u30ff\u4e00-\u9fff]|japan|\bjav\b|日本|일본|\b[A-Z]{2,5}-\d{3,5}\b/i;
@@ -265,7 +304,9 @@ function previewData() {
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
       .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
-      .filter(x => x[1].length);
+      .filter(x => x[1].length)
+      .map((x, i) => [x, siteQuality(x[0].name) + siteWatchW(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
+      .concat(dropSources().map(([label, name, u]) => [{ name, label, alt: true }, srcItems(u).filter(keep)]).filter(x => x[1].length));   // v25.2: 잘 나오던 사이트부터 번갈아 · v25.7: 넓혀 찾은 결과는 뒤에
   const cards = [], byKey = new Map();
   const codeQ = findCodes($('keyword').value).length > 0;   // 품번 검색일 땐 품번으로 묶지 않음 (사이트마다 판이 달라서 골라 봐야 함)
   for (const group of [lists.filter(x => !x[0].alt), lists.filter(x => x[0].alt)]) {   // 원래 검색 결과 먼저, 넓혀 찾은 결과는 뒤에
@@ -275,21 +316,38 @@ function previewData() {
     if (!it) continue;
     const k = (!codeQ && sameWorkKey(it)) || pvKey(it.title);
     const lab = s.label || s.name;
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(lab)) { c.sites.push(lab); c.alts.push({ lab, href: it.href }); } continue; }
     const c = { ...it, site: s.name, label: lab, sites: [lab], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
   }
   }
+  if (thumbSame.size && !codeQ) {   // v25.8: 🖼 길이·썸네일이 같은 카드 묶기 (thumbDedup이 찾아 둠)
+    const byH = new Map(cards.map(c => [c.href, c])), gone = new Set();
+    for (const c of cards) { const r = sameRoot(c.href), p = r !== c.href && byH.get(r);
+      if (!p || gone.has(p) || gone.has(c)) continue;
+      for (const x of [{ lab: c.label, href: c.href }, ...(c.alts || [])]) if (!p.sites.includes(x.lab) && x.href !== p.href) { p.sites.push(x.lab); p.alts.push(x); }
+      if (!p.pv && c.pv) p.pv = c.pv;
+      gone.add(c); }
+    if (gone.size) { const k = cards.filter(c => !gone.has(c)); cards.length = 0; cards.push(...k); }
+  }
   // v11.4 순서: ① 노모·流出 표시 (필터라서 가장 먼저) → ② 그 안에서 검색 주제(지하철·사무실 등)가 제목에 있는 것 → ③ 나머지
   const leak = $('leakOn').checked, core = coreTerms();
   const miss = c => { const t = (c.orig || '') + ' ' + c.title; return (nomo && !UNC_LIKE(t) ? 1 : 0) + (leak && !LEAK_TITLE.test(t) ? 1 : 0); };
-  const off = c => { const t = ((c.orig || '') + ' ' + c.title).toLowerCase(); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
+  const low = c => ((c.orig || '') + ' ' + c.title).toLowerCase();
+  const off = c => { const t = low(c); return core.length && !core.some(w => t.includes(w)) ? 1 : 0; };
+  // v25.1: 같은 순위 안에서는 움직이는 미리보기가 있는 카드 먼저 (실측: 카드의 약 28%가 미리보기 없음 · 사이트 번갈아 섞기는 그대로)
+  const noPv = c => (c.pv || javFill(c).pv) ? 0 : 1;   // 품번 작품은 javFill이 미리보기를 채움
+  // v25.5: 🏅 같은 영상이 여러 사이트에 있으면 먼저 (SearXNG 점수 방식 · 인기 있고 풀버전일 가능성이 큼) — 같은 순위 안에서만 · 3곳 이상은 같게
+  const multi = c => -Math.min(3, c.sites.length);
+  const cov = coverageOf(cards, low);   // v25.7: 🎯 검색어를 많이 맞힌 영상 먼저 (BM25 방식 · 드문 말일수록 무겁게)
+  const wb = watchBoostOf();            // v25.7: 👁 오래 본 영상의 말이 든 카드를 같은 순위 안에서 조금 앞으로
   if (core.length || nomo || leak) {
-    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i]).sort((x, y) => x[1] - y[1] || x[2] - y[2]).map(x => x[0]);
-    if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; }   // 🔓 표시 있는 것만
+    let ranked = cards.map((c, i) => [c, miss(c) * 2 + off(c), i, noPv(c), multi(c), cov(c), wb(c)]).sort((x, y) => x[1] - y[1] || x[5] - y[5] || x[4] - y[4] || x[3] - y[3] || x[6] - y[6] || x[2] - y[2]).map(x => x[0]);
+    if (pvMarkOnly && (nomo || leak)) { const before = ranked.length; ranked = ranked.filter(c => !miss(c)); hidden += before - ranked.length; hidBy.mark += before - ranked.length; }   // 🔓 표시 있는 것만
     cards.length = 0; cards.push(...ranked);
-  }
+  } else if (!codeQ) { const r = cards.map((c, i) => [c, noPv(c), i, multi(c), wb(c)]).sort((x, y) => x[3] - y[3] || x[1] - y[1] || x[4] - y[4] || x[2] - y[2]).map(x => x[0]); cards.length = 0; cards.push(...r); }
+  if (pvFc2Only && fc2Kw()) { const keepC = cards.filter(isFc2Card); hidden += cards.length - keepC.length; hidBy.fc2 += cards.length - keepC.length; cards.length = 0; cards.push(...keepC); }
   if (trendActive()) { const a = cards.filter(c => !seenMap[c.href]), b = cards.filter(c => seenMap[c.href]); cards.length = 0; cards.push(...a, ...b); }   // 🔥 본 영상은 뒤로
   if (amaOn && !findCodes($('keyword').value).length) {   // v15.7: 📱 아마추어 먼저 · 품번 JAV 작품은 뒤로
     const sc = c => { const t = (c.orig || '') + ' ' + c.title; return AMA_TITLE.test(t) || AMA_SITES.has(c.site) ? 0 : JAV_CODE_TITLE.test(t) ? 2 : 1; };
@@ -300,6 +358,7 @@ function previewData() {
     const keepC = cards.filter(c => !isJpCard(c) || isUncCard(c)); jpHid = cards.length - keepC.length;
     cards.length = 0; cards.push(...keepC);
   }
+  { const a = cards.filter(c => pvRate[c.href] !== -1), b = cards.filter(c => pvRate[c.href] === -1); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v25.8: 👎 누른 영상은 뒤로
   if (Object.keys(badSites).length) { const a = cards.filter(c => !isBadSite(c.label || c.site)), b = cards.filter(c => isBadSite(c.label || c.site)); if (b.length) { cards.length = 0; cards.push(...a, ...b); } }   // v12.0: 바로 닫았던 사이트는 뒤로
   // v12.6: 품번 검색이면 제목·주소에 그 품번이 정확히 있는 영상만 (사이트들이 숫자만 같은 다른 작품을 섞어서 보여줌: BTBR-002 → ANKK-002·DIDZ-002 …)
   let codeMiss = 0;
@@ -308,7 +367,7 @@ function previewData() {
   if (!trendActive() && !pvShowCodeMiss) {
     const res = findCodes($('keyword').value).map(codeRe).filter(Boolean);
     if (res.length) {
-      const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href))));
+      const keepC = cards.filter(c => res.some(r => r.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href))));
       codeMiss = cards.length - keepC.length;
       // v12.8: 예고편만 있는 사이트(JavTrailers)는 '나왔다'로 안 침 → 그것뿐이면 '아직 없음' + 예고편 따로
       const real = keepC.filter(c => !TRAILER_SITES.has(c.site));
@@ -320,23 +379,26 @@ function previewData() {
       const codesNow = findCodes($('keyword').value);
       const censoredWork = codesNow.length && codesNow.every(c => classifyCode(c, $('keyword').value).unc === false);   // v14.5: 원래 모자이크 작품일 때만 거름
       if ((nomoOn || leakOn) && real.length && !pvShowCensored && censoredWork) {
-        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href); return (nomoOn && (UNC_LIKE(t) || tagUnc(c.href))) || (leakOn && LEAK_TITLE.test(t)); });
+        const ok = real.filter(c => { const t = (c.orig || '') + ' ' + c.title + ' ' + decHref(c.href); return (nomoOn && (UNC_LIKE(t) || tagUnc(c.href))) || (leakOn && LEAK_TITLE.test(t)); });
         queueTags(real.filter(c => !ok.includes(c)).map(c => c.href));   // 제목에 표시가 없으면 태그 확인 → 무수정이면 다시 보임
         codeCensored = real.length - ok.length; codeTagWait = real.some(c => !ok.includes(c) && tagWait.has(c.href));
         // v14.4: 노모만 → 정식 무수정 → 유출 → 모자이크 제거판 / 노모+流出 → 유출 먼저 (전에는 둘이 똑같았음)
-        const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href);
+        const tx = c => (c.orig || '') + ' ' + c.title + ' ' + decHref(c.href);
         const rank = c => { const t = tx(c), lk = LEAK_TITLE.test(t), dc = DECENSOR_TITLE.test(t); return nomoOn && leakOn ? (lk ? 0 : dc ? 2 : 1) : (dc ? 2 : lk ? 1 : 0); };
         ok.sort((x, y) => rank(x) - rank(y));
         cards.length = 0; cards.push(...ok);
       }
+      // v22.4: MissAV는 Cloudflare라 서버가 목록을 못 읽음 → MissAV 미리보기 서버(표지)로 그 품번이 있는지 확인해서 카드 (v22.5: 무수정 유출판·영어 자막판까지)
+      { const add = [...codesNow.flatMap(fc2Cards), ...codesNow.flatMap(missavCards)].filter(m => !cards.some(c => c.href === m.href));   // v24.7: FC2 공식 샘플 카드
+        if (add.length) { cards.unshift(...add); codeMiss = Math.max(0, codeMiss - add.length); } }
     }
   }
   if (!trendActive() && wantDecensor() && !pvShowCensored) {   // v14.2: '모자이크 제거' → AI 제거본만
-    const ok = cards.filter(c => DECENSOR_TITLE.test((c.orig || '') + ' ' + c.title + ' ' + decodeURIComponent(c.href)));
+    const ok = cards.filter(c => DECENSOR_TITLE.test((c.orig || '') + ' ' + c.title + ' ' + decHref(c.href)));
     decensorHid = cards.length - ok.length; hidden += decensorHid;
     cards.length = 0; cards.push(...ok);
   } else decensorHid = 0;
-  return { cards, nSites: lists.length, hidden, notJp, codeMiss };
+  return { cards, nSites: lists.length, hidden, hidBy, notJp, codeMiss };
 }
 // 품번 → 정확히 그 품번만 맞는 정규식 (앞 0은 있어도 없어도: SSIS-123 = SSIS123 = ssis_123 · 다른 글자가 앞에 붙은 건 안 됨: ANKK-002 ≠ NKK-002)
 function codeRe(code) {
@@ -349,6 +411,73 @@ function codeRe(code) {
 const GENERIC_TERMS = new Set(['sex', 'fuck', 'fucking', 'fucked', 'porn', 'video', 'girl', 'woman', 'guy', 'man', 'uncensored', 'hardcore', 'rough', 'hard', 'japanese', 'korean', 'chinese', 'amateur',
   'セックス', 'ハード', '激しい', '無修正', '流出', '做爱', '激烈', '重口', '国产', 'public']);
 let _coreKey = '', _core = [];
+// v25.8: 🖼 같은 영상 묶기 — 화면에 뜬 카드 중 길이가 ±3초 안으로 겹치는 것만 썸네일 지문(dHash 64칸)을 비교 (데이터 절약)
+const thumbSame = new Map(), _tHash = new Map();   // 주소 → 묶을 카드 주소 · 썸네일 → 지문('0'/'1' 64자, 못 받으면 '')
+const sameRoot = h => { for (let i = 0; i < 10 && thumbSame.has(h); i++) h = thumbSame.get(h); return h; };
+let _tdRun = false;
+async function thumbHash(u) {
+  if (_tHash.has(u)) return _tHash.get(u);
+  let h = '';
+  try { const b = await (await fetch('/img?u=' + encodeURIComponent(u))).blob(); const bm = await createImageBitmap(b);
+    const cv = document.createElement('canvas'); cv.width = 9; cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bm, 0, 0, 9, 8); bm.close && bm.close(); const d = x.getImageData(0, 0, 9, 8).data, g = i => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    for (let r = 0; r < 8; r++) for (let q = 0; q < 8; q++) h += g(r * 9 + q) > g(r * 9 + q + 1) ? '1' : '0';
+    if (/^(0+|1+)$/.test(h)) h = '';   // 빈 그림
+  } catch { h = ''; }
+  if (_tHash.size > 2000) _tHash.clear();
+  _tHash.set(u, h); return h;
+}
+const hamming = (a, b) => { let n = 0; for (let i = 0; i < 64; i++) if (a[i] !== b[i]) n++; return n; };
+async function thumbDedup(shown) {
+  if (!RES_OK || _tdRun || findCodes($('keyword').value).length) return;
+  const cs = shown.filter(c => c.thumb && durSec(c.dur) > 30 && !TRAILER_SITES.has(c.site));
+  const pairs = [];
+  for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++)
+    if (Math.abs(durSec(cs[i].dur) - durSec(cs[j].dur)) <= 3 && cs[i].thumb !== cs[j].thumb && sameRoot(cs[i].href) !== sameRoot(cs[j].href)) pairs.push([cs[i], cs[j]]);
+  const need = [...new Set(pairs.flatMap(p => [p[0].thumb, p[1].thumb]))].filter(u => !_tHash.has(u)).slice(0, 16);
+  if (!pairs.length) return;
+  _tdRun = true; let n = 0;
+  try {
+    for (const u of need) await thumbHash(u);
+    for (const [a, b] of pairs) { const ha = _tHash.get(a.thumb), hb = _tHash.get(b.thumb);
+      if (ha && hb && hamming(ha, hb) <= 6 && sameRoot(a.href) !== sameRoot(b.href)) { thumbSame.set(sameRoot(b.href), sameRoot(a.href)); n++; } }
+    if (thumbSame.size > 1000) thumbSame.clear();
+  } finally { _tdRun = false; }
+  if (n) { pvSig = ''; schedulePreview(); }
+}
+// v25.7: 🎯 말(검색 칸)마다 찾을 표현 — 영어·일본어·중국어 (흔한 말은 뺌)
+function partTerms() {
+  const key = parts.map(p => p.src + p.sel).join('|');
+  if (key === _ptKey) return _pt;
+  _pt = parts.map(p => { const out = new Set(); for (const ph of [p.opts[p.sel], JA_DICT[p.src], ZH_DICT[p.src]]) for (const w of (ph || '').toLowerCase().split(/\s+/)) if (w.length >= 2 && !GENERIC_TERMS.has(w)) out.add(w); return [p.src, [...out]]; }).filter(x => x[1].length);
+  _ptKey = key; return _pt;
+}
+let _ptKey = null, _pt = [];
+// 맞힌 말의 무게 합 / 전체 무게 → 4칸으로 나눔 (칸 안에서는 사이트 번갈아 순서 유지) · 말이 2개 이상일 때만
+function coverageOf(cards, low) {
+  const pt = partTerms(), N = cards.length;
+  pvDf = { key: $('english').value.trim(), m: {} };
+  if (pt.length < 2 || !N) return () => 0;
+  const hit = new Map(cards.map(c => { const t = low(c); return [c, pt.map(([, ws]) => ws.some(w => t.includes(w)))]; }));
+  const df = pt.map((_, j) => cards.reduce((a, c) => a + (hit.get(c)[j] ? 1 : 0), 0));
+  pt.forEach(([src], j) => { pvDf.m[src] = df[j]; });
+  const idf = df.map(d => Math.log(1 + (N - d + 0.5) / (d + 0.5))), tot = idf.reduce((a, b) => a + b, 0) || 1;
+  return c => -Math.round(4 * hit.get(c).reduce((a, h, j) => a + (h ? idf[j] : 0), 0) / tot);
+}
+// v25.7: 👁 끝까지(70%↑) 본 영상 제목의 말 (17-gifts learnByWatch가 기록 · 이 폰에만 · 취향 학습을 끄면 안 씀)
+let watchW = store.get('ms.watchW', {});
+let watchSite = store.get('ms.watchSite', {});   // v26.8: 사이트 → {c 끝까지 본 수, t}
+const siteWatchW = name => tasteOn && watchSite[baseName(name)] ? Math.min(0.25, 0.05 * watchSite[baseName(name)].c) : 0;   // 한 번에 +0.05 · 최대 +0.25 (잘 나오는 사이트 점수 0~1 위에 조금만)
+const _wbMemo = new Map();
+function watchBoostOf() {
+  if (!tasteOn || !Object.keys(watchW).length) return () => 0;
+  const q = new Set(parts.map(p => p.src));
+  return c => {
+    let ws = _wbMemo.get(c.title);
+    if (!ws) { ws = titleWords(c.title || ''); if (_wbMemo.size > 3000) _wbMemo.clear(); _wbMemo.set(c.title, ws); }
+    const v = ws.reduce((a, k) => a + (q.has(k) ? 0 : tScore(watchW[k])), 0); return v >= 1.5 ? -1 : v <= -1 ? 1 : 0;   // v26.0: 👎 말은 조금 뒤로
+  };
+}
 function coreTerms() {
   const key = parts.map(p => p.src + p.sel).join('|');
   if (key === _coreKey) return _core;
@@ -396,7 +525,7 @@ function uncPreviewData() {
     const it = items[i];
     if (!it) continue;
     const k = pvKey(it.title);
-    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
+    if (k && byKey.has(k)) { const c = byKey.get(k); if (!c.pv && it.pv) c.pv = it.pv; if (!c.thumb && it.thumb) c.thumb = it.thumb; if (!c.sites.includes(ko)) { c.sites.push(ko); c.alts.push({ lab: ko, href: it.href }); } continue; }
     const c = { ...it, site: 'MissAV', studio: ko, sites: [ko], alts: [] };
     if (k) byKey.set(k, c);
     cards.push(c);
@@ -404,7 +533,82 @@ function uncPreviewData() {
   const waiting = uncTargets().some(([, u]) => (resInfo[u] || {}).st === 'wait');
   return { cards, nStudios: lists.length, waiting, total: uncTargets().length };
 }
+/* v21.7: 일본 작품 품번이 보이면 (v21.8: 다른 사이트는 제목에 대문자 품번이 있을 때만) 공개 예고 미리보기(d.surrit.com)·표지(fourhoi.com)로 빈칸 채움 — 사이트가 안 줄 때만, 없는 품번은 영상이 안 떠서 그냥 사라짐 */
+const JAV_FILL_SITE = /jav|av01|missav|jable|tktube|roshy|123av|sextb|supjav|watchfree/i;
+const _javSite = new Map();
+const _msvHas = new Map(), _msvWait = new Map();   // 'midv-402-uncensored-leak' → true(있음) · false(없음) / 확인 중이면 약속
+function msvProbe(k) {   // MissAV 표지 서버(Cloudflare 없음)에 그 작품 표지가 있는지
+  if (!_msvWait.has(k)) _msvWait.set(k, _msvHas.has(k) ? Promise.resolve(_msvHas.get(k)) : new Promise(ok => {
+    const im = new Image(); im.referrerPolicy = 'no-referrer';
+    im.onload = () => { _msvHas.set(k, true); ok(true); };
+    im.onerror = () => { _msvHas.set(k, false); ok(false); };
+    im.src = `https://fourhoi.com/${k}/cover-t.jpg`;
+  }));
+  return _msvWait.get(k);
+}
+// v22.5: 정식판 · 🔓 무수정 유출판 · 영어 자막판 (MissAV 주소 뒤에 붙는 말)
+const MSV_KINDS = [['', ''], ['-uncensored-leak', '🔓 무수정 유출 [Uncensored Leaked]'], ['-english-subtitle', '영어 자막 [English Subtitle]']];
+const msvKey = code => /^[a-z]{2,6}-?\d{1,5}$/i.test(code) && !classifyCode(code, '').cn ? code.toLowerCase().replace(/^([a-z]+)-?0*(\d+)$/, (_, a, n) => a + '-' + n.padStart(3, '0')) : '';   // SSIS-1·SSIS1 → ssis-001 · IPX-0177 → ipx-177
+function missavCards(code) {
+  const s = ALL_SITES.find(x => x.name === 'MissAV'), k = msvKey(code);
+  if (!s || isHidden(s) || !k) return [];
+  const it = typeof codeItem === 'function' ? codeItem(k) : null, name = (it && (it.title || it.memo)) || '';
+  const out = [];
+  for (const [suf, tag] of MSV_KINDS) {
+    const key = k + suf;
+    if (!_msvHas.has(key)) { msvProbe(key).then(y => { if (y) { pvSig = ''; renderPreview(); } }); continue; }
+    if (_msvHas.get(key) !== true) continue;
+    out.push({ href: baseOf(s) + '/' + key, title: [k.toUpperCase(), tag, name, '· MissAV'].filter(Boolean).join(' '),
+      site: 'MissAV', label: 'MissAV', sites: ['MissAV'], alts: [], pv: `https://d.surrit.com/${key}/preview.mp4`, thumb: `https://fourhoi.com/${key}/cover-t.jpg`, dur: '', msv: suf || 'main' });
+  }
+  if ($('nomo').checked || $('leakOn').checked) out.sort((x, y) => (y.msv === '-uncensored-leak') - (x.msv === '-uncensored-leak'));   // 노모·유출 켜면 무수정판 먼저
+  return out;
+}
+// v24.7: 🎞 FC2 — 공식 마켓 정보(서버 9.2+)의 표지·공식 샘플 영상으로 미리보기 카드 (거르는 말에 걸리면 서버가 안 줌)
+const _fc2Wait = new Set();
+function fc2Cards(code) {
+  if (!/^fc2-ppv-\d{5,8}$/i.test(code) || !SRV82) return [];
+  const k = code.toUpperCase(), r = _metaGot.get(k);
+  if (!r) {
+    if (!_fc2Wait.has(k)) { _fc2Wait.add(k); fetch('/meta?c=' + encodeURIComponent(k)).then(x => x.json()).then(y => { if (_metaGot.size > 300) _metaGot.clear(); _metaGot.set(k, y); if (y && y.ok) { pvSig = ''; renderPreview(); } }).catch(() => {}).finally(() => _fc2Wait.delete(k)); }
+    return [];
+  }
+  if (!r.ok || !r.sample || !/^https:\/\/video\d*\.fc2\.com\//.test(r.sample)) return [];
+  return [{ href: 'https://adult.contents.fc2.com/article/' + k.replace(/^FC2-PPV-/, '') + '/', title: [k, r.title, '· FC2 공식 샘플'].filter(Boolean).join(' '),
+    site: 'FC2', label: 'FC2 공식 샘플', sites: ['FC2'], alts: [], pv: r.sample, thumb: /^https:\/\//.test(r.cover || '') ? r.cover : '', dur: r.mins ? r.mins + ':00' : '' }];
+}
+function javFill(c) {
+  if (c.pv && c.thumb) return c;
+  if (!_javSite.has(c.site)) { const s = ALL_SITES.find(x => x.name === c.site); _javSite.set(c.site, !!s && (s.lang === 'ja' || JAV_FILL_SITE.test(s.name))); }
+  if (!_javSite.get(c.site) && !/(?:^|[^A-Za-z0-9])[A-Z]{2,6}-\d{3,5}(?![A-Za-z0-9])/.test(c.title || '')) return c;   // v21.8: 다른 사이트도 제목에 SSIS-001처럼 대문자 품번이 보이면
+  let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
+  const txt = `${c.title || ''} ${path.replace(/[\/]/g, ' ')}`.replace(/(^|[^0-9a-z])\d{3}([a-z]{2,6}[-_]\d{3,5})/gi, '$1$2');   // 259LUXU-1567 → LUXU-1567
+  let code = findCodes(txt).find(k => !/^fc2-/.test(k) && !classifyCode(k, c.title || '').cn);
+  if (!code) return c;
+  code = code.replace(/-0+(\d{3,})$/, '-$1');   // jjbk-00095 → jjbk-095
+  return { ...c, pv: c.pv || `https://d.surrit.com/${code}/preview.mp4`, thumb: c.thumb || `https://fourhoi.com/${code}/cover-t.jpg` };
+}
+// v25.8: 🇰🇷 제목 옆 한국어 뜻 — 영어·일본어 제목 속 사전 말을 작은 글씨로 (사전으로 계산만 · 한국어 제목은 안 붙임)
+const _glMemo = new Map();
+function koGloss(title) {
+  title = String(title || '');
+  if (!title || HANGUL_RE.test(title)) return '';
+  if (_glMemo.has(title)) return _glMemo.get(title);
+  const out = [];
+  for (const [ko] of titleActs(title)) { out.push(ko); break; }
+  titleDictWords('');   // 영어 → 한글 찾기표 준비
+  const w = title.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean), en = [];
+  for (let a = 0; a < w.length;) {   // 제목 순서대로 · 긴 묶음 먼저 · 같은 영어 말은 한 번(애널·후장·똥꼬 → 애널) · 흔한 말(sex 등) 뺌
+    let n = Math.min(5, w.length - a); for (; n > 0; n--) { const g = _enIdx.get(w.slice(a, a + n).join(' ')); if (g && !GENERIC_TERMS.has(w.slice(a, a + n).join(' '))) { en.push(g.reduce((x, y) => x[0] <= y[0] ? x : y)[1]); break; } }
+    a += Math.max(1, n);
+  }
+  for (const k of [...en, ...(/[\u3040-\u30ff\u4e00-\u9fff]/.test(title) ? jaKeywords(title) : [])]) if (!out.some(x => x.includes(k) || k.includes(x))) out.push(k);   // 유부·유부녀는 하나만
+  const g = out.slice(0, 4).join(' · ');
+  if (_glMemo.size > 3000) _glMemo.clear();
+  _glMemo.set(title, g); return g;
+}
 function pvCard(c, label) {
+  c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
   a.dataset.site = c.site;
   const th = document.createElement('div');
@@ -451,8 +655,20 @@ function pvCard(c, label) {
     heart.classList.toggle('on', !!on);
   });
   th.appendChild(heart);
+  // v25.1: 🔎 제목에 품번(FC2 포함)이 있으면 — 누르면 그 품번으로 검색 (그 작품이 올라온 사이트·공식 정보를 한 번에)
+  let codeBtn = null;
+  { let path = ''; try { path = decodeURIComponent(new URL(c.href).pathname); } catch (e) {}
+    const k = findCodes(`${c.title || ''} ${path.replace(/[\/]/g, ' ')}`)[0];
+    if (k && !findCodes($('keyword').value).some(x => x.toUpperCase() === k.toUpperCase())) {
+      const K = k.toUpperCase();
+      codeBtn = Object.assign(document.createElement('div'), { className: 'pv-code', textContent: `🔎 ${K} 찾기`, title: '이 품번으로 검색 — 올라온 사이트를 모아 봐요' });
+      codeBtn.setAttribute('role', 'button');
+      codeBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('keyword').value = K; clearTimeout(liveTimer); convert(); doSearch(); });
+    } }
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
+    ...((g => g ? [Object.assign(document.createElement('div'), { className: 'pv-gl', textContent: g })] : [])(koGloss(c.orig || c.title))),
+    ...(codeBtn ? [codeBtn] : []),
     Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;
 }
@@ -461,36 +677,110 @@ function pvCard(c, label) {
    임베드를 지원하는 사이트(Pornhub·XVideos·XNXX·XHamster·Eporner·SpankBang·YouPorn·RedTube·Tube8)는
    카드를 누르면 사이트로 넘어가지 않고 자비스 안에서 재생. 나머지는 지금처럼 새 탭 */
 let pvList = [];          // 지금 화면에 보이는 카드 순서 (이전/다음용)
+let pvListMain = null;    // v22.0: 검색 결과에서 만든 목록일 때만 (끝에서 ▶ → 다음 쪽 불러오기)
 let pvNow = -1;
 /* ───────── 🎞 움직이는 미리보기 (v12.0) ─────────
-   사이트가 주는 짧은 미리보기 영상(Pornhub·XHamster·XVideos·XNXX·RedTube) — 화면 가운데 들어온 카드 하나만 소리 없이 반복 재생 */
-let _mIO = null, _mNow = null, _mTimer = 0;
-const _mVis = new Map();
-function stopMotion() { if (_mNow) { const v = _mNow.querySelector('video.pv-motion'); if (v) v.remove(); _mNow = null; } }
-function playMotion(th) {
-  if (_mNow === th) return;
-  stopMotion();
-  if (!pvMotion || !th.isConnected || !th.dataset.pv) return;
-  const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
-  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-  v.addEventListener('error', () => { v.remove(); delete th.dataset.pv; });
-  v.src = th.dataset.pv;
-  th.appendChild(v); _mNow = th;
-  v.play().catch(() => {});
+   사이트가 주는 짧은 미리보기 영상 — 저절로: 화면에 보이는 카드 최대 6개(v27.6) · 또는 꾹 누른 카드만 소리 없이 반복 재생 */
+// v22.7: YouPorn·RedTube·Tube8 미리보기는 그 사이트에서 온 요청(Referer)이어야 줌 (아니면 410) → 우리 서버 중계로 (서버 5.0부터 있는 기능)
+//   v22.7(서버 7.9): Pornhub ew.phncdn(410·404)·XGroovy 미리보기(403)도 같은 문제
+const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.)rdtcdn\.com$/i, 'https://www.redtube.com/'], [/(?:^|\.)t8cdn\.com$/i, 'https://www.tube8.com/'],
+  [/^ew\.phncdn\.com$/i, 'https://www.pornhub.com/', '7.9'], [/^preview\.xgroovy\.com$/i, 'https://www.xgroovy.com/', '7.9'],
+  [/(?:^|\.)analdin\.com$/i, 'https://www.analdin.com/', '10.2']];   // v27.3(서버 10.2): Analdin 미리보기는 다른 곳에서 온 요청이면 403
+function pvSrc(u) {
+  if (!RES_OK) return u;
+  let h = ''; try { h = new URL(u).hostname; } catch { return u; }
+  const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
+  return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;
 }
+let _mIO = null, _mTimer = 0;
+const _mNow = new Set(), _mVis = new Map();
+// v22.9: 여러 장 동시에 (자동: 화면 가운데 줄 전체 — 전에는 왼쪽 카드만 움직였음 · 꾹 누르기: 누른 카드 하나)
+function stopMotion(keep) {
+  for (const th of [..._mNow]) {
+    if (keep && keep.includes(th)) continue;
+    const v = th.querySelector('video.pv-motion'); if (v) v.remove();
+    th.classList.remove('pv-moving'); _mNow.delete(th);
+  }
+}
+function playMotion(ths, stagger = 0) {
+  ths = [].concat(ths).filter(th => th && th.isConnected && th.dataset.pv);
+  stopMotion(ths);
+  if (!pvMotion) return;
+  let n = 0;
+  for (const th of ths) {
+    if (_mNow.has(th)) continue;
+    _mNow.add(th);
+    // v27.6: 저절로 여러 개 켤 때는 0.15초씩 나눠서 시작 (한꺼번에 받고 풀면 폰이 버벅임)
+    const start = () => {
+      if (!_mNow.has(th) || !th.isConnected || th.querySelector('video.pv-motion')) return;
+      const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', disableRemotePlayback: true });
+      v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
+      v.src = pvSrc(th.dataset.pv);
+      th.appendChild(v); th.classList.add('pv-moving');
+      v.play().catch(() => {});
+    };
+    if (stagger && n) setTimeout(start, stagger * n); else start();
+    n++;
+  }
+}
+// v27.6: 저절로 = 화면에 보이는 카드 전부 (가운데에 가까운 순 · 최대 PV_AUTO_MAX개 · 데이터 절약 모드면 2개)
+//   스크롤이 멈추고 0.5초 뒤에만 고름 → 내리는 동안엔 새로 안 켜서 버벅이지 않음 · 화면 밖으로 나간 카드는 바로 멈춤
+const PV_AUTO_MAX = 6;
+let _mLastScroll = 0;
+function autoMotionSoon() { clearTimeout(_mTimer); _mTimer = setTimeout(autoMotionPick, 500); }
+function autoMotionPick() {
+  if (pvHold || !pvMotion || document.hidden) return;
+  if (Date.now() - _mLastScroll < 450) return autoMotionSoon();
+  const max = (navigator.connection && navigator.connection.saveData) ? 2 : PV_AUTO_MAX, mid = innerHeight / 2;
+  const vis = [..._mVis.keys()].filter(th => th.isConnected || (_mVis.delete(th), false))
+    .map(th => { const r = th.getBoundingClientRect(); return [th, Math.abs(r.top + r.height / 2 - mid)]; })
+    .sort((a, b) => a[1] - b[1]).slice(0, max).map(x => x[0]);
+  if (vis.length) playMotion(vis, 150); else stopMotion();
+}
+addEventListener('scroll', () => { _mLastScroll = Date.now(); if (_mIO && !pvHold) autoMotionSoon(); }, { passive: true });
 function motionIO() {
   if (_mIO) return _mIO;
   _mIO = new IntersectionObserver(es => {
-    for (const e of es) { if (e.isIntersecting && e.intersectionRatio >= 0.7) _mVis.set(e.target, e.boundingClientRect.top); else _mVis.delete(e.target); }
-    clearTimeout(_mTimer);
-    _mTimer = setTimeout(() => {   // 화면 가운데에 가장 가까운 카드
-      const mid = innerHeight / 2; let best = null, bd = 1e9;
-      for (const [th] of _mVis) { if (!th.isConnected) { _mVis.delete(th); continue; } const r = th.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = th; } }
-      if (best) playMotion(best); else stopMotion();
-    }, 450);
-  }, { threshold: [0, 0.7, 1] });
+    for (const e of es) {
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) _mVis.set(e.target, 1); else _mVis.delete(e.target);
+      if (!e.isIntersecting && _mNow.has(e.target)) stopMotion([..._mNow].filter(t => t !== e.target));   // 화면 밖으로 나가면 멈춤
+    }
+    if (pvHold) return;   // 👆 꾹 누르기 모드: 저절로 틀지 않음
+    autoMotionSoon();
+  }, { threshold: [0, 0.6, 1] });
   return _mIO;
 }
+// v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
+let _lpT = 0, _lpAt = null, _lpDone = 0, _lpDown = 0;
+document.addEventListener('pointerdown', e => {
+  clearTimeout(_lpT); _lpAt = null;
+  let th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
+  if (!th || !th.dataset.pv || e.button > 0) return;
+  _lpAt = [e.clientX, e.clientY]; _lpDown = Date.now();
+  // v27.5: 폰 브라우저(삼성 인터넷 등)는 링크를 꾹 누르면 자기 메뉴(링크 복사·저장)를 띄우고 누르기를 끊음 → 누르는 동안만 링크 표시를 떼어 둠
+  const a = th.closest('a.pv-card');
+  if (a && a.hasAttribute('href')) { _lpA = a; a.dataset.lpHref = a.getAttribute('href'); a.removeAttribute('href'); }
+  const pv = th.dataset.pv;
+  _lpT = setTimeout(() => {
+    _lpDone = Date.now();
+    // v27.2: 누르는 사이 결과가 다시 그려졌으면 (검색 결과가 들어오는 중) 같은 영상의 새 카드로
+    if (!th.isConnected) th = [...document.querySelectorAll('#pvBox .pv-th')].find(t => t.dataset.pv === pv) || th;
+    // v23.0: 여러 개 — 꾹 누른 것들이 같이 움직임 (움직이는 걸 다시 꾹 누르면 그것만 멈춤 · 폰이 버벅이지 않게 최대 PV_HOLD_MAX개, 넘으면 먼저 누른 것부터 멈춤)
+    if (_mNow.has(th)) stopMotion([..._mNow].filter(t => t !== th));
+    else playMotion([...[..._mNow].filter(t => t.isConnected), th].slice(-PV_HOLD_MAX));
+    try { navigator.vibrate && navigator.vibrate(15); } catch {}
+  }, PV_HOLD_MS);
+}, { passive: true });
+let _lpA = null;
+const _lpRestore = () => { if (_lpA && _lpA.dataset.lpHref != null) { _lpA.setAttribute('href', _lpA.dataset.lpHref); delete _lpA.dataset.lpHref; } _lpA = null; };
+const _lpCancel = () => { clearTimeout(_lpT); _lpAt = null; _lpRestore(); };
+document.addEventListener('pointerup', _lpCancel, { passive: true });
+document.addEventListener('pointercancel', _lpCancel, { passive: true });
+document.addEventListener('pointermove', e => { if (_lpAt && Math.hypot(e.clientX - _lpAt[0], e.clientY - _lpAt[1]) > 12) _lpCancel(); }, { passive: true });
+// 꾹 누른 뒤 손을 뗄 때 생기는 '누름'은 재생 창을 열지 않음 · 폰의 길게 누르기 메뉴(링크 복사 등)도 안 뜨게
+document.addEventListener('click', e => { if ((Date.now() - _lpDone < 700 || (_lpDone >= _lpDown && Date.now() - _lpDone < 8000)) && e.target.closest && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
+document.addEventListener('contextmenu', e => { if (pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th')) e.preventDefault(); });
 function markSeen(href) {
   seenMap[href] = Date.now();
   const keys = Object.keys(seenMap);
@@ -512,6 +802,8 @@ window.addEventListener('popstate', () => {
 let watchNow = null, autoNextTimer = 0;
 let recentWatch = store.get('ms.recentWatch', []);   // 🕘 최근 본 영상 (이어서 다시 열기)
 let badSites = store.get('ms.badSites', {});         // 사이트 → [바로 닫은 횟수, 마지막 시각]
+let chanSubs = store.get('ms.subs', []);   // v23.3: 📺 구독한 업로더·채널 [{n 이름, p 최신 영상 목록 주소, s 사이트}]
+const CHAN_HOST = /(?:^|\.)(?:xvideos|pornhub|eporner|youporn|redtube|xhamster)\.com$/i;
 let followActs = store.get('ms.follow', []);         // ⭐ 따라가는 배우 (한글 이름)
 const BAD_MS = 24 * 3600e3;
 const isBadSite = name => { const b = badSites[name]; return !!b && b[0] >= 2 && Date.now() - b[1] < BAD_MS; };
@@ -574,6 +866,17 @@ function playerExtras(c, nav) {
     const on = followActs.includes(ko);
     box.append(mk((on ? '⭐ ' : '☆ ') + ko + (on ? ' 따라가는 중' : ' 따라가기'), b => { const v = toggleFollow(ko); b.textContent = (v ? '⭐ ' : '☆ ') + ko + (v ? ' 따라가는 중' : ' 따라가기'); b.classList.toggle('on', v); }, on));
   }
+  if (SRV82 && CHAN_HOST.test(hostOf(c.href))) {   // v23.3: 📺 이 영상 올린 사람 구독 (서버가 영상 페이지에서 찾음)
+    const cb = mk('📺 올린 사람 찾는 중…', () => {}); cb.disabled = true; box.append(cb);
+    fetch('/chan?u=' + encodeURIComponent(c.href)).then(x => x.json()).then(r => {
+      if (!r.ok) { cb.remove(); return; }
+      const lab = () => { const on = chanSubs.some(x => x.p === r.page); cb.textContent = '📺 ' + r.name + (on ? ' 구독 중' : ' 구독'); cb.classList.toggle('on', on); };
+      cb.disabled = false; lab();
+      cb.onclick = () => { const on = chanSubs.some(x => x.p === r.page);
+        chanSubs = on ? chanSubs.filter(x => x.p !== r.page) : [{ n: r.name, p: r.page, s: r.site }, ...chanSubs].slice(0, 12);
+        store.set('ms.subs', chanSubs); lab(); };
+    }).catch(() => cb.remove());
+  }
   armAutoNext(sec, nav);
   return box;
 }
@@ -594,3 +897,4 @@ function renderRecent() {
     return a;
   }));
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && _mIO && !pvHold) autoMotionSoon(); });   // v27.6: 다른 앱 갔다 오면 다시 움직임
