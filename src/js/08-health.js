@@ -253,10 +253,10 @@ async function checkResults() {
   const query = $('english').value.trim();
   if ((!query && !koOnly()) || !RES_OK) return;
   const run = ++resRun;
-  pvLimit = 24;
+  // v27.8: 같은 검색어로 다시 확인할 땐 [더 보기]로 늘린 개수·불러온 쪽을 그대로 둠 (전에는 24개로 줄어 화면이 미리보기 아래로 밀렸음)
+  { const k = query + '|' + $('keyword').value.trim(); if (k !== pvLimitKey) { pvLimitKey = k; pvLimit = 24; pvPage = 1; } }
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
   if (pvDrop.key !== query) pvDrop = { key: query, qs: [] };
-  pvPage = 1;
   { const kw = $('keyword').value.trim(); favPrev = favList.includes(kw) && favSnap[kw] ? new Set(favSnap[kw].seen) : null; }
   resTargetPairs().forEach(([u, c]) => { resCtl[u] = c; });
   { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])]);

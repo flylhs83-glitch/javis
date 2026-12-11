@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.7', APP_DATE = '2026-12-11';
+const APP_VERSION = '27.8', APP_DATE = '2026-12-11';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -42,7 +42,7 @@ const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
 let pvSea = store.get('ms.pvSea', false), pvSeaC = store.get('ms.pvSeaC', 'all'), pvSeaR = store.get('ms.pvSeaR', 'sea');   // 나라 고르는 지역 모드 · 나라 · 지역(sea/lat/ee)   // 🌏 동남아만 · 나라(all/th/ph/vi)   // 🇨🇳 중화권만 (일본만과 동시에 켜지지 않음)
-let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvSig = '', pvTimer = null;
+let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvLimitKey = '', pvSig = '', pvTimer = null;
 let tasteSlow = store.get('ms.tasteSlow', false);   // 켜면 하루 1%만 줄어듦 (기본 3%)
 let histOn = store.get('ms.histOn', false);           // 최근 검색 기록 (기본 꺼짐)
 let histList = store.get('ms.histList', []);

@@ -3406,7 +3406,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '27.7', APP_DATE = '2026-12-11';
+const APP_VERSION = '27.8', APP_DATE = '2026-12-11';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3431,7 +3431,7 @@ const JAV_SITE_NAMES = new Set((SITES.javLinks || []).map(s => s.name));
 let seenMap = store.get('ms.seen', {});   // 본 영상: 주소 → 본 시각
 let pvCn = store.get('ms.pvCn', false);
 let pvSea = store.get('ms.pvSea', false), pvSeaC = store.get('ms.pvSeaC', 'all'), pvSeaR = store.get('ms.pvSeaR', 'sea');   // 나라 고르는 지역 모드 · 나라 · 지역(sea/lat/ee)   // 🌏 동남아만 · 나라(all/th/ph/vi)   // 🇨🇳 중화권만 (일본만과 동시에 켜지지 않음)
-let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvSig = '', pvTimer = null;
+let pvJp = store.get('ms.pvJp', false), pvUncOpen = store.get('ms.pvUncOpen', true), pvNoStory = store.get('ms.pvNoStory', true), pvMin = store.get('ms.pvMin', 3), pvOpen = store.get('ms.pvOpen', true), pvBlur = store.get('ms.pvBlur', false), pvLimit = 24, pvLimitKey = '', pvSig = '', pvTimer = null;
 let tasteSlow = store.get('ms.tasteSlow', false);   // 켜면 하루 1%만 줄어듦 (기본 3%)
 let histOn = store.get('ms.histOn', false);           // 최근 검색 기록 (기본 꺼짐)
 let histList = store.get('ms.histList', []);
@@ -5226,7 +5226,7 @@ function doSearch() {
   if (!$('english').value.trim() && !koOnly()) return;
   recordHistory(); pushSearchStep();
   { const n = store.get('ms.nSearch', 0); if (n < 3) store.set('ms.nSearch', n + 1); }   // v26.8: 처음 안내 문장은 검색 3번까지만
-  if (RES_OK) { clearTimeout(resTimer); checkResults(); }
+  if (RES_OK) { clearTimeout(resTimer); pvLimitKey = ''; checkResults(); }   // v27.8: [찾기]를 새로 누르면 처음 24개부터
   setTimeout(() => { const t = $('resBar').childElementCount ? $('resBar') : $('pvBox'), r = t.getBoundingClientRect(); if (window.scrollY < 200 || r.top < 0 || r.top > innerHeight * 0.6) goTo(t); }, 350);   // 키보드 닫힌 뒤 · v15.6: 아래(품번 모음 등)에서 검색해도 결과로 올라감
 }
 // 타이핑하면 0.4초 뒤 자동 변환 (Enter 안 눌러도 됨)
@@ -6265,10 +6265,10 @@ async function checkResults() {
   const query = $('english').value.trim();
   if ((!query && !koOnly()) || !RES_OK) return;
   const run = ++resRun;
-  pvLimit = 24;
+  // v27.8: 같은 검색어로 다시 확인할 땐 [더 보기]로 늘린 개수·불러온 쪽을 그대로 둠 (전에는 24개로 줄어 화면이 미리보기 아래로 밀렸음)
+  { const k = query + '|' + $('keyword').value.trim(); if (k !== pvLimitKey) { pvLimitKey = k; pvLimit = 24; pvPage = 1; } }
   if (pvJpAltKey !== query) { pvJpAlt = []; pvJpDrop = 0; }
   if (pvDrop.key !== query) pvDrop = { key: query, qs: [] };
-  pvPage = 1;
   { const kw = $('keyword').value.trim(); favPrev = favList.includes(kw) && favSnap[kw] ? new Set(favSnap[kw].seen) : null; }
   resTargetPairs().forEach(([u, c]) => { resCtl[u] = c; });
   { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])]);
