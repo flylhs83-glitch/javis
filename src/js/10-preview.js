@@ -294,12 +294,16 @@ function previewData() {
   // 동남아: 그 나라 표시가 있으면 남김. 필리핀은 글자로 구분이 안 돼서 '동남아 전체'일 때는 표시 없어도 남김
   // v10.5: 그 나라 표시가 있으면 남기고, 다른 나라 표시(japanese·latina·russian 등)가 있으면 뺌. 아무 표시도 없으면 남김
   //        (나라 이름을 붙여 검색한 결과라 표시 없는 제목은 대부분 그 나라 작품 — 전에는 이걸 다 빼서 결과가 적었음)
-  const seaOk = (label, it) => { const c = seaCountry(label), R = MREG[pvSeaR], t = it.orig || it.title; if (!c || NATIVE.has(label) || R.countries[c][2].test(t) || (c === R.loose && pvSeaC === 'all')) return true;
+  // v28.3: 🇰🇷 한국은 '한국 표시'(korean·한글·kbj 등)가 있는 제목만 — 표시 없는 제목은 실측 대부분 외국 영상이었음 (Pornhub 🇰🇷 31개 중 한국 0)
+  //   한국 영화 전용 KoreanPornMovie만 표시 없어도 남김 · Eporner 한글도 검색어에 따라 외국 영상이 섞여서 표시 확인
+  const seaOk = (label, it) => { const c = seaCountry(label), R = MREG[pvSeaR], t = it.orig || it.title;
+    if (pvSeaR === 'kr' && c === 'kr') { if (R.countries.kr[2].test(t)) return true; notJp++; return false; }
+    if (!c || NATIVE.has(label) || R.countries[c][2].test(t) || (c === R.loose && pvSeaC === 'all')) return true;
     const others = Object.entries(COUNTRY_MARK).filter(([k]) => k !== c && !(pvSeaC === 'all' && R.countries[k]));
     if (!others.some(([, re]) => re.test(t))) return true;
     notJp++; return false; };
   const lists = trendActive()
-    ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep)]).filter(x => x[1].length)
+    ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep).filter(it => !(pvSea && pvSeaR === 'kr' && name.includes('🇰🇷')) || seaOk(name, it))]).filter(x => x[1].length)   // v28.3: 🔥 지금 뜨는 🇰🇷도 한국 표시 있는 것만
     : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))

@@ -47,7 +47,7 @@ function paintAllRes() {
 // 🌏🌎🇪🇺 나라를 고르는 지역들 (동남아·라틴·동유럽) — 섹션 · 나라 · 제목으로 나라 구분하는 말
 const MREG = {
   kr: { sec: 'krLinks', icon: '🇰🇷', label: '한국', countries: {
-    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b/i] } },
+    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop/i] } },
   sea: { sec: 'seaLinks', icon: '🌏', label: '동남아', loose: 'ph', countries: {
     th: ['🇹🇭', '태국', /[\u0E00-\u0E7F]|\bthai(?:land)?\b/i],
     ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog)\b/i],
