@@ -128,10 +128,13 @@ const SITES = {
     { name: 'XNXX 🇹🇭', lang: 'th', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
     { name: 'Pornhub 🇹🇭', lang: 'th', thPlain: true, mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },
     { name: 'XHamster 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 145 ('thai + 영어'가 제일 많음)
+    { name: 'Eporner 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // v28.6 실측 'thai + 영어' 태국 표시 45/56 · 46/59 · 38/52 (태국어로는 7/14)
+    { name: 'YouPorn 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://www.youporn.com'], search: '{base}/search/?query={q}' },   // v28.6 실측 24/31 · 14/31 · 19/31
     { name: 'XVideos 🇵🇭', lang: 'ph', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Pornhub 🇵🇭', lang: 'ph', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },
     { name: 'Eporner 🇵🇭', lang: 'ph', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     { name: 'XNXX 🇵🇭', lang: 'ph', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5
+    { name: 'YouPorn 🇵🇭', lang: 'ph', mirrors: ['https://www.youporn.com'], search: '{base}/search/?query={q}' },   // v28.6 실측 'pinay + 영어' 필리핀 표시 18/31 · 17/31 · 18/31
     { name: 'XHamster 🇻🇳', lang: 'pre', pre: 'vietnamese', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇻🇳', lang: 'vi', viNative: true, mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 🇻🇳', lang: 'vi', viNative: true, mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },

@@ -1294,10 +1294,13 @@ const SITES = {
     { name: 'XNXX 🇹🇭', lang: 'th', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
     { name: 'Pornhub 🇹🇭', lang: 'th', thPlain: true, mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },
     { name: 'XHamster 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 145 ('thai + 영어'가 제일 많음)
+    { name: 'Eporner 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },   // v28.6 실측 'thai + 영어' 태국 표시 45/56 · 46/59 · 38/52 (태국어로는 7/14)
+    { name: 'YouPorn 🇹🇭', lang: 'pre', pre: 'thai', mirrors: ['https://www.youporn.com'], search: '{base}/search/?query={q}' },   // v28.6 실측 24/31 · 14/31 · 19/31
     { name: 'XVideos 🇵🇭', lang: 'ph', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Pornhub 🇵🇭', lang: 'ph', mirrors: ['https://www.pornhub.com'], search: '{base}/video/search?search={q}' },
     { name: 'Eporner 🇵🇭', lang: 'ph', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     { name: 'XNXX 🇵🇭', lang: 'ph', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5
+    { name: 'YouPorn 🇵🇭', lang: 'ph', mirrors: ['https://www.youporn.com'], search: '{base}/search/?query={q}' },   // v28.6 실측 'pinay + 영어' 필리핀 표시 18/31 · 17/31 · 18/31
     { name: 'XHamster 🇻🇳', lang: 'pre', pre: 'vietnamese', mirrors: ['https://xhamster.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇻🇳', lang: 'vi', viNative: true, mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 🇻🇳', lang: 'vi', viNative: true, mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
@@ -3435,7 +3438,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '28.5', APP_DATE = '2026-12-12';
+const APP_VERSION = '28.6', APP_DATE = '2026-12-12';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
