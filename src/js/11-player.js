@@ -102,6 +102,7 @@ function closePvModal(fromBack = false) {
   if (fromBack && m.querySelector('.player.fs-pseudo')) { exitBig(); ovPush('modal'); return; }   // v20.1: 크게 볼 때 뒤로 = 작게만
   if (m.querySelector('.player.fs-pseudo')) exitBig();
   if (!fromBack) ovPop('modal');
+  stopMotion([..._mNow].filter(t => !m.contains(t)));   // v28.4: 창 닫으면 관련 영상 미리보기도 멈춤
   finishWatch();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   clearMediaSession();
@@ -332,6 +333,8 @@ function simCard(x, onClick) {
   const img = Object.assign(document.createElement('img'), { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
   img.addEventListener('error', () => { if (!img.dataset.proxied) { img.dataset.proxied = 1; img.src = '/img?u=' + encodeURIComponent(x.thumb); } else img.remove(); });
   if (x.thumb) { img.src = x.thumb; th.append(img); }
+  // v28.4: 👆 꾹 누르면 움직이는 미리보기 (검색 결과 카드와 같게 · 미리보기가 있는 영상만)
+  { const pv = x.pv || ((pvList.find(y => y.href === x.href) || {}).pv); if (pv && pvMotion) th.dataset.pv = pv; }
   if (x.dur) th.append(Object.assign(document.createElement('span'), { className: 'pv-dur', textContent: x.dur }));
   if (x.code) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '🗂 ' + x.code }));
   else if (!canPlayIn(x.href)) th.append(Object.assign(document.createElement('span'), { className: 'pvm-sim-out', textContent: '↗ ' + (x.label || x.site || '') }));
@@ -359,6 +362,7 @@ function similarBox(idx) {
     note.textContent = cur.list.length ? (cur.note || '') : (cur.empty || '찾은 게 없어요');
     const pages = Math.max(1, Math.ceil(cur.list.length / SIM_N));
     cur.pg = Math.min(cur.pg || 0, pages - 1);
+    stopMotion([..._mNow].filter(t => !grid.contains(t)));   // 다른 쪽으로 넘기면 움직이던 관련 영상 멈춤
     grid.replaceChildren(...cur.list.slice(cur.pg * SIM_N, cur.pg * SIM_N + SIM_N).map((x, j) => simCard(x, (e, x) => {
       if (x.code) { e.preventDefault(); closePvModal(); codeClick(x.code); return; }   // 🗂 내 품번 모음 → 그 품번으로 검색
       if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로

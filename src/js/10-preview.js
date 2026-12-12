@@ -288,22 +288,27 @@ function previewData() {
   const JP_TITLE = /[\u3040-\u30ff\u4e00-\u9fff]|japan|\bjav\b|日本|일본|\b[A-Z]{2,5}-\d{3,5}\b/i;
   // v10.6: 🇯🇵·🇨🇳도 동유럽처럼 — 다른 나라 표시가 있는 제목만 뺌 (나라 표시 없는 제목은 남김 · 전에는 다 빼서 일본 50~65개, 중화권 45~86개씩 빠졌음)
   const otherMark = (t, self) => Object.entries(COUNTRY_MARK).some(([k, re]) => k !== self && re.test(t));
-  const jpOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇯🇵') || JP_TITLE.test(t) || !otherMark(t, 'jp')) return true; notJp++; return false; };   // orig: 번역 전 원래 제목
-  const CN_TITLE = it => { const t = it.orig || it.title; return /国产|國產|麻豆|chinese|taiwan|台湾|台灣|hong ?kong|香港/i.test(t) || (/[\u4e00-\u9fff]/.test(t) && !/[\u3040-\u30ff]/.test(t)); };
-  const cnOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇨🇳') || CN_TITLE(it) || !otherMark(t, 'cn')) return true; notJp++; return false; };   // 일본 작품(가나·japan·jav)은 COUNTRY_MARK.jp 로 빠짐
+  // v28.4: 큰 사이트 🇯🇵 칸은 일본 표시 있는 것만
+  const jpOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇯🇵') || NATIVE.has(label) || JP_TITLE.test(t)) return true; notJp++; return false; };   // orig: 번역 전 원래 제목
+  const CN_TITLE = it => { const t = it.orig || it.title; return /国产|國產|麻豆|chinese|china|taiwan|台湾|台灣|hong ?kong|香港/i.test(t) || (/[\u4e00-\u9fff]/.test(t) && !/[\u3040-\u30ff]/.test(t)); };
+  // v28.4: 큰 사이트 🇨🇳 칸은 중화권 표시 있는 것만
+  const cnOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇨🇳') || NATIVE.has(label) || CN_TITLE(it)) return true; notJp++; return false; };   // 일본 작품(가나·japan·jav)은 COUNTRY_MARK.jp 로 빠짐
   // 동남아: 그 나라 표시가 있으면 남김. 필리핀은 글자로 구분이 안 돼서 '동남아 전체'일 때는 표시 없어도 남김
   // v10.5: 그 나라 표시가 있으면 남기고, 다른 나라 표시(japanese·latina·russian 등)가 있으면 뺌. 아무 표시도 없으면 남김
   //        (나라 이름을 붙여 검색한 결과라 표시 없는 제목은 대부분 그 나라 작품 — 전에는 이걸 다 빼서 결과가 적었음)
   // v28.3: 🇰🇷 한국은 '한국 표시'(korean·한글·kbj 등)가 있는 제목만 — 표시 없는 제목은 실측 대부분 외국 영상이었음 (Pornhub 🇰🇷 31개 중 한국 0)
   //   한국 영화 전용 KoreanPornMovie만 표시 없어도 남김 · Eporner 한글도 검색어에 따라 외국 영상이 섞여서 표시 확인
+  // v28.4: 모든 나라 — 큰 사이트의 나라 칸(XVideos 🇷🇺·Pornhub 🇲🇽 등 나라 말을 붙여 찾는 곳)은 그 나라 표시가 있는 제목만
+  //   실측('질싸'): 표시 없는 제목이 동유럽 243/450 · 동남아 212/510 · 라틴 103/318 — 대부분 외국 영상이었음
+  //   그 나라 전용 사이트(Pornuj·CNNAmador·TukTukPatrol 등 · 이름에 국기 없거나 native)는 그대로 · 지역 전체를 볼 땐 같은 지역 나라 표시도 인정
+  const REG_EXTRA = { lat: /latin[ao]s?\b|latinas?\b/i, ee: /\beuro(?:pean)?\b|slav/i };
   const seaOk = (label, it) => { const c = seaCountry(label), R = MREG[pvSeaR], t = it.orig || it.title;
-    if (pvSeaR === 'kr' && c === 'kr') { if (R.countries.kr[2].test(t)) return true; notJp++; return false; }
-    if (!c || NATIVE.has(label) || R.countries[c][2].test(t) || (c === R.loose && pvSeaC === 'all')) return true;
-    const others = Object.entries(COUNTRY_MARK).filter(([k]) => k !== c && !(pvSeaC === 'all' && R.countries[k]));
-    if (!others.some(([, re]) => re.test(t))) return true;
+    if (!c || !R.countries[c] || (NATIVE.has(label) && label !== 'Eporner 한글 🇰🇷')) return true;
+    if (R.countries[c][2].test(t)) return true;
+    if (pvSeaC === 'all' && (Object.values(R.countries).some(x => x[2].test(t)) || (REG_EXTRA[pvSeaR] && REG_EXTRA[pvSeaR].test(t)))) return true;
     notJp++; return false; };
   const lists = trendActive()
-    ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep).filter(it => !(pvSea && pvSeaR === 'kr' && name.includes('🇰🇷')) || seaOk(name, it))]).filter(x => x[1].length)   // v28.3: 🔥 지금 뜨는 🇰🇷도 한국 표시 있는 것만
+    ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(name, it) : pvCn ? cnOk(name, it) : pvJp ? jpOk(name, it) : true)]).filter(x => x[1].length)   // v28.4: 🔥 지금 뜨는도 나라 표시 확인
     : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
@@ -756,20 +761,22 @@ function motionIO() {
   return _mIO;
 }
 // v22.9: 👆 꾹 누르기 — 카드를 1초 누르고 있으면 그 카드가 움직임 (손 떼도 계속 · 화면 밖으로 나가면 멈춤) · v23.0: 여러 개 같이
-let _lpT = 0, _lpAt = null, _lpDone = 0, _lpDown = 0;
+let _lpT = 0, _lpAt = null, _lpDone = 0, _lpDown = 0, _lpCard = null;
+const LP_TH = '#pvBox .pv-card .pv-th, .pvm-sim-card .pvm-sim-th';
 document.addEventListener('pointerdown', e => {
   clearTimeout(_lpT); _lpAt = null;
-  let th = pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th');
+  let th = pvMotion && e.target.closest && e.target.closest(LP_TH);   // v28.4: 재생 창 아래 관련 영상 카드도
   if (!th || !th.dataset.pv || e.button > 0) return;
-  _lpAt = [e.clientX, e.clientY]; _lpDown = Date.now();
+  _lpAt = [e.clientX, e.clientY]; _lpDown = Date.now(); _lpCard = th.closest('.pv-card, .pvm-sim-card');
   // v27.5: 폰 브라우저(삼성 인터넷 등)는 링크를 꾹 누르면 자기 메뉴(링크 복사·저장)를 띄우고 누르기를 끊음 → 누르는 동안만 링크 표시를 떼어 둠
-  const a = th.closest('a.pv-card');
+  const a = th.closest('a.pv-card, a.pvm-sim-card');
   if (a && a.hasAttribute('href')) { _lpA = a; a.dataset.lpHref = a.getAttribute('href'); a.removeAttribute('href'); }
   const pv = th.dataset.pv;
   _lpT = setTimeout(() => {
     _lpDone = Date.now();
     // v27.2: 누르는 사이 결과가 다시 그려졌으면 (검색 결과가 들어오는 중) 같은 영상의 새 카드로
-    if (!th.isConnected) th = [...document.querySelectorAll('#pvBox .pv-th')].find(t => t.dataset.pv === pv) || th;
+    if (!th.isConnected) th = [...document.querySelectorAll('#pvBox .pv-th, .pvm-sim-th')].find(t => t.dataset.pv === pv) || th;
+    _lpCard = th.closest('.pv-card, .pvm-sim-card');
     // v23.0: 여러 개 — 꾹 누른 것들이 같이 움직임 (움직이는 걸 다시 꾹 누르면 그것만 멈춤 · 폰이 버벅이지 않게 최대 PV_HOLD_MAX개, 넘으면 먼저 누른 것부터 멈춤)
     if (_mNow.has(th)) stopMotion([..._mNow].filter(t => t !== th));
     else playMotion([...[..._mNow].filter(t => t.isConnected), th].slice(-PV_HOLD_MAX));
@@ -783,8 +790,8 @@ document.addEventListener('pointerup', _lpCancel, { passive: true });
 document.addEventListener('pointercancel', _lpCancel, { passive: true });
 document.addEventListener('pointermove', e => { if (_lpAt && Math.hypot(e.clientX - _lpAt[0], e.clientY - _lpAt[1]) > 12) _lpCancel(); }, { passive: true });
 // 꾹 누른 뒤 손을 뗄 때 생기는 '누름'은 재생 창을 열지 않음 · 폰의 길게 누르기 메뉴(링크 복사 등)도 안 뜨게
-document.addEventListener('click', e => { if ((Date.now() - _lpDone < 700 || (_lpDone >= _lpDown && Date.now() - _lpDone < 8000)) && e.target.closest && e.target.closest('#pvBox .pv-card')) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
-document.addEventListener('contextmenu', e => { if (pvMotion && e.target.closest && e.target.closest('#pvBox .pv-card .pv-th')) e.preventDefault(); });
+document.addEventListener('click', e => { if ((Date.now() - _lpDone < 700 || (_lpDone >= _lpDown && Date.now() - _lpDone < 8000)) && e.target.closest && _lpCard && e.target.closest('#pvBox .pv-card, .pvm-sim-card') === _lpCard) { e.preventDefault(); e.stopImmediatePropagation(); _lpDone = 0; } }, true);
+document.addEventListener('contextmenu', e => { if (pvMotion && e.target.closest && e.target.closest(LP_TH)) e.preventDefault(); });
 function markSeen(href) {
   seenMap[href] = Date.now();
   const keys = Object.keys(seenMap);
