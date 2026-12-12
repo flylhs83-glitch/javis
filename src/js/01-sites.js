@@ -90,6 +90,7 @@ const SITES = {
     { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
     // v26.1: Motherless 뺌 (2026-06 주소 정지 — 동의 없는 피해 영상 문제 · 대체 주소도 넣지 않음)
     // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
+    { name: 'UkDevilz', lazy: true, mirrors: ['https://ukdevilz.com'], search: '{base}/video/{q}' },   // v28.6 사용자 결정 · 여러 나라 영상 모음(VK 업로드) → 서버 10.4가 정식 작품(품번·FC2·JAV 배급사)만 남기고 거르는 말 2개(school·daughter) · 개인 업로드는 숨김
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
     { name: 'JavHDPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.javhdporn.net'], search: '{base}/?s={q}' },   // v10.0 · 검색 실측 (일본어 143 · 영어 141 · 품번 됨)
@@ -115,6 +116,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
+    { name: 'AVJB', lang: 'zh', mirrors: ['https://avjb.com'], search: '{base}/search/{q}/videos/' },   // v28.6 사용자 결정 · 중화권 커뮤니티 → 서버 10.4가 정식 작품(품번·FC2·麻豆 등 제작사)만 남기고 거르는 말 2개(学生·强) · 개인 업로드는 숨김
     { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },

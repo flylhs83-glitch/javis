@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.3'
+SERVER_VERSION = '10.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -413,6 +413,16 @@ _TITLE_JUNK = re.compile(r'^(?:Thumbnail for|Anteprima del video:|Preview (?:of|
 SITE_HIDE = [
     (re.compile(r'(?:^|\.)(?:perverttube\.com|heavy-r\.com|efukt\.com)$'), re.compile(r'voyeur', re.I), 'cam'),
     (re.compile(r'(?:^|\.)pornid\.xxx$'), re.compile(r'\b[jz]abardasti\b', re.I), 'force'),   # 10.2→10.3: PornID에만 · 힌디어 '강제로' (철자 2가지)
+    # 10.4: ukdevilz·avjb에만 — 사용자 결정으로 이 두 사이트는 거르는 말 2개씩
+    (re.compile(r'(?:^|\.)ukdevilz\.com$'), re.compile(r'school', re.I), 'minor'),
+    (re.compile(r'(?:^|\.)ukdevilz\.com$'), re.compile(r'daughter', re.I), 'minor'),
+    (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'学生|學生'), 'minor'),   # 간체·번체 같은 말
+    (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'强|強'), 'force'),
+]
+# 10.4: 정식 작품만 남기는 사이트 — 품번(FC2 포함)이나 제작사가 제목에 있는 것만 (개인 업로드는 숨김 · 실측상 문제 제목은 전부 개인 업로드였음)
+SITE_KEEP = [
+    (re.compile(r'(?:^|\.)ukdevilz\.com$'), re.compile(r'\b[a-z]{2,6}[- ]?\d{3,5}\b|fc2[- _]?(?:ppv[- _]?)?\d{5,8}|javcube|\br18\b|japornxxx|japanhdv', re.I)),
+    (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'\b[a-z]{2,6}-\d{3,5}\b|fc2[- _]?(?:ppv[- _]?)?\d{5,8}|麻豆|天美|蜜桃|星空|果冻|精东|皇家华人|糖心|heyzo|1pondo|caribbean|tokyo.?hot', re.I)),
 ]
 
 
@@ -421,6 +431,7 @@ def screen(items, base):
     out, hidden, kinds = [], 0, {}
     host = (urlsplit(base).hostname or '').lower() if '://' in base else ''
     site_hide = [(w, k) for h, w, k in SITE_HIDE if host and h.search(host)]
+    site_keep = [w for h, w in SITE_KEEP if host and h.search(host)]
     for it in items:
         t = _TITLE_JUNK.sub('', it['title']).strip()
         if len(t) >= 4:
@@ -433,6 +444,9 @@ def screen(items, base):
         sk = next((k for w, k in site_hide if w.search(it['title'])), None)
         if sk:
             hidden += 1; kinds[sk] = kinds.get(sk, 0) + 1
+            continue
+        if site_keep and not any(w.search(it['title']) for w in site_keep):
+            hidden += 1; kinds['pro'] = kinds.get('pro', 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)
@@ -873,6 +887,11 @@ def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
                'Accept-Language': lang, 'Accept-Encoding': 'gzip, deflate'}
     if age_cookie(host):
         headers['Cookie'] = age_cookie(host)
+    if KVS_PV.search(host.lower()):   # 10.4: AVJB — 미리보기 주소가 이 쿠키에 묶여 나와서, 목록도 같은 쿠키로 받음
+        try:
+            headers['Cookie'] = '; '.join(f'{c.name}={c.value}' for c in kvs_cookies(host.lower()))
+        except Exception:
+            pass
     try:
         code, raw, hd, final = fetch_pooled(url, headers)
         enc = (hd.get('Content-Encoding') or '').lower()
@@ -1708,7 +1727,7 @@ def judge_html(url, lang=None):
     n = max(len(links), len(items))
     # 앱처럼 화면을 자바스크립트로 그리는 사이트는 HTML에 링크가 없음
     if n >= 4:
-        return {'st': 'yes', 'n': n, 'items': items}
+        return {'st': 'yes', 'n': n, 'items': items, 'hid': hid, 'hidk': hidk}   # 10.4: 숨긴 수도 같이 (정식 작품만 남기는 사이트는 2~3개만 남을 수 있음)
     if len(text.strip()) < 3000 or n == 0:
         return {'st': 'unk', 'why': 'js-or-empty', 'n': n}
     return {'st': 'unk', 'why': 'few', 'n': n}
@@ -2376,6 +2395,22 @@ class _KvsNoRedir(urllib.request.HTTPRedirectHandler):
         return None
 
 
+KVS_PV = re.compile(r'(?:^|\.)avjb\.com$')   # 10.4: 미리보기도 쿠키가 있어야 주는 KVS 사이트
+_kvs_cj = {}
+
+
+def kvs_cookies(host):   # 10.4: 그 사이트 첫 화면을 한 번 받아서 쿠키를 20분 기억 (브라우저가 처음 들어갈 때와 같음)
+    hit = _kvs_cj.get(host)
+    if hit and time.time() - hit[0] < 1200:
+        return hit[1]
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    op.open(urllib.request.Request(f'https://{host}/', headers={'User-Agent': UA, 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8'}), timeout=20).read(200_000)
+    _kvs_cj[host] = (time.time(), cj)
+    return cj
+
+
 def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠키+Referer가 있어야 넘겨줌)
     op2 = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), _KvsNoRedir)
     try:
@@ -2753,6 +2788,17 @@ class Handler(SimpleHTTPRequestHandler):
     def vproxy(self, qs):
         u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
         kid = (qs.get('k') or [''])[0]
+        kp = (qs.get('kp') or [''])[0]
+        kph = (urlsplit(kp).hostname or '').lower() if kp.startswith('https://') else ''
+        if kph and KVS_PV.search(kph) and '/get_file/' in kp:   # 10.4: KVS 미리보기 — 그 사이트 쿠키(kt_ips)가 있어야 열림 (AVJB)
+            kid = 'pv:' + kp
+            if kid not in _kvs_sess:
+                try:
+                    _kvs_sess[kid] = (kp, kvs_cookies(kph), f'https://{kph}/', time.time())
+                except Exception:
+                    self.send_error(502); return
+                while len(_kvs_sess) > 60:
+                    _kvs_sess.popitem(last=False)
         if kid:   # 5.9: KVS — 요청마다 새 영상 서버 주소
             ss = _kvs_sess.get(kid)
             if not ss or time.time() - ss[3] > 10800:

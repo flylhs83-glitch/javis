@@ -1256,6 +1256,7 @@ const SITES = {
     { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
     // v26.1: Motherless 뺌 (2026-06 주소 정지 — 동의 없는 피해 영상 문제 · 대체 주소도 넣지 않음)
     // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
+    { name: 'UkDevilz', lazy: true, mirrors: ['https://ukdevilz.com'], search: '{base}/video/{q}' },   // v28.6 사용자 결정 · 여러 나라 영상 모음(VK 업로드) → 서버 10.4가 정식 작품(품번·FC2·JAV 배급사)만 남기고 거르는 말 2개(school·daughter) · 개인 업로드는 숨김
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
     { name: 'JavHDPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.javhdporn.net'], search: '{base}/?s={q}' },   // v10.0 · 검색 실측 (일본어 143 · 영어 141 · 품번 됨)
@@ -1281,6 +1282,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
+    { name: 'AVJB', lang: 'zh', mirrors: ['https://avjb.com'], search: '{base}/search/{q}/videos/' },   // v28.6 사용자 결정 · 중화권 커뮤니티 → 서버 10.4가 정식 작품(품번·FC2·麻豆 등 제작사)만 남기고 거르는 말 2개(学生·强) · 개인 업로드는 숨김
     { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'XNXX 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },
@@ -3438,7 +3440,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '28.6', APP_DATE = '2026-12-12';
+const APP_VERSION = '28.7', APP_DATE = '2026-12-12';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6112,6 +6114,7 @@ const SEA_FLAG = MFLAG;   // (옛 이름 — 내 조합 이름 붙일 때 씀)
 const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czech|česk/i, ru: /russian|russia|русск/i, ua: /ukrain|україн/i,
   th: /\bthai|[\u0E00-\u0E7F]/i, ph: /pinay|filipin|philippin/i, vi: /vietnam|\bviet\b/i, jp: /japan|\bjav\b|[\u3040-\u30ff]/i, kr: /korea/i,
   cn: /chinese|china|国产|國產/i, in: /indian|\bdesi\b/i };
+const NEED104 = /^https:\/\/(?:www\.)?(?:ukdevilz\.com|avjb\.com)\//;   // v28.7: 서버 10.4가 정식 작품만 남기는 사이트
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
@@ -6306,7 +6309,8 @@ async function checkResults() {
   { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])]);
     const keys = Object.keys(resInfo);
     if (keys.length > 300) for (const k of keys.slice(0, keys.length - 200)) if (!keep.has(k)) { delete resInfo[k]; delete resCtl[k]; } }
-  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run));
+  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run))
+    .filter(u => SRV104 || !NEED104.test(u));   // v28.7: 옛 서버면 거르지 않은 결과가 나오니 확인 안 함
   // ↑ 앞 확인이 중간에 새 확인으로 바뀌면 그때 '확인 중'으로 남은 곳도 다시 맡음 (안 그러면 영영 '확인 중')
   todo.forEach(u => resInfo[u] = { st: 'wait', run });
   // 막힌 사이트는 묻지 않고 바로 '?'로
@@ -7305,6 +7309,7 @@ const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.
 function pvSrc(u) {
   if (!RES_OK) return u;
   let h = ''; try { h = new URL(u).hostname; } catch { return u; }
+  if (/(?:^|\.)avjb\.com$/i.test(h) && SRV104) return '/vproxy?kp=' + encodeURIComponent(u);   // v28.7(서버 10.4): AVJB 미리보기는 그 사이트 쿠키가 있어야 열림 → 서버가 받아 줌
   const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
   return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;
 }
@@ -7534,6 +7539,7 @@ var SRV60 = false, SRV61 = false, SRV62 = false, SRV78 = false, SRV80 = false;  
 const OWN_85 = /^(?:www\.)?(?:perverttube\.com|heavy-r\.com)\/video\//i;
 const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.3부터 FC2 공식 샘플을 우리 플레이어로
 var SRV93 = false, SRV97 = false, SRV98 = false;
+var SRV104 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
 const OWN_98 = /^(?:[a-z0-9-]+\.)?(?:nuvid\.(?:com|club)\/video\/\d+|noodlemagazine\.com\/watch\/)/i;   // v25.4: 서버 9.8부터 Nuvid · Noodlemagazine
 const OWN_80 = /^(?:www\.)?(?:rule34video\.com\/video|fyptt\.to\/\d+)\//i;   // v23.1: 8.0부터 Rule34Video · Fyptt
 const OWN_78 = /^(?:www\.)?(?:fans-sokuhou\.com\/v|upornia\.com|vjav\.com)\//i;   // myfans 속보 · Upornia · VJAV
@@ -8348,7 +8354,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

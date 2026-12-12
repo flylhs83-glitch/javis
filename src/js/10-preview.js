@@ -707,6 +707,7 @@ const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.
 function pvSrc(u) {
   if (!RES_OK) return u;
   let h = ''; try { h = new URL(u).hostname; } catch { return u; }
+  if (/(?:^|\.)avjb\.com$/i.test(h) && SRV104) return '/vproxy?kp=' + encodeURIComponent(u);   // v28.7(서버 10.4): AVJB 미리보기는 그 사이트 쿠키가 있어야 열림 → 서버가 받아 줌
   const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
   return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;
 }

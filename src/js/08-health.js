@@ -68,6 +68,7 @@ const SEA_FLAG = MFLAG;   // (옛 이름 — 내 조합 이름 붙일 때 씀)
 const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czech|česk/i, ru: /russian|russia|русск/i, ua: /ukrain|україн/i,
   th: /\bthai|[\u0E00-\u0E7F]/i, ph: /pinay|filipin|philippin/i, vi: /vietnam|\bviet\b/i, jp: /japan|\bjav\b|[\u3040-\u30ff]/i, kr: /korea/i,
   cn: /chinese|china|国产|國產/i, in: /indian|\bdesi\b/i };
+const NEED104 = /^https:\/\/(?:www\.)?(?:ukdevilz\.com|avjb\.com)\//;   // v28.7: 서버 10.4가 정식 작품만 남기는 사이트
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
@@ -262,7 +263,8 @@ async function checkResults() {
   { const keep = new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])]);
     const keys = Object.keys(resInfo);
     if (keys.length > 300) for (const k of keys.slice(0, keys.length - 200)) if (!keep.has(k)) { delete resInfo[k]; delete resCtl[k]; } }
-  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run));
+  const todo = [...new Set([...resTargets(), ...uncTargets().map(x => x[1]), ...regionSources().map(x => x[2]), ...dropSources().map(x => x[2])])].filter(u => !resInfo[u] || resInfo[u].st === 'unk' || (resInfo[u].st === 'wait' && resInfo[u].run !== run))
+    .filter(u => SRV104 || !NEED104.test(u));   // v28.7: 옛 서버면 거르지 않은 결과가 나오니 확인 안 함
   // ↑ 앞 확인이 중간에 새 확인으로 바뀌면 그때 '확인 중'으로 남은 곳도 다시 맡음 (안 그러면 영영 '확인 중')
   todo.forEach(u => resInfo[u] = { st: 'wait', run });
   // 막힌 사이트는 묻지 않고 바로 '?'로
