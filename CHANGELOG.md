@@ -1,5 +1,15 @@
 # 변경 기록
 
+## 화면 28.5 · 서버 10.3 그대로
+- 28.4 나라 규칙 때문에 잘못 빠지던 진짜 그 나라 영상 살림 (빠진 영상을 하나씩 확인: 질싸 기준 🇯🇵 52개 중 20 · 🇵🇭 11 · 🇧🇷 7 · 🇨🇴 1 · 🇨🇿 3이 진짜 그 나라 것이었음).
+  일본: 띄어 쓴 품번(CAW 590)·사전 일본 배우 이름(별명 포함)·일본식 로마자 이름 두 단어(Hitomi Enjoji)·JAV 표시(Sub Indo·Mosaic Removed 등)도 일본 표시로.
+  필리핀: 타갈로그어 흔한 말(ang·ng·mga·grabe 등) · 브라질: 포르투갈어 흔한 말(gozou·buceta·minha 등) · 멕시코·콜롬비아: 스페인어 흔한 말 · 체코: tcheca·checa.
+  실측: 🇯🇵 668→688 · 동남아 379→395 · 중남미 249→289 (PornoBrasil 포함). 한국·중화권은 빠진 것 중 진짜가 거의 없어서 그대로.
+- 🇧🇷 브라질 전용 사이트 PornoBrasil 추가 (브라질 크리에이터·커플 영상 · 미리보기 됨 · 무료 전체 재생).
+  나라별 인기 사이트(Semrush 2026-10)와 리뷰 목록에서 후보 20여 곳을 확인했고, 나머지는 넣지 않음:
+  유출·몰카·'헤어진 뒤 올린 영상' 표시(xvideosputaria·pornomineiro·pornolandia·pornocarioca·pinayot·xtorjack·pinayflix·phimsexviet·botinok·avjb) ·
+  미리보기 없음(sarapbabe) · 검색 안 됨(pornoborshch·pornk) · 봇 차단으로 서버가 못 읽음(PVideo·avkuy·xchina).
+
 ## 화면 28.4 · 서버 10.3 그대로
 - 다른 나라 칸도 한국과 같은 증상(외국 영상 섞임)이 있어서 같은 규칙으로 고침: 큰 사이트의 나라 칸(Pornhub 🇯🇵·XHamster 中文·XVideos 🇧🇷 등)은 제목에 그 나라 표시가 있는 것만.
   그 나라 전용 사이트(JAV 사이트·TwistedAsian·CNNAmador·Pornuj 등)는 그대로 다 보임. 지금 뜨는(트렌드)에도 같은 규칙.

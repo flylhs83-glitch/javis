@@ -50,14 +50,14 @@ const MREG = {
     kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop/i] } },
   sea: { sec: 'seaLinks', icon: '🌏', label: '동남아', loose: 'ph', countries: {
     th: ['🇹🇭', '태국', /[\u0E00-\u0E7F]|\bthai(?:land)?\b/i],
-    ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog)\b/i],
+    ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog|ang|ng|mga|ni|habang|grabe|ganda|pinasok|pinasuk|kwarto|lalake|tol|muna|naman|talaga|tamod|pekpek|burat|kabayo|kantutan|sayo|ako|siya)\b/i],   // v28.5: 타갈로그어 흔한 말도
     vi: ['🇻🇳', '베트남', /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]|vietnam|\bviet\b/i] } },
   lat: { sec: 'latLinks', icon: '🌎', label: '라틴', countries: {
-    br: ['🇧🇷', '브라질', /bra[sz]il|brasileir|[ãõ]|gostos|safad|caseir|corno|novinho|putinha/i],
-    co: ['🇨🇴', '콜롬비아', /colombi|paisa|culioner|caleñ|medell/i],
-    mx: ['🇲🇽', '멕시코', /mexic|chilang|culona|casera|pendej/i] } },
+    br: ['🇧🇷', '브라질', /bra[sz]il|brasileir|[ãõ]|gostos|safad|caseir|corno|novinh|putinha|\bbucet|\bgoz(?:ou|ada|ando|ar)\b|\bporra\b|\bmeu\b|\bminha\b|\bdele\b|\bnamorad|\bfud(?:er|endo)|\bfod(?:er|endo|eu)|\bpau\b|\bleitinho|\bpeituda|\brabuda|\bloirinha|\bmorena(?:ça)?\b/i],   // v28.5: 포르투갈어 흔한 말도
+    co: ['🇨🇴', '콜롬비아', /colombi|paisa|culioner|caleñ|medell|\bverga\b|\bcogiendo|\bculo\b|\bmamada|\bfoll(?:a|ando)\b|\bpanocha|\bcachond|\bcorrida|\bmi (?:novia|esposa|vecina|hermanastra|madrastra)/i],   // v28.5: 스페인어 흔한 말도
+    mx: ['🇲🇽', '멕시코', /mexic|chilang|culona|casera|pendej|\bverga\b|\bcogiendo|\bculo\b|\bmamada|\bfoll(?:a|ando)\b|\bpanocha|\bcachond|\bcorrida|\bmi (?:novia|esposa|vecina|hermanastra|madrastra)/i] } },
   ee: { sec: 'eeLinks', icon: '🇪🇺', label: '동유럽', countries: {
-    cz: ['🇨🇿', '체코', /czech|česk|prague|praha/i],
+    cz: ['🇨🇿', '체코', /czech|česk|prague|praha|tchec|\bchec[ao]s?\b|\bpie4k\b/i],   // v28.5: 다른 나라 말로 쓴 '체코'(tcheca·checa)도
     ru: ['🇷🇺', '러시아', /russian|russia|[а-яё]{3}/i],
     ua: ['🇺🇦', '우크라이나', /ukrain|україн|kyiv|kiev/i] } },
 };

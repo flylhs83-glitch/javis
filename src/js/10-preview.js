@@ -277,6 +277,7 @@ function actressHits(cards) {
   return hit.sort((a, b) => b[1] - a[1]).slice(0, 8);
 }
 
+let _jpAct = null;   // v28.5: 일본 배우 이름 (한 번만 만듦)
 function previewData() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   let hidden = 0, notJp = 0;
@@ -286,10 +287,18 @@ function previewData() {
   // 🇯🇵 일본만: 큰 튜브 사이트(XVideos 🇯🇵 등)는 일본어로 검색해도 일본과 무관한 영상이 섞임 → 제목이 일본 작품으로 보이는 것만
   // (일본어 글자·japan·JAV·품번 모양·'일본' — XVideos는 제목을 한국어로 번역해서 보여주기도 함)
   const JP_TITLE = /[\u3040-\u30ff\u4e00-\u9fff]|japan|\bjav\b|日本|일본|\b[A-Z]{2,5}-\d{3,5}\b/i;
+  // v28.5: 일본 표시 넓힘 (실측 '질싸' 🇯🇵에서 빠진 52개 중 20여 개가 진짜 일본 작품이었음)
+  //   띄어 쓴 품번(CAW 590·DASD 734) · 사전 일본 배우 이름 · 일본식 로마자 이름 두 단어(Hitomi Enjoji·Yumi Kazama) · JAV 표시(모자이크 제거·Sub Indo 등)
+  const JP_CODE_SP = /\b[A-Z]{2,6} ?\d{3,5}\b/, JP_MARK2 = /mosaic|decensored|uncensored jav|eng ?subs?\b|english sub|sub indo|chikan|\bnhdta|\bsone\b/i;
+  const JP_ROMA = /^(?:(?:[kgsztdnhbpmr]y?|sh|ch|ts|[jfwy])?[aiueo]{1,2}|n)+$/i;
+  const JP_ROMA_NOT = /^(?:asian|indian|desi|babes?|teens?|petite|mature|home|time|takes?|makes?|same|games?|names?|tube|mama|papa|mommy|dame|tease|wifey?|rides?|hides?|side|bones?|done|gone|none|note|nudes?|cute|cutie|taboo|bikini|amateur|nine|five|demo|meme|sumo|tokyo|osaka|kinky|hotwife|monster|sheer)$/i;   // 영어인데 일본 이름처럼 생긴 말
+  const jpName = t => { const w = (t.match(/\b[A-Z][a-z]{3,}\b/g) || []).filter(x => !JP_ROMA_NOT.test(x)); for (let i = 0; i + 1 < w.length; i++) if (JP_ROMA.test(w[i]) && JP_ROMA.test(w[i + 1]) && t.includes(w[i] + ' ' + w[i + 1])) return true; return false; };
+  const JP_ACT = _jpAct || (_jpAct = ACTRESSES_JP.map(actRe));
+  const jpTitle = t => JP_TITLE.test(t) || JP_CODE_SP.test(t) || JP_MARK2.test(t) || jpName(t) || JP_ACT.some(re => re.test(t));
   // v10.6: 🇯🇵·🇨🇳도 동유럽처럼 — 다른 나라 표시가 있는 제목만 뺌 (나라 표시 없는 제목은 남김 · 전에는 다 빼서 일본 50~65개, 중화권 45~86개씩 빠졌음)
   const otherMark = (t, self) => Object.entries(COUNTRY_MARK).some(([k, re]) => k !== self && re.test(t));
   // v28.4: 큰 사이트 🇯🇵 칸은 일본 표시 있는 것만
-  const jpOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇯🇵') || NATIVE.has(label) || JP_TITLE.test(t)) return true; notJp++; return false; };   // orig: 번역 전 원래 제목
+  const jpOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇯🇵') || NATIVE.has(label) || jpTitle(t)) return true; notJp++; return false; };   // orig: 번역 전 원래 제목
   const CN_TITLE = it => { const t = it.orig || it.title; return /国产|國產|麻豆|chinese|china|taiwan|台湾|台灣|hong ?kong|香港/i.test(t) || (/[\u4e00-\u9fff]/.test(t) && !/[\u3040-\u30ff]/.test(t)); };
   // v28.4: 큰 사이트 🇨🇳 칸은 중화권 표시 있는 것만
   const cnOk = (label, it) => { const t = it.orig || it.title; if (!label.endsWith('🇨🇳') || NATIVE.has(label) || CN_TITLE(it)) return true; notJp++; return false; };   // 일본 작품(가나·japan·jav)은 COUNTRY_MARK.jp 로 빠짐

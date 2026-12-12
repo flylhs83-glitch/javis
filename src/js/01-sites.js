@@ -149,6 +149,7 @@ const SITES = {
     { name: 'XVideos 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
     { name: 'CNNAmador 🇧🇷', native: true, loc: 'pt', mirrors: ['https://cnnamador.com'], search: '{base}/search/{dash}/' },   // 띄어쓰기는 - 로 (%20이면 첫 화면으로 튕김 · 실측)   // v10.2 · 브라질 상위 · 영어·포르투갈어 둘 다 51
+    { name: 'PornoBrasil 🇧🇷', native: true, loc: 'pt', mirrors: ['https://pornobrasil.com'], search: '{base}/?s={q}' },   // v28.5 · 브라질 크리에이터·커플 영상 · 포르투갈어 검색 ('gozada' 31개 · 미리보기 31) · 첫 화면 유출·몰카 말 없음 (Semrush 브라질 상위 목록·리뷰 목록에서 찾아 확인)
     { name: 'XNXX 🇧🇷', lang: 'pre', pre: 'brazilian', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // v10.5 실측 88
     { name: 'XVideos 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
     { name: 'Eporner 🇨🇴', lang: 'pre', pre: 'colombian', mirrors: ['https://www.eporner.com'], search: '{base}/search/{q}/' },
