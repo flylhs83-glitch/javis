@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.4'
+SERVER_VERSION = '10.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -419,11 +419,6 @@ SITE_HIDE = [
     (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'学生|學生'), 'minor'),   # 간체·번체 같은 말
     (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'强|強'), 'force'),
 ]
-# 10.4: 정식 작품만 남기는 사이트 — 품번(FC2 포함)이나 제작사가 제목에 있는 것만 (개인 업로드는 숨김 · 실측상 문제 제목은 전부 개인 업로드였음)
-SITE_KEEP = [
-    (re.compile(r'(?:^|\.)ukdevilz\.com$'), re.compile(r'\b[a-z]{2,6}[- ]?\d{3,5}\b|fc2[- _]?(?:ppv[- _]?)?\d{5,8}|javcube|\br18\b|japornxxx|japanhdv', re.I)),
-    (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'\b[a-z]{2,6}-\d{3,5}\b|fc2[- _]?(?:ppv[- _]?)?\d{5,8}|麻豆|天美|蜜桃|星空|果冻|精东|皇家华人|糖心|heyzo|1pondo|caribbean|tokyo.?hot', re.I)),
-]
 
 
 def screen(items, base):
@@ -431,7 +426,6 @@ def screen(items, base):
     out, hidden, kinds = [], 0, {}
     host = (urlsplit(base).hostname or '').lower() if '://' in base else ''
     site_hide = [(w, k) for h, w, k in SITE_HIDE if host and h.search(host)]
-    site_keep = [w for h, w in SITE_KEEP if host and h.search(host)]
     for it in items:
         t = _TITLE_JUNK.sub('', it['title']).strip()
         if len(t) >= 4:
@@ -444,9 +438,6 @@ def screen(items, base):
         sk = next((k for w, k in site_hide if w.search(it['title'])), None)
         if sk:
             hidden += 1; kinds[sk] = kinds.get(sk, 0) + 1
-            continue
-        if site_keep and not any(w.search(it['title']) for w in site_keep):
-            hidden += 1; kinds['pro'] = kinds.get('pro', 0) + 1
             continue
         _thumbs[it['thumb']] = base
         out.append(it)

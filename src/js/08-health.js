@@ -68,7 +68,7 @@ const SEA_FLAG = MFLAG;   // (옛 이름 — 내 조합 이름 붙일 때 씀)
 const COUNTRY_MARK = { br: /bra[sz]il/i, co: /colombi/i, mx: /mexic/i, cz: /czech|česk/i, ru: /russian|russia|русск/i, ua: /ukrain|україн/i,
   th: /\bthai|[\u0E00-\u0E7F]/i, ph: /pinay|filipin|philippin/i, vi: /vietnam|\bviet\b/i, jp: /japan|\bjav\b|[\u3040-\u30ff]/i, kr: /korea/i,
   cn: /chinese|china|国产|國產/i, in: /indian|\bdesi\b/i };
-const NEED104 = /^https:\/\/(?:www\.)?(?:ukdevilz\.com|avjb\.com)\//;   // v28.7: 서버 10.4가 정식 작품만 남기는 사이트
+const NEED104 = /^https:\/\/(?:www\.)?(?:ukdevilz\.com|avjb\.com)\//;   // v28.7: 이 사이트에만 거르는 말 2개 → 서버 10.4 이상에서만 확인
 const NATIVE = new Set(Object.values(SITES).flat().filter(s => s.native).map(s => s.name));   // v9.8: 그 나라 현지 사이트
 const seaCountry = name => Object.keys(MFLAG).find(k => name.includes(MFLAG[k]));
 const secOpen = id => !!($(id) && $(id).classList.contains('open'));
