@@ -3453,7 +3453,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '29.8', APP_DATE = '2026-12-14';
+const APP_VERSION = '29.9', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7685,20 +7685,21 @@ function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처�
   const gone = () => (multi ? !v._alive : ownVideo !== v);
   if (multi) v._alive = true;
   let failed = false;
-  const fail = () => { if (failed || gone()) return; failed = true; fallback(); };
+  // v29.9: 왜 안 됐는지 남김 (폰에서만 안 되는 곳을 찾으려고) — 서버가 파일을 못 찾음 / 영상 서버가 거절(HTTP 번호) / 브라우저가 못 품
+  const fail = why => { if (failed || gone()) return; failed = true; v._failWhy = why || v._failWhy || ''; fallback(v._failWhy); };
   const start = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
   actx();   // v17.1: 🔊 소리 분석 준비 (누른 순간에 만들어야 폰에서 소리가 남)
   fetch('/src?u=' + encodeURIComponent(c.href)).then(r => r.json()).then(async r => {
     if (gone()) return;
-    if (r.st !== 'ok') return fail();
+    if (r.st !== 'ok') return fail('서버가 영상 파일을 못 찾음 (' + r.st + (r.why ? ' · ' + r.why : '') + ')');
     v._srcInfo = r;
     if (!sndNoCors.has(hostOf(new URL(r.src, location.href).href))) v.crossOrigin = 'anonymous';   // v17.1: 소리 분석 허락 받기 (안 되는 곳은 아래에서 그냥 재생)
     if (r.kind === 'hls' && !v.canPlayType('application/vnd.apple.mpegurl')) {
-      try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
+      try { const Hls = await loadHls(); if (!Hls || !Hls.isSupported()) return fail(); const h = new Hls(); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) fail('HLS ' + d.details + (d.response && d.response.code ? ' (HTTP ' + d.response.code + ')' : '')); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
       catch { return fail(); }
     } else v.src = r.src;
     start();
-  }).catch(fail);
+  }).catch(() => fail('우리 서버 연결 실패'));
   v.addEventListener('error', () => {
     // v17.1: 소리 분석 허락(CORS)을 안 주는 곳이면 → 허락 없이 다시 받아서 평소처럼 재생 · 그 주소는 기억해서 다음부터 바로 평소대로
     if (v.crossOrigin && v._srcInfo && v._srcInfo.kind !== 'hls' && !v._corsRetry) {
@@ -7707,7 +7708,9 @@ function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처�
     }
     // v18.4: 허락 없이 다시 받아도 안 되면 허락 문제가 아니라 그냥 연결 오류 → '분석 안 됨' 기억을 지움
     if (v._corsRetry && v._srcInfo) sndNoCors.del(hostOf(new URL(v._srcInfo.src, location.href).href));
-    fail();
+    const code = v.error ? v.error.code : 0, src = v._srcInfo && v._srcInfo.src;
+    if (src && src.startsWith('/vproxy')) fetch(src, { headers: { Range: 'bytes=0-0' } }).then(x => fail(x.ok ? `받았지만 폰이 못 틂 (오류 ${code})` : `영상 서버 연결 실패 (HTTP ${x.status})`)).catch(() => fail('영상 서버 연결 실패'));
+    else fail(code === 4 ? '이 형식은 폰이 못 틂' : `재생 오류 ${code}`);
   });
   // ⏯ 이어보기: 15초 넘게 봤던 영상은 그 자리부터 (끝 20초 전까지만)
   v.addEventListener('loadedmetadata', () => { const p = watchPos[c.href]; if (p > 15 && p < v.duration - 20) v.currentTime = p; });
@@ -7795,12 +7798,12 @@ function openPvModal(idx) {
   const pipBox = Object.assign(document.createElement('div'), { className: 'pvm-pip' });   // v19.3: 📺 작은 화면 버튼은 더보기 안으로
   const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
-  if (own) { vid = makeOwnVideo(c, () => { vid = null; ownVideo = null; sndRow.replaceChildren();
+  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren();
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));
-        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' + (why ? ` · 이유: ${why}` : '') }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -8449,7 +8452,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '9.3';   // v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2 · v24.7: FC2 샘플 재생 9.3
+const NEED_SERVER = '11.3';   // v29.9: 우리 플레이어 사이트들이 서버 11.0~11.3 기능을 씀 (옛 서버면 TokyoMotion 등이 사이트로만 열림 → 맨 위에 안내) · v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2 · v24.7: FC2 샘플 재생 9.3
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {

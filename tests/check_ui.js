@@ -384,6 +384,9 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('한국 지역 사이트 (TXXX·Porn300·Noodle)', await p.evaluate(() => ['TXXX 🇰🇷', 'Porn300 🇰🇷', 'Noodle 🇰🇷'].every(n => SITES.krLinks.some(s => s.name === n && s.pre === 'korean'))));
     check('상태 확인: 번체 사이트는 번체로', await p.evaluate(() => { const s = ALL_SITES.find(x => x.name === 'PPP.Porn'); return decodeURIComponent(healthUrl(s)).includes('做愛') && decodeURIComponent(healthUrl(ALL_SITES.find(x => x.lang === 'zh' && !x.zhT))).includes('做爱'); }));
     check('품번 찾기 기억 (복사본)', await p.evaluate(() => { const a = findCodes('SSIS-123 test'); a.push('x'); const b = findCodes('SSIS-123 test'); return b.length === 1 && /ssis-123/i.test(b[0]); }));
+    await p.route(/\/src\?u=https%3A%2F%2Fexample\.com/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ st: 'no' }) }));
+    { const why = await p.evaluate(async () => { let why = null; try { makeOwnVideo({ href: 'https://example.com/x' }, w => why = w, true); } catch (e) { return 'ERR ' + e.message; } for (let i = 0; i < 60 && why === null; i++) await new Promise(r => setTimeout(r, 200)); return why; });
+      check('재생 실패 이유 표시', /서버가 영상 파일을 못 찾음|우리 서버 연결 실패/.test(why || ''), why); }
     check('제목 번역 언어 고르기', await p.evaluate(() => [koTLang({ title: '人妻 中出し', site: 'x' }), koTLang({ title: '内射重庆妹', site: 'x' }), koTLang({ title: 'Кончил внутрь', site: 'x' }), koTLang({ title: 'Vợ dâm', site: 'x' }), koTLang({ title: 'Una mamada', site: 'Serviporno 🇪🇸' }), koTLang({ title: 'Hot milf', site: 'XVideos' })].join()) === 'ja,zh,ru,vi,es,auto');
     check('한국어 제목은 번역 안 함', await p.evaluate(() => !koTWant({ title: '한국 제목', site: 'x' })));
     await p.evaluate(() => showDisguise());
