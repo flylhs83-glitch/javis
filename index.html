@@ -3453,7 +3453,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '30.0', APP_DATE = '2026-12-14';
+const APP_VERSION = '30.1', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7857,8 +7857,14 @@ function openPvModal(idx) {
     if (can && len > 0) {
       const n = len > 1800 ? 12 : len > 600 ? 10 : 6;
       const shots = [];
+      // v30.1: 사이트가 준 장면 사진(Eporner 12장 정도)이 있으면 버튼 시간을 그 사진의 실제 시간으로 (전엔 가까운 사진을 빌려 써서 1분 넘게 어긋날 수 있었음)
+      const th = vid && vid._srcInfo && vid.duration > 0 && Array.isArray(vid._srcInfo.thumbs) && vid._srcInfo.thumbs.length ? vid._srcInfo.thumbs : null;
+      let lastT = -1;
       for (let i = 0; i < n; i++) {
-        const t = Math.floor(len * i / n);
+        let t = Math.floor(len * i / n);
+        if (th && i) { const near = th.reduce((a, x) => Math.abs(x[0] - t) < Math.abs(a[0] - t) ? x : a, th[0])[0]; if (Math.abs(near - t) <= len / n / 2 && near > lastT) t = near; }
+        if (t <= lastT) continue;
+        lastT = t;
         const b = Object.assign(document.createElement('button'), { type: 'button', className: vid ? 'sc' : '' });
         if (vid) { const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 90, className: 'sc-th' }); b.append(cv); shots.push([t, cv]); }   // v12.9: 그 시간대 장면 그림
         b.append(Object.assign(document.createElement('span'), { textContent: (i ? '' : '▶ ') + fmtSec(t) }));
@@ -8434,7 +8440,7 @@ function renderPreview0() {
   const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(holdTip ? [holdTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
-    more.addEventListener('click', () => { pvLimit += 24; renderPreview(); });
+    more.addEventListener('click', () => { holdScroll(); pvLimit += 24; renderPreview(); });
     parts.push(more);
   } else {
     const n = pageSources().length;
@@ -8442,7 +8448,7 @@ function renderPreview0() {
       const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more',
         textContent: pvLoading ? `🔄 ${pvPage}페이지 불러오는 중…` : `🔄 다음 페이지 불러오기 (${n}곳 · 지금 ${pvPage}페이지)` });
       more.disabled = pvLoading;
-      more.addEventListener('click', loadMorePages);
+      more.addEventListener('click', () => { holdScroll(25000); loadMorePages(); });   // 불러오는 동안 계속 (손대면 그만)
       parts.push(more);
     }
   }
@@ -8452,6 +8458,18 @@ function renderPreview0() {
 }
 
 let pvTipSig = '';
+// v30.1: [더 보기]·[다음 페이지] 뒤 화면이 저절로 아래(사이트 칸)로 내려가던 것 — 폰 브라우저가 다시 그린 칸 대신 아래 칸에 맞춰 움직임
+//   → 누른 자리를 2초 동안 지킴 (그 사이 손으로 화면을 만지면 바로 그만)
+let _holdOff = null;
+function holdScroll(ms = 2000) {
+  if (_holdOff) _holdOff();
+  const y = window.scrollY, t0 = Date.now();
+  let on = true, raf = 0;
+  const stop = () => { on = false; cancelAnimationFrame(raf); ['touchstart', 'wheel', 'keydown'].forEach(k => window.removeEventListener(k, stop, true)); if (_holdOff === stop) _holdOff = null; };
+  ['touchstart', 'wheel', 'keydown'].forEach(k => window.addEventListener(k, stop, { capture: true, passive: true }));
+  const tick = () => { if (!on) return; if (Math.abs(window.scrollY - y) > 30) window.scrollTo(0, y); if (Date.now() - t0 < ms) raf = requestAnimationFrame(tick); else stop(); };
+  _holdOff = stop; raf = requestAnimationFrame(tick);
+}
 // v14.8: 🏷 영상 태그 (영상 페이지에서 · 서버 4.9) — 품번+노모에서 숨긴 카드의 태그를 확인해서 무수정·유출이면 다시 보이게 · 재생 창 태그 칩
 const tagCache = new Map(), tagWait = new Set();
 const TAG_UNC = /^(?:uncensored|decensored|de-censored|leak(?:ed)?|uncensored leak(?:ed)?|japanese uncensored|無修正|流出|无码|無碼)$/i;
@@ -8845,13 +8863,15 @@ function paintScenes(vid, shots) {
     return;
   }
   if (Array.isArray(info.thumbs) && info.thumbs.length) {
-    const th = info.thumbs;
+    const th = info.thumbs, rest = [];
     for (const [t, cv] of shots) {
       const best = th.reduce((a, x) => Math.abs(x[0] - t) < Math.abs(a[0] - t) ? x : a, th[0]);
+      if (Math.abs(best[0] - t) > 5) { rest.push([t, cv]); continue; }   // v30.1: 그 시간 사진이 없으면 영상에서 직접 (다른 시간 사진을 빌리지 않음)
       const img = new Image(); img.referrerPolicy = 'no-referrer';
       img.addEventListener('load', () => draw(img, cv, 0, 0, img.naturalWidth, img.naturalHeight), { once: true });
       img.src = best[1];
     }
+    if (rest.length) captureScenes(vid, rest);
     return;
   }
   captureScenes(vid, shots);
