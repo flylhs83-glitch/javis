@@ -28,7 +28,14 @@ function classifyCode(code, text = '') {
   return { studio: '', unc: false };
 }
 
+// v29.8: 같은 제목을 결과가 올 때마다 다시 훑어서(검색 한 번에 수천 번) 화면이 버벅였음 → 글자별로 기억 (결과는 복사해서 줌)
+const _fcMemo = new Map();
 function findCodes(text) {
+  text = String(text); let r = _fcMemo.get(text);
+  if (!r) { r = findCodes0(text); if (_fcMemo.size > 6000) _fcMemo.clear(); _fcMemo.set(text, r); }
+  return r.slice();
+}
+function findCodes0(text) {
   const out = [];
   const add = c => { if (!out.includes(c)) out.push(c); };
   // 무수정 제작사: 날짜형(010124-001 / 010124_001 / 010124_01), 도쿄핫(n1234, k1234)

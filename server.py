@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.2'
+SERVER_VERSION = '11.3'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -28,7 +28,7 @@ NO_RESULT = re.compile(
     r'|검색\s*결과가\s*없|결과가\s*없습니다|見つかりませんでした|該当する.{0,20}?ありません'
     r'|一致する.{0,20}?ありません|検索結果はありません|(?<!\d)0件')   # 8.7: 소문자로 바꾼 글에 씀 (re.I보다 2배 빠름)
 # VPN 출구 국가에서 막힌 화면 (Pornhub 계열 등: 지역 법 때문에 접속 차단 · 연령 인증 강제)
-GEO_BLOCK = re.compile(r'(?:has been|is) disabled in your (?:state|country|region)|not available in your (?:country|region|state)'
+GEO_BLOCK = re.compile(r'(?:has been|is) disabled in your (?:state|country|region)|not available in your (?:country|region|state|area)'
                        r'|access to (?:this site|pornhub|our site) (?:has been|is) (?:disabled|restricted|blocked)'
                        r'|restricted in your (?:state|country)|unavailable in your (?:country|region)|warning\.or\.kr', re.I)
 BLOCKED = re.compile(r'<title>\s*(?:just a moment|attention required|access denied|ddos-guard)'

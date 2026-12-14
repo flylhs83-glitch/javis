@@ -92,7 +92,7 @@ for (const s of ALL_SITES) if (searchFix[s.name] && s.search) { s._search0 = s._
 const HEALTH_MS = 24 * 3600e3;
 const isBroken = s => /^(broken|app)$/.test((health[s.name] || {}).st || '');   // 깨짐·앱 방식은 결과 확인에서 건너뜀
 function healthSites() { return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !s.linkOnly && !s.noCheck); }
-const healthUrl = s => s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent('做爱'))
+const healthUrl = s => s.lang === 'zh' ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.zhT ? toZhT('做爱') : '做爱'))   // v29.8: 번체 사이트(PPP.Porn)는 번체로 — 간체로 물으면 0개라 '깨짐'으로 잘못 표시됐음
   : s.ctl ? s.search.replace('{base}', baseOf(s)).replace('{q}', encodeURIComponent(s.ctl)) : siteHref(s, 'sex', 'セックス', false);
 async function runHealth(force = false) {
   if (!RES_OK || healthRun || (!force && Date.now() - healthAt < HEALTH_MS)) return;
