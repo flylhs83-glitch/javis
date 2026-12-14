@@ -488,6 +488,17 @@ eq('tp: 다른 곳 주소는 안 받음', [bool(S._TP_PAGE.match(u)) for u in ('
 eq('JavBangers + 제목 띄어 씀', S.screen([{'title': 'uncensored+japanese+babe', 'thumb': 'https://i/jb.jpg', 'href': 'jb'}], 'https://www.javbangers.com/search/a/')[0]['title'], 'uncensored japanese babe')
 eq('Serviporno·Porn300 영상 규칙', bool(next((r for h, r in S.SRC_RULES if h.search('www.serviporno.com')), None)) and bool(next((r for h, r in S.SRC_RULES if h.search('www.porn300.com')), None)), True)
 eq('JavBangers·Pornditt KVS', [next((r for h, r in S.SRC_RULES if h.search(x)), [(None,)])[0][0] for x in ('www.javbangers.com', 'pornditt.com')], ['kvs', 'kvs'])
+# 11.2: 전체 영상 넓히기 — KVS 14곳 · AmateurPorn.me(상대 주소 → 서버 중계) · FPO·WatchMyGF는 실측이 들쑥날쑥이라 안 넣음
+_rk = lambda x: next((r for h, r in S.SRC_RULES if h.search(x)), [(None,)])[0][0]
+eq('KVS 14곳', {_rk(x) for x in ('www.analdin.com', 'crocotube.com', 'www.ah-me.com', 'www.inxxx.com', 'www.sunporno.com', 'anysex.com', 'mylust.com', 'www.porngem.com', 'www.pornid.xxx', 'shooshtime.com', 'www.3movs.com', 'www.amateur8.com', 'www.yaeby.pro', 'cnnamador.com')}, {'kvs'})
+eq('FPO·WatchMyGF는 없음', [_rk('www.fpo.xxx'), _rk('www.watchmygf.me')], [None, None])
+_f2 = S.fetch
+S.fetch = lambda u, *a: (200, '<video><source src="/contents/videos/46000/46046/46046.mp4" type="video/mp4"></video>', u)
+try:
+    S._src_cache.clear(); ap = S.video_src('https://amateurporn.me/videos/46046/x')
+finally:
+    S.fetch = _f2; S._src_cache.clear()
+eq('AmateurPorn.me: 상대 주소 → 서버 중계', urllib.parse.parse_qs(urllib.parse.urlsplit(ap.get('src', '')).query).get('u'), ['https://amateurporn.me/contents/videos/46000/46046/46046.mp4'])
 eq('Pornditt 미리보기 중계 허락', S.vproxy_ok('pornditt.com'), True)
 
 # ── 11.1: 🇰🇷 카드 제목 번역 — 줄 수가 안 맞으면 반씩 나눠 다시 · 한국어 제목은 안 물음 · 기억 ──

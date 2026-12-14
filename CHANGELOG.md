@@ -1,5 +1,14 @@
 # 변경 기록
 
+## 화면 29.7 · 서버 11.2
+- 🇰🇷 한국 지역 사이트 3곳 추가: TXXX·Porn300·Noodle (korean으로 찾음 · 실측 '질싸' 카드 192 → 286개 · 셋 다 미리보기 됨)
+- ▶ 앱 안에서 전체 영상 재생 넓힘 (실측으로 재생 확인한 곳만)
+  - 서버가 이미 파일을 찾아 주던 7곳을 화면이 안 쓰고 있었음 → 연결: TokyoMotion·91Porny·Pornolandia·Serviporno·Porn300·JavBangers·Pornditt
+  - 새로 16곳: Analdin·CrocoTube·Ah-Me·InXXX·SunPorno·AnySex·MyLust·PornGem·PornID·ShooshTime·3Movs·Amateur8·Yaeby·CNNAmador (KVS) · AmateurPorn.me (서버 중계)
+  - 안 넣은 곳: FPO·WatchMyGF(재 보면 멈췄다 됐다 함) · AV01(403) · PPP.Porn(영상 서버가 화면에서 못 받게 막음) · 그 밖에 영상 창 없는 곳
+  - 재생이 안 되면 예전처럼 사이트로 넘어감
+- 검사 추가: KVS 14곳 · AmateurPorn.me 상대 주소 · 우리 플레이어 주소 · 한국 사이트 3곳
+
 ## 화면 29.6 · 서버 11.1
 - 🇰🇷 카드 제목 한 줄 번역 (새 기능): 영어·중국어·러시아어·스페인어·포르투갈어·체코어·태국어·베트남어 제목도 한국어로 (전에는 사전 뜻만, 영어·일본어만 됐음)
   - 화면 가까이 온 카드만 · 사이트 언어별로 묶어서 서버 `/kot`에 물음 (번역기가 줄을 합치면 반씩 나눠 다시) · 한 번 번역한 건 기억
