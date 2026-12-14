@@ -703,11 +703,12 @@ let pvNow = -1;
 //   v22.7(서버 7.9): Pornhub ew.phncdn(410·404)·XGroovy 미리보기(403)도 같은 문제
 const PV_REF = [[/(?:^|\.)ypncdn\.com$/i, 'https://www.youporn.com/'], [/(?:^|\.)rdtcdn\.com$/i, 'https://www.redtube.com/'], [/(?:^|\.)t8cdn\.com$/i, 'https://www.tube8.com/'],
   [/^ew\.phncdn\.com$/i, 'https://www.pornhub.com/', '7.9'], [/^preview\.xgroovy\.com$/i, 'https://www.xgroovy.com/', '7.9'],
-  [/(?:^|\.)analdin\.com$/i, 'https://www.analdin.com/', '10.2']];   // v27.3(서버 10.2): Analdin 미리보기는 다른 곳에서 온 요청이면 403
+  [/(?:^|\.)analdin\.com$/i, 'https://www.analdin.com/', '10.2'], [/^pornditt\.com$/i, 'https://pornditt.com/', '11.0']];   // v29.4: Pornditt도 다른 곳에서 온 요청이면 403   // v27.3(서버 10.2): Analdin 미리보기는 다른 곳에서 온 요청이면 403
 function pvSrc(u) {
   if (!RES_OK) return u;
   let h = ''; try { h = new URL(u).hostname; } catch { return u; }
   if (/(?:^|\.)tokyomotion\.net$/i.test(h) && SRV107) return '/vproxy?tp=' + encodeURIComponent(u);   // v29.0(서버 10.7): 목록에 미리보기가 없어 서버가 영상 페이지에서 찾아 줌
+  if (/^www\.(?:serviporno|porn300|javbangers)\.com$/i.test(h) && SRV110) return '/vproxy?tp=' + encodeURIComponent(u);   // v29.4(서버 11.0): 같은 방식
   if (/(?:^|\.)avjb\.com$/i.test(h) && SRV104) return '/vproxy?kp=' + encodeURIComponent(u);   // v28.7(서버 10.4): AVJB 미리보기는 그 사이트 쿠키가 있어야 열림 → 서버가 받아 줌
   const r = PV_REF.find(([re, , v]) => re.test(h) && (!v || (srvVer && !verLt(srvVer, v))));
   return r ? '/vproxy?u=' + encodeURIComponent(u) + '&r=' + encodeURIComponent(r[1]) : u;

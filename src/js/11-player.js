@@ -16,7 +16,7 @@ var SRV60 = false, SRV61 = false, SRV62 = false, SRV78 = false, SRV80 = false;  
 const OWN_85 = /^(?:www\.)?(?:perverttube\.com|heavy-r\.com)\/video\//i;
 const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.3부터 FC2 공식 샘플을 우리 플레이어로
 var SRV93 = false, SRV97 = false, SRV98 = false;
-var SRV104 = false, SRV107 = false, SRV109 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
+var SRV104 = false, SRV107 = false, SRV109 = false, SRV110 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
 const OWN_98 = /^(?:[a-z0-9-]+\.)?(?:nuvid\.(?:com|club)\/video\/\d+|noodlemagazine\.com\/watch\/)/i;   // v25.4: 서버 9.8부터 Nuvid · Noodlemagazine
 const OWN_80 = /^(?:www\.)?(?:rule34video\.com\/video|fyptt\.to\/\d+)\//i;   // v23.1: 8.0부터 Rule34Video · Fyptt
 const OWN_78 = /^(?:www\.)?(?:fans-sokuhou\.com\/v|upornia\.com|vjav\.com)\//i;   // myfans 속보 · Upornia · VJAV
@@ -831,7 +831,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); SRV110 = !verLt(srvVer, '11.0'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

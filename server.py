@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.9'
+SERVER_VERSION = '11.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -423,6 +423,8 @@ SITE_HIDE = [
 
 
 _TM_PAGE = re.compile(r'https://(?:www\.)?tokyomotion\.net/video/\d+/')
+# 11.0: 목록에 미리보기가 없는 곳 → 서버가 영상 페이지에서 파일을 찾아 줌 (/vproxy?tp=) — TokyoMotion · Serviporno · Porn300 · JavBangers
+_TP_PAGE = re.compile(r'https://(?:(?:www\.)?tokyomotion\.net/video/\d+/|www\.(?:serviporno|porn300)\.com/video/[^/?#]+/|www\.javbangers\.com/video/\d+/)')
 _P91_PAGE = re.compile(r'https://(?:www\.)?91porny\.com/video/view/[0-9a-f]+$')
 
 
@@ -435,6 +437,8 @@ def screen(items, base):
         t = _TITLE_JUNK.sub('', it['title']).strip()
         if len(t) >= 4:
             it['title'] = t
+        if host.endswith('javbangers.com') and ' ' not in it['title'] and '+' in it['title']:   # 11.0: JavBangers 일부 제목이 검색 주소처럼 + 로 이어져 있음
+            it['title'] = it['title'].replace('+', ' ')
         m = HIDE_TITLE.search(it['title'])
         if m:
             hidden += 1
@@ -449,7 +453,7 @@ def screen(items, base):
             it['pv'] = f'https://videos.pornolandia.xxx/media/videos/flv/{m_pl.group(1)}.mp4'
         if host.endswith('91porny.com') and not it.get('pv') and _P91_PAGE.match(it.get('href') or ''):   # 10.8: 91porny도 목록에 미리보기가 없음 → 화면이 /src로 HLS 주소를 받아 틀음
             it['pv'] = it['href'] + '#pv'
-        if host.endswith('tokyomotion.net') and not it.get('pv') and _TM_PAGE.match(it.get('href') or ''):   # 10.7: 목록에 미리보기가 없음 → 서버가 영상 페이지에서 찾아 줌 (/vproxy?tp=)
+        if not it.get('pv') and _TP_PAGE.match(it.get('href') or ''):   # 10.7(TokyoMotion) · 11.0(Serviporno·Porn300·JavBangers): 목록에 미리보기가 없음 → 서버가 영상 페이지에서 찾아 줌 (/vproxy?tp=)
             it['pv'] = it['href'] + '#pv'
         _thumbs[it['thumb']] = base
         out.append(it)
@@ -2303,6 +2307,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)pornone\.com$'), [('src', re.compile(r'<source[^>]+src="(https://[^"]+\.mp4[^"]*)"[^>]*res="(\d+)"'))]),
     (re.compile(r'(?:^|\.)(?:txxx\.com|txxx\.me|hclips\.com|hotmovs\.com|upornia\.com|vjav\.com)$'), [('txxx', None)]),
     # 6.1: 페이지에 파일 주소가 그대로 있는 곳 (pg = 서버 중계 · hls = 바로) · 실측으로 뺀 곳: JavDock(10초 맛보기만) · AV01(조각 막힘)
+    (re.compile(r'(?:^|\.)(?:serviporno|porn300)\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.(?:serviporno|porn300)\.com/videos/[^"]+?\.mp4[^"]*)"'))]),   # 11.0: PornDroids와 같은 회사 (Referer 없이도 206)
     (re.compile(r'(?:^|\.)porndroids\.com$'), [('pg', re.compile(r'<source src="(https://cdnst\d*\.porndroids\.com/[^"]+?\.mp4[^"]*)"'))]),   # 6.2
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
@@ -2317,7 +2322,7 @@ SRC_RULES = [
     # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
     (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
     (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com)$'), [('kvs', None)]),   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com)$'), [('kvs', None)]),   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 def nuvid_src(url):
     """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
@@ -2474,7 +2479,7 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
     return loc if loc.startswith('https://') else None
 _EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
 _XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")
-VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy|analdin)\.com$')   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계   # 10.2: Analdin 미리보기
+VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroovy|analdin|pornditt)\.com$')   # 11.0: Pornditt 미리보기   # 7.9: Pornhub 미리보기(ew.phncdn)·XGroovy 미리보기도   # 5.0: Referer가 있어야 주는 곳만 서버가 중계   # 10.2: Analdin 미리보기
 _src_cache = OrderedDict()
 
 
@@ -2837,8 +2842,8 @@ class Handler(SimpleHTTPRequestHandler):
         kid = (qs.get('k') or [''])[0]
         tp = (qs.get('tp') or [''])[0].split('#')[0]
         if tp:   # 10.7: TokyoMotion 미리보기 — 영상 페이지에서 파일 주소를 찾아 그 중계 주소로 넘김
-            out = video_src(tp) if _TM_PAGE.match(tp) else {'st': 'no'}
-            if out.get('st') != 'ok' or not str(out.get('src', '')).startswith('/vproxy?u='):
+            out = video_src(tp) if _TP_PAGE.match(tp) else {'st': 'no'}
+            if out.get('st') != 'ok' or not str(out.get('src', '')).startswith(('/vproxy?u=', '/vproxy?k=')):   # 11.0: KVS(JavBangers)는 k=
                 self.send_error(502); return
             self.send_response(302); self.send_header('Location', out['src']); self.send_header('Cache-Control', 'no-store'); self.end_headers(); return
         kp = (qs.get('kp') or [''])[0]
