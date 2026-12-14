@@ -1283,6 +1283,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
+    { name: '91Porny', lang: 'zh', mirrors: ['https://91porny.com'], search: '{base}/search?keywords={q}' },   // v29.1 사용자 요청 · 중국 개인 촬영(작성자 원작) · 2026-12 실측: 검색어 6개 제목 141개 중 문제 표시는 거의 오탐 · 미리보기·전체 영상은 HLS (서버 10.8이 주소를 찾아 줌)
     { name: 'AVJB', lang: 'zh', mirrors: ['https://avjb.com'], search: '{base}/search/{q}/videos/' },   // v28.6 사용자 결정 · 중화권 커뮤니티 → 서버 10.4부터 이 사이트에만 거르는 말 2개(学生·强) · v28.8 품번·제작사 제목만 남기기는 뺌 (사용자 결정)
     { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
@@ -3441,7 +3442,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '29.0', APP_DATE = '2026-12-14';
+const APP_VERSION = '29.1', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7331,9 +7332,24 @@ const _mNow = new Set(), _mVis = new Map();
 function stopMotion(keep) {
   for (const th of [..._mNow]) {
     if (keep && keep.includes(th)) continue;
-    const v = th.querySelector('video.pv-motion'); if (v) v.remove();
+    const v = th.querySelector('video.pv-motion'); if (v) { if (v._hls) v._hls.destroy(); v.remove(); }
     th.classList.remove('pv-moving'); _mNow.delete(th);
   }
+}
+// v29.1: 91porny — 목록에 미리보기가 없어 영상 주소(HLS)를 서버에 물어서 틀음 (폰은 그대로 · 안 되면 hls.js)
+const PV_HLS = /^https:\/\/(?:www\.)?91porny\.com\/video\/view\//;
+async function setMotionSrc(v, pv) {
+  if (!PV_HLS.test(pv)) { v.src = pvSrc(pv); v.play().catch(() => {}); return; }
+  const bad = () => v.dispatchEvent(new Event('error'));
+  try {
+    const r = await (await fetch('/src?u=' + encodeURIComponent(pv.split('#')[0]))).json();
+    if (!v.isConnected) return;
+    if (r.st !== 'ok' || r.kind !== 'hls') return bad();
+    if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = r.src;
+    else { const Hls = await loadHls(); if (!v.isConnected) return; if (!Hls || !Hls.isSupported()) return bad();
+      const h = new Hls({ startLevel: 0, maxBufferLength: 4, capLevelToPlayerSize: true }); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) bad(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
+    v.play().catch(() => {});
+  } catch { bad(); }
 }
 function playMotion(ths, stagger = 0) {
   ths = [].concat(ths).filter(th => th && th.isConnected && th.dataset.pv);
@@ -7349,9 +7365,8 @@ function playMotion(ths, stagger = 0) {
       const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', disableRemotePlayback: true });
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
-      v.src = pvSrc(th.dataset.pv);
       th.appendChild(v); th.classList.add('pv-moving');
-      v.play().catch(() => {});
+      setMotionSrc(v, th.dataset.pv);
     };
     if (stagger && n) setTimeout(start, stagger * n); else start();
     n++;

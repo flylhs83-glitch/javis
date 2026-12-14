@@ -718,9 +718,24 @@ const _mNow = new Set(), _mVis = new Map();
 function stopMotion(keep) {
   for (const th of [..._mNow]) {
     if (keep && keep.includes(th)) continue;
-    const v = th.querySelector('video.pv-motion'); if (v) v.remove();
+    const v = th.querySelector('video.pv-motion'); if (v) { if (v._hls) v._hls.destroy(); v.remove(); }
     th.classList.remove('pv-moving'); _mNow.delete(th);
   }
+}
+// v29.1: 91porny — 목록에 미리보기가 없어 영상 주소(HLS)를 서버에 물어서 틀음 (폰은 그대로 · 안 되면 hls.js)
+const PV_HLS = /^https:\/\/(?:www\.)?91porny\.com\/video\/view\//;
+async function setMotionSrc(v, pv) {
+  if (!PV_HLS.test(pv)) { v.src = pvSrc(pv); v.play().catch(() => {}); return; }
+  const bad = () => v.dispatchEvent(new Event('error'));
+  try {
+    const r = await (await fetch('/src?u=' + encodeURIComponent(pv.split('#')[0]))).json();
+    if (!v.isConnected) return;
+    if (r.st !== 'ok' || r.kind !== 'hls') return bad();
+    if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = r.src;
+    else { const Hls = await loadHls(); if (!v.isConnected) return; if (!Hls || !Hls.isSupported()) return bad();
+      const h = new Hls({ startLevel: 0, maxBufferLength: 4, capLevelToPlayerSize: true }); h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) bad(); }); h.loadSource(r.src); h.attachMedia(v); v._hls = h; }
+    v.play().catch(() => {});
+  } catch { bad(); }
 }
 function playMotion(ths, stagger = 0) {
   ths = [].concat(ths).filter(th => th && th.isConnected && th.dataset.pv);
@@ -736,9 +751,8 @@ function playMotion(ths, stagger = 0) {
       const v = Object.assign(document.createElement('video'), { className: 'pv-motion', muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', disableRemotePlayback: true });
       v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
       v.addEventListener('error', () => { v.remove(); th.classList.remove('pv-moving'); _mNow.delete(th); delete th.dataset.pv; });
-      v.src = pvSrc(th.dataset.pv);
       th.appendChild(v); th.classList.add('pv-moving');
-      v.play().catch(() => {});
+      setMotionSrc(v, th.dataset.pv);
     };
     if (stagger && n) setTimeout(start, stagger * n); else start();
     n++;

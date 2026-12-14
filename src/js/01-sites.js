@@ -117,6 +117,7 @@ const SITES = {
     { name: '91Porn', lang: 'zh', mirrors: ['https://91porn.com'], search: '{base}/search_result.php?search_id={q}&search_type=search_videos&page=1' },
     { name: '肉視頻', lang: 'zh', zhPrefix: '国产', mirrors: ['https://rou.video'], search: '{base}/search?q={q}' },   // 실측: '内射'만 치면 앞 10개가 전부 일본 AV(모자이크), '国产 内射'면 0개
     { name: 'TaiAV', lang: 'zh', mirrors: ['https://taiav.com'], search: '{base}/cn/search?q={q}' },   // v10.2 · 대만 · 중국어 15×4
+    { name: '91Porny', lang: 'zh', mirrors: ['https://91porny.com'], search: '{base}/search?keywords={q}' },   // v29.1 사용자 요청 · 중국 개인 촬영(작성자 원작) · 2026-12 실측: 검색어 6개 제목 141개 중 문제 표시는 거의 오탐 · 미리보기·전체 영상은 HLS (서버 10.8이 주소를 찾아 줌)
     { name: 'AVJB', lang: 'zh', mirrors: ['https://avjb.com'], search: '{base}/search/{q}/videos/' },   // v28.6 사용자 결정 · 중화권 커뮤니티 → 서버 10.4부터 이 사이트에만 거르는 말 2개(学生·强) · v28.8 품번·제작사 제목만 남기기는 뺌 (사용자 결정)
     { name: 'Jable 中文', lang: 'zh', feed: '/rss/', mirrors: ['https://jable.tv'], search: '{base}/search/{q}/' },
     { name: 'XVideos 中文', lang: 'zh', zhSuffix: '国产', mirrors: ['https://www.xvideos.com'], search: '{base}/?k={q}' },
