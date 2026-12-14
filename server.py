@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.3'
+SERVER_VERSION = '11.4'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2357,6 +2357,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
     (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)pornobrasil\.com$'), [('via', re.compile(r'<iframe[^>]+src="(https://(?:www\.xvideos\.com/embedframe/[a-z0-9]+|(?:www\.)?[a-z0-9.-]+/embed/\d+/?))"'))]),   # 11.4: 영상 창만 넣어 둔 곳
     (re.compile(r'(?:^|\.)amateurporn\.me$'), [('pg', re.compile(r'<source src="(/contents/videos/\d+/\d+/\d+\.mp4)"'))]),   # 11.2
     (re.compile(r'(?:^|\.)pornolandia\.xxx$'), [('mp4', re.compile(r'(https://videos\.pornolandia\.xxx/media/videos/[a-z0-9]+/\d+\.mp4)'))]),   # 10.9
     (re.compile(r'(?:^|\.)91porny\.com$'), [('hls', re.compile(r'data-src="(https://[^"]+?/index\.m3u8)"'))]),   # 10.8: 영상 서버가 CORS 허용 · Referer 없이 열림 → 화면이 바로 틀음
@@ -2367,7 +2368,7 @@ SRC_RULES = [
     # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
     (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
     (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com|analdin\.com|crocotube\.com|ah-me\.com|inxxx\.com|sunporno\.com|anysex\.com|mylust\.com|porngem\.com|pornid\.xxx|shooshtime\.com|3movs\.com|amateur8\.com|yaeby\.pro|cnnamador\.com)$'), [('kvs', None)]),   # 11.2: 실측으로 받아지는 KVS 14곳 · FPO는 다시 재도 들쑥날쑥이라 뺌   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com|analdin\.com|crocotube\.com|ah-me\.com|inxxx\.com|sunporno\.com|anysex\.com|mylust\.com|porngem\.com|pornid\.xxx|shooshtime\.com|3movs\.com|amateur8\.com|yaeby\.pro|cnnamador\.com|perfectgirls\.xxx|pornhat\.com)$'), [('kvs', None)]),   # 11.2: 실측으로 받아지는 KVS 14곳 · FPO는 다시 재도 들쑥날쑥이라 뺌   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 def nuvid_src(url):
     """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
@@ -2440,8 +2441,16 @@ def kvs_src(url):
         return {'st': 'no'}
     q = max([x for x, _ in cands if x <= 720] or [min(x for x, _ in cands)])
     gf = urljoin(url, next(u for x, u in cands if x == q).replace('&amp;', '&'))
-    if not kvs_resolve(gf, cj, url):
+    loc = kvs_resolve(gf, cj, url)
+    if not loc:
         return {'st': 'no'}
+    if isinstance(loc, str) and '/hls/' in loc:   # 11.4: PerfectGirls·PornHat — 넘겨준 곳이 HLS 목록 (CORS 허용 · Referer 없이 열림) → 화면이 바로 틀음
+        try:
+            r3 = urllib.request.urlopen(urllib.request.Request(loc, headers={'User-Agent': UA}), timeout=20)
+            if r3.read(64).lstrip().startswith(b'#EXTM3U') and r3.headers.get('Access-Control-Allow-Origin') == '*':
+                return {'st': 'ok', 'kind': 'hls', 'src': loc}
+        except Exception:
+            pass   # 안 되면 예전처럼 서버 중계
     # 영상 서버 주소는 몇 번만 쓸 수 있는 곳이 있어서(XGroovy limit=2) → 재생·이동 요청마다 서버가 새로 받아 옴
     kid = format(abs(hash((url, time.time()))) % (1 << 48), 'x')
     _kvs_sess[kid] = (gf, cj, url, time.time())
@@ -2528,6 +2537,18 @@ VPROXY_HOSTS = re.compile(r'(?:^|\.)(?:rdtcdn|ypncdn|t8cdn|eporner|phncdn|xgroov
 _src_cache = OrderedDict()
 
 
+def via_src(fr):
+    m = re.match(r'https://www\.xvideos\.com/embedframe/([a-z0-9]+)', fr)
+    if m:
+        return video_src(f'https://www.xvideos.com/video.{m.group(1)}/_')
+    if re.match(r'https://(?:www\.)?[a-z0-9.-]+/embed/\d+/?$', fr):
+        try:
+            return kvs_src(fr)
+        except Exception:
+            return {'st': 'err'}
+    return {'st': 'no'}
+
+
 def video_src(url):
     host = (urlsplit(url).hostname or '').lower()
     f2 = re.fullmatch(r'https://adult\.contents\.fc2\.com/article/(\d{5,8})/?', url.split('?')[0])
@@ -2540,6 +2561,16 @@ def video_src(url):
     hit = _src_cache.get(url)
     if hit and time.time() - hit[0] < 900:   # 주소에 기한이 있어서 15분만 기억
         return hit[1]
+    if rules[0][0] == 'via':   # 11.4: 다른 사이트 영상 창(iframe)만 넣어 둔 곳 → 그 창의 영상으로 (XVideos 창 · KVS 창)
+        try:
+            code, html_, _ = fetch(url)
+            m = code == 200 and rules[0][1].search(html_)
+            out = via_src(H.unescape(m.group(1))) if m else {'st': 'no'}
+        except Exception:
+            out = {'st': 'err'}
+        if out.get('st') == 'ok':
+            _src_cache[url] = (time.time(), out)
+        return out
     if rules[0][0] in ('kvs', 'txxx', 'nuvid'):
         try:
             out = kvs_src(url) if rules[0][0] == 'kvs' else txxx_src(url) if rules[0][0] == 'txxx' else nuvid_src(url)

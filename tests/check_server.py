@@ -501,6 +501,17 @@ finally:
     S.fetch = _f2; S._src_cache.clear()
 eq('AmateurPorn.me: 상대 주소 → 서버 중계', urllib.parse.parse_qs(urllib.parse.urlsplit(ap.get('src', '')).query).get('u'), ['https://amateurporn.me/contents/videos/46000/46046/46046.mp4'])
 eq('Pornditt 미리보기 중계 허락', S.vproxy_ok('pornditt.com'), True)
+# 11.4: PerfectGirls·PornHat(KVS인데 HLS를 넘겨줌) · PornoBrasil(XVideos 영상 창 → 그 영상)
+eq('PerfectGirls·PornHat KVS · PornoBrasil via', [_rk('www.perfectgirls.xxx'), _rk('www.pornhat.com'), _rk('pornobrasil.com')], ['kvs', 'kvs', 'via'])
+_f2, _v2 = S.fetch, S.video_src
+S.fetch = lambda u, *a: (200, '<div><iframe width="100%" src="https://www.xvideos.com/embedframe/oiadlmo9053" frameborder=0></iframe></div>', u)
+S.video_src = lambda u, _o=_v2: {'st': 'ok', 'kind': 'mp4', 'src': 'X:' + u} if 'xvideos.com' in u else _o(u)
+try:
+    S._src_cache.clear(); pb = _v2('https://pornobrasil.com/deram-uma-gozada-grossa/')
+finally:
+    S.fetch, S.video_src = _f2, _v2; S._src_cache.clear()
+eq('PornoBrasil: XVideos 창 → XVideos 영상 주소로', pb.get('src'), 'X:https://www.xvideos.com/video.oiadlmo9053/_')
+eq('KVS 창 주소는 KVS로 풂', S.via_src('https://example.org/nothing'), {'st': 'no'})
 
 # ── 11.1: 🇰🇷 카드 제목 번역 — 줄 수가 안 맞으면 반씩 나눠 다시 · 한국어 제목은 안 물음 · 기억 ──
 _calls = []

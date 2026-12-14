@@ -6,7 +6,7 @@ let watchPct = store.get('ms.pct', {});
 let pvOwnOnly = store.get('ms.pvOwnOnly', false);   // v19.6: ▶ 내 플레이어만   // v18.2: 영상 주소 → 가장 멀리 본 곳(%)
 // v14.9: RedTube·YouPorn·Tube8(서버 중계)·TNAFlix 추가
 const ownPlayable = href => RES_OK && ((SRV93 && OWN_93.test(href.replace(/^https?:\/\//, ''))) || /(?:^|\.)(?:xvideos|xnxx|xhamster|redtube|youporn|tube8|tnaflix|eporner)\.[a-z]+\//i.test(href.replace(/^https?:\/\//, ''))
-  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))) || (SRV61 && OWN_61.test(href.replace(/^https?:\/\//, ''))) || (SRV62 && OWN_62.test(href.replace(/^https?:\/\//, ''))) || (SRV78 && OWN_78.test(href.replace(/^https?:\/\//, ''))) || (SRV80 && OWN_80.test(href.replace(/^https?:\/\//, ''))) || (SRV85 && OWN_85.test(href.replace(/^https?:\/\//, ''))) || (SRV98 && OWN_98.test(href.replace(/^https?:\/\//, ''))) || (SRV110 && OWN_110.test(href.replace(/^https?:\/\//, ''))) || (SRV112 && OWN_112.test(href.replace(/^https?:\/\//, ''))));
+  || (SRV59 && OWN_59.test(href.replace(/^https?:\/\//, ''))) || (SRV60 && OWN_60.test(href.replace(/^https?:\/\//, ''))) || (SRV61 && OWN_61.test(href.replace(/^https?:\/\//, ''))) || (SRV62 && OWN_62.test(href.replace(/^https?:\/\//, ''))) || (SRV78 && OWN_78.test(href.replace(/^https?:\/\//, ''))) || (SRV80 && OWN_80.test(href.replace(/^https?:\/\//, ''))) || (SRV85 && OWN_85.test(href.replace(/^https?:\/\//, ''))) || (SRV98 && OWN_98.test(href.replace(/^https?:\/\//, ''))) || (SRV110 && OWN_110.test(href.replace(/^https?:\/\//, ''))) || (SRV112 && OWN_112.test(href.replace(/^https?:\/\//, ''))) || (SRV114 && OWN_114.test(href.replace(/^https?:\/\//, ''))));
 // v18.5: 서버 5.9부터 우리 플레이어 — Thumbzilla·YouJizz·PornOne + KVS 계열(서버가 쿠키 받아 파일 주소를 풀어 줌: PornTrex·ZBPorn·SexVid·XGroovy·AmaPorn)
 //   실측: 미리보기 카드 4,569개 중 우리 플레이어 25% → 이 곳들로 약 17% 더
 var SRV59 = false;   // var: 화면을 처음 그릴 때(서버 버전 받기 전)도 안전하게 · renderVersion에서 켬
@@ -16,7 +16,8 @@ var SRV60 = false, SRV61 = false, SRV62 = false, SRV78 = false, SRV80 = false;  
 const OWN_85 = /^(?:www\.)?(?:perverttube\.com|heavy-r\.com)\/video\//i;
 const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.3부터 FC2 공식 샘플을 우리 플레이어로
 var SRV93 = false, SRV97 = false, SRV98 = false;
-var SRV104 = false, SRV107 = false, SRV109 = false, SRV110 = false, SRV111 = false, SRV112 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
+var SRV104 = false, SRV107 = false, SRV109 = false, SRV110 = false, SRV111 = false, SRV112 = false, SRV114 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
+const OWN_114 = /^(?:www\.)?(?:perfectgirls\.xxx\/video\/\d+|pornhat\.com\/video\/[a-z0-9-]+|pornobrasil\.com\/(?!category|tag|page|categorias?|videos?\/?$)[a-z0-9-]{12,}\/?$)/i;   // v30.0: PerfectGirls·PornHat(HLS) · PornoBrasil(XVideos 창 안 영상) — 서버 11.4
 const OWN_112 = /^(?:www\.)?(?:(?:analdin|ah-me|mylust|shooshtime|3movs|amateur8)\.com\/videos\/\d+|(?:crocotube|porngem)\.com\/videos\/[a-z0-9-]+|inxxx\.com\/v\/|sunporno\.com\/v\/\d+|anysex\.com\/video\/\d+|pornid\.xxx\/video-|yaeby\.pro\/porno-video\/|amateurporn\.me\/videos\/\d+|cnnamador\.com\/(?!search|tags?\/|categor|page)[a-z0-9-]{8,}\/?$)/i;   // v29.7: 서버 11.2가 전체 영상을 찾아 줌 (실측으로 재생 확인한 16곳)
 const OWN_110 = /^(?:www\.)?(?:tokyomotion\.net\/video\/\d+|91porny\.com\/video\/view\/|pornolandia\.xxx\/video\/\d+|(?:serviporno|porn300)\.com\/video\/|javbangers\.com\/video\/\d+|(?:v\.)?pornditt\.com\/videos\/\d+)/i;   // v29.7: 서버가 이미 파일을 찾아 주던 곳 — 화면이 안 쓰고 있었음 (11.0부터 전부)
 const OWN_98 = /^(?:[a-z0-9-]+\.)?(?:nuvid\.(?:com|club)\/video\/\d+|noodlemagazine\.com\/watch\/)/i;   // v25.4: 서버 9.8부터 Nuvid · Noodlemagazine
@@ -116,7 +117,15 @@ function closePvModal(fromBack = false) {
   sceneToken++;
   m.remove();
   document.body.style.overflow = '';
-  pvSig = ''; renderPreview();     // 본 영상 표시 반영
+  paintSeen(); setTimeout(renderPreview, 250);     // 본 영상 표시 반영 · v30.0: 전체를 다시 그리지 않고 '✓ 봄'만 그 자리에 (뒤로가기 때 화면이 잠깐 멈추던 것)
+}
+function paintSeen() {
+  for (const a of document.querySelectorAll('#pvBox a.pv-card:not(.seen)')) {
+    const h = a.dataset.lpHref != null ? a.dataset.lpHref : a.getAttribute('href'), th = a.querySelector('.pv-th');
+    if (!seenMap[h] || !th) continue;
+    a.classList.add('seen'); const nw = th.querySelector('.pv-new'); if (nw) nw.remove();
+    th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: (watchPct[h] >= 95 ? '✓ 다 봄' : watchPct[h] >= 3 ? `✓ ${watchPct[h]}%` : '✓ 봄') }));
+  }
 }
 // v22.0: 재생 창에서 다음 쪽 불러와 이어 보기 — 불러오는 동안 영상 위에 안내, 새 영상이 생기면 바로 그 영상으로
 let pvMoreWait = null;
@@ -184,6 +193,7 @@ function openPvModal(idx) {
   const row = document.createElement('div');
   row.className = 'pvm-row';
   const nav = d => {   // 다음/이전 재생 가능한 카드로
+    { const k = pvList.findIndex(x => x.href === c.href); if (k >= 0) idx = k; }   // v30.0: 결과가 새로 그려져 순서가 바뀌었어도 지금 영상 자리에서
     // v22.0: 검색 결과 끝에서 ▶ → 처음으로 돌아가지 않고 다음 쪽을 불러와서 이어서 (불러올 곳이 없으면 예전처럼 처음으로)
     if (d > 0 && pvList === pvListMain && !pvList.slice(idx + 1).some(x => canPlayIn(x.href)) && RES_OK && pageSources().length) return navMore(c.href);
     for (let i = 1; i <= pvList.length; i++) { const j = (idx + d * i + pvList.length) % pvList.length; if (canPlayIn(pvList[j].href)) return openPvModal(j); }
@@ -373,7 +383,7 @@ function similarBox(idx) {
       if (x.code) { e.preventDefault(); closePvModal(); codeClick(x.code); return; }   // 🗂 내 품번 모음 → 그 품번으로 검색
       if (!canPlayIn(x.href)) { markSeen(x.href); return; }   // 앱 안 재생이 안 되는 곳은 사이트로
       e.preventDefault(); learnFromTitle(x.title);
-      if (cur.local) openPvModal(x._j); else { pvList = cur.list.filter(y => !y.code); openPvModal(pvList.indexOf(x)); }
+      if (cur.local) { const j = pvList.findIndex(y => y.href === x.href); openPvModal(j >= 0 ? j : x._j); } else { pvList = cur.list.filter(y => !y.code); openPvModal(pvList.indexOf(x)); }
       $('pvModal') && $('pvModal').scrollTo({ top: 0, behavior: 'smooth' });
     })));
     // v22.1: 밑에 [다음 ▶] — 비슷한 영상 다음 묶음 · '이 결과'는 끝나면 다음 쪽을 불러와 이어서
@@ -389,7 +399,7 @@ function similarBox(idx) {
           const t = cur, b = e.currentTarget; b.disabled = true; b.textContent = '⏭ 불러오는 중…';
           const n0 = pvList.length; try { await loadMorePages(); } catch {}
           if (!box.isConnected) return;
-          if (pvList.length > n0) { t.list = null; t.pg = (t.pg || 0) + 1; }
+          if (pvList.length > n0) { t.keep = t.list; t.list = null; t.pg = (t.pg || 0) + 1; }
           else { b.textContent = '더 없어요'; return; }
           show(); top();
         }));
@@ -423,9 +433,14 @@ function simTabs(c, idx) {
   // 🔁 이 결과: 지금 검색 결과 안에서 닮은 것 (예전 그대로)
   const here = { id: 'here', label: '🔁 이 결과', local: true, load: async () => {
     if (pvList.length < 2) return [];
+    // v30.0: [다음 ▶ (더 불러오기)] 뒤엔 앞서 본 묶음은 그대로 두고 새로 나온 것만 뒤에 붙임 (전엔 다시 96개만 골라서 마지막 쪽이 또 나오고 끝났음)
+    const pos = new Map(pvList.map((x, j) => [x && x.href, j]));
+    const old = (here.keep || []).filter(x => pos.has(x.href)).map(x => ({ ...pvList[pos.get(x.href)], _j: pos.get(x.href) }));
+    here.keep = null;
+    const had = new Set(old.map(x => x.href));
     const me = simKeys(c), myTags = new Set(tagsOf(c.href)), scored = [];
     pvList.forEach((x, j) => {
-      if (j === idx || !x || x.href === c.href) return;
+      if (j === idx || !x || x.href === c.href || had.has(x.href)) return;
       const play = canPlayIn(x.href); if (pvOwnOnly && !play) return;
       const k = simKeys(x); let s = 0;
       for (const a of k.act) if (me.act.has(a)) s += 3;
@@ -435,7 +450,7 @@ function simTabs(c, idx) {
     });
     scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3]);
     here.note = scored.length && scored[0][0] > 0 ? '' : '닮은 게 없어 다른 결과를 보여 드려요';
-    return scored.slice(0, 96).map(r => ({ ...pvList[r[4]], _j: r[4] }));
+    return [...old, ...scored.slice(0, 96).map(r => ({ ...pvList[r[4]], _j: r[4] }))];
   } };
   // v23.4: 🌐 사이트 추천 — 그 영상 페이지에 사이트가 넣어 둔 관련 영상 (서버 8.3+)
   const site = SRV83 && /^https?:/.test(c.href || '') ? { id: 'site', label: '🌐 사이트 추천', note: `${c.label || c.site || '이 사이트'}가 이 영상과 관련 있다고 고른 영상`, empty: '이 사이트는 관련 영상을 안 줘요',
@@ -498,7 +513,7 @@ document.addEventListener('click', e => {
   if (!a || e.target.closest('.pv-heart')) return;
   const idx = pvList.findIndex(c => c.href === a.href);
   if (pvInline && canPlayIn(a.href) && idx >= 0) { e.preventDefault(); openPvModal(idx); }
-  else { markSeen(a.href); setTimeout(() => { pvSig = ''; renderPreview(); }, 300); }
+  else { markSeen(a.href); setTimeout(() => { paintSeen(); renderPreview(); }, 300); }
 });
 function renderUncPreview() {
   const { cards, nStudios, waiting, total } = uncPreviewData();
@@ -621,7 +636,7 @@ function renderPreview0() {
   let cards = allCards.filter(c => (!pvHideSeen || !seenMap[c.href]) && (!pvSite || (c.label || c.site) === pvSite));
   if (pvSort === 'hard') cards = cards.map((c, i) => [c, hardScore(c.orig || c.title), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map(x => x[0]);
   else if (pvSort !== 'mix') cards = cards.map((c, i) => [c, durSec(c.dur), i]).sort((x, y) => (x[1] < 0) - (y[1] < 0) || (pvSort === 'long' ? y[1] - x[1] : x[1] - y[1]) || x[2] - y[2]).map(x => x[0]);
-  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, resHeadInfo, pvSumOpen, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, seenN, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, Object.keys(seenMap).length, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
+  const sig = [$('nomo').checked, $('leakOn').checked, minusWords().join(), pvFc2Only, pvOwnOnly, ownN, moments.length, jpUncOnly, jpHid, pvCn, pvSea, pvSeaC, pvSeaR, notJp, pvJpAlt.join(), pvDrop.qs.length, thumbSame.size, pvSetOpen, resAuto, resHide, resHeadInfo, pvSumOpen, pvOpen, pvBlur, pvLimit, pvJp, pvNoStory, pvMin, curFilter().dur, hidden, pvInline, pvHideSeen, pvSort, pvSite, (pvHideSeen || pvSetOpen || trendActive()) ? seenN : 0, codeMiss, codeTrailers.length, codeCensored, codeTagWait, tagCache.size, pvShowCensored, decensorHid, altStamp, pvShowCodeMiss, waitCodes.length, (pvHideSeen || pvSetOpen || trendActive()) ? Object.keys(seenMap).length : 0, pvPage, pvLoading, !!favPrev, hidF, pvUncOpen, unc.cards.length, unc.waiting, unc.cards.slice(0, pvLimit).map(c => c.href).join(), cards.length, nSites, cards.slice(0, pvLimit).map(c => c.href + c.sites.length).join(), zeroPreviewSites().join()].join('|');
   if (sig === pvSig) return;
   pvSig = sig;
   if (!allCards.length && codeCensored) {   // v14.1: 품번은 있는데 노모(流出) 표시판이 없음
@@ -828,7 +843,8 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '11.3';   // v29.9: 우리 플레이어 사이트들이 서버 11.0~11.3 기능을 씀 (옛 서버면 TokyoMotion 등이 사이트로만 열림 → 맨 위에 안내) · v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2 · v24.7: FC2 샘플 재생 9.3
+const NEED_SERVER = '11.4';   // v30.0: PerfectGirls·PornHat·PornoBrasil 우리 플레이어
+//   // v29.9: 우리 플레이어 사이트들이 서버 11.0~11.3 기능을 씀 (옛 서버면 TokyoMotion 등이 사이트로만 열림 → 맨 위에 안내) · v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2 · v24.7: FC2 샘플 재생 9.3
 let srvVer = '';   // v16.0: 서버 버전 (/info)
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 function renderVersion() {
@@ -837,7 +853,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); SRV110 = !verLt(srvVer, '11.0'); SRV111 = !verLt(srvVer, '11.1'); SRV112 = !verLt(srvVer, '11.2'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); SRV110 = !verLt(srvVer, '11.0'); SRV111 = !verLt(srvVer, '11.1'); SRV112 = !verLt(srvVer, '11.2'); SRV114 = !verLt(srvVer, '11.4'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {
