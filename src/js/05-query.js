@@ -502,6 +502,10 @@ function koQuery() {
 }
 
 // 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
+// v29.5: 번체자(대만 글자)로만 찾아지는 사이트(PPP.Porn)용 — 사전의 간체 글자 → 번체 (OpenCC s2tw로 사전 글자만 뽑은 319자 · 사전에 새 글자가 들어가면 다시 뽑아야 함)
+const ZHT_S = '万业东丝两个丰临乌乐习乡书乱亚产亲仆从仓优会传伦伪体侣侧儿兰兴内写军农冻击别剂剧办务动势区医华单卖卧厂厅厕厢厨双发变台后呕员咙响喷团园围国图圣场墙声处复头夹奋奥妆妇妈娇学实宠宫宾对导尔属岁岳帅师帐带干并庄开张强当录态总恋恶惩戏战户扩抚抠护报挛挠换摄摇无时晒晕术机条来杰枢枫树桥梦检楼欧毕气污沟泄泽洁浆浓润渍渔温游湾湿满滩灯点烟热爱牵独猫玛环现电画疗痉痒瘾着码礼离种窝竖粪紧红约纪纯纱纹练组经绑结给绝继续绮绳维综绿缚网罗罚翘联肠肤胶脐脑脚脱脸节苍荡药营蜡衬袜装裆裤见观视触计订讪议记讲设访试话诞语误诱调谊贞财货贫赌赖赛车轨转轮软轻辈边过运进连选递遥邻采里钢钩铁铐银链销锁镖镜长门间闷闻阀阔队阳阴险随隶韩顶项预频颜颤风飞饥馆验骚鲜鸡麦齐齿龄龟', ZHT_T = '萬業東絲兩個豐臨烏樂習鄉書亂亞產親僕從倉優會傳倫偽體侶側兒蘭興內寫軍農凍擊別劑劇辦務動勢區醫華單賣臥廠廳廁廂廚雙發變臺後嘔員嚨響噴團園圍國圖聖場牆聲處復頭夾奮奧妝婦媽嬌學實寵宮賓對導爾屬歲嶽帥師帳帶幹並莊開張強當錄態總戀惡懲戲戰戶擴撫摳護報攣撓換攝搖無時曬暈術機條來傑樞楓樹橋夢檢樓歐畢氣汙溝洩澤潔漿濃潤漬漁溫遊灣溼滿灘燈點煙熱愛牽獨貓瑪環現電畫療痙癢癮著碼禮離種窩豎糞緊紅約紀純紗紋練組經綁結給絕繼續綺繩維綜綠縛網羅罰翹聯腸膚膠臍腦腳脫臉節蒼蕩藥營蠟襯襪裝襠褲見觀視觸計訂訕議記講設訪試話誕語誤誘調誼貞財貨貧賭賴賽車軌轉輪軟輕輩邊過運進連選遞遙鄰採裡鋼鉤鐵銬銀鏈銷鎖鏢鏡長門間悶聞閥闊隊陽陰險隨隸韓頂項預頻顏顫風飛飢館驗騷鮮雞麥齊齒齡龜';
+const ZHT_MAP = new Map([...ZHT_S].map((c, i) => [c, [...ZHT_T][i]]));
+const toZhT = s => [...s].map(c => ZHT_MAP.get(c) || c).join('');
 function siteHref(site, query, ja, nomo) {
   const jpU = jpUncOnly && JAV_SITE_NAMES.has(site.name) && !PAID.has(site.name);   // v17.8: 🇯🇵 일본은 노모만 → JAV 스트리밍은 전부 無修正로 찾기
   if (jpU) nomo = true;
@@ -525,7 +529,7 @@ function siteHref(site, query, ja, nomo) {
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
-  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
+  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhT) q = toZhT(q); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
   else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
   else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
