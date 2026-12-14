@@ -233,6 +233,23 @@ finally:
     S.urllib.request.urlopen = _uo
 eq('📷 캡처로 찾기: 품번·페이지 (1순위 품번 페이지 먼저 · 한자 띄어쓰기 붙임)', (ri['codes'], ri['hits'][0]['host'], ri['hits'][-1]['title'], ri['hits'][-1]['href']),
    (['MIDV-402'], 'b.example', 'NGOD-135 中文字幕', 'https://a.example/1'))
+# 10.6: AVScan — 품번·장면 시간·일치율 (1등과 12 넘게 차이 나거나 60 미만이면 뺌 · 품번 꼴이 아니면 뺌)
+AV = {'results': [{'video_code': 'SSIS-345', 'best_similarity': 85.3, 'frames': [{'image_name': 'SSIS-345_00-29-47.jpg'}]},
+                  {'video_code': 'MADV-605', 'best_similarity': 73.5, 'frames': [{'image_name': 'MADV-605_01-09-50.jpg'}]},
+                  {'video_code': '<b>x</b>', 'best_similarity': 80}, {'video_code': 'NPS-192', 'best_similarity': 70.0}]}
+S.urllib.request.urlopen = lambda req, timeout=0: _R(json.dumps(AV).encode())
+try:
+    av = S.avscan_search(b'x')
+finally:
+    S.urllib.request.urlopen = _uo
+eq('📷 AVScan: 품번·장면 시간·일치율', av, [{'code': 'SSIS-345', 'sim': 85, 't': '29:47'}, {'code': 'MADV-605', 'sim': 74, 't': '1:09:50'}])
+_ry, _ra = S.rimg_search, S.avscan_search
+S.rimg_search = lambda img: (_ for _ in ()).throw(OSError('x')); S.avscan_search = lambda img: [{'code': 'A-1', 'sim': 95, 't': '1:00'}]
+try:
+    rb = S.rimg_both(b'x')
+finally:
+    S.rimg_search, S.avscan_search = _ry, _ra
+eq('📷 Yandex가 실패해도 AVScan 결과는 보여 줌', (rb['ok'], rb['av'][0]['code'], rb['codes']), (True, 'A-1', []))
 _mf = S.meta_fanza; S.meta_fanza = lambda c: None   # 아래 r18.dev·JavBus 검사는 FANZA 없이
 # 8.2: 🎞 품번 정보 (r18.dev) · 美少女 장르는 성인 장르라 괜찮음 · 盗撮은 안 보여 줌
 R18 = {'dvd_id=abc-123/json': '{"content_id":"abc123"}', 'combined=abc123/json': json.dumps({'dvd_id': 'ABC-123', 'title_ja': 'テスト', 'release_date': '2024-01-02', 'runtime_mins': 120, 'maker_name_ja': 'M', 'label_name_ja': 'L',

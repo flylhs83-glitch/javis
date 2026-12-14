@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.5'
+SERVER_VERSION = '10.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -1111,6 +1111,47 @@ _RIMG_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 _RIMG_ITEM = re.compile(r'<div class="CbirSites-ItemTitle"><a href="([^"]+)"[^>]*?aria-label="([^"]*)"[^>]*>(.*?)</a>', re.S)
 _RIMG_CODE = re.compile(r'\b(FC2-?PPV-?\d{5,8}|[A-Z]{2,6}-\d{2,5})\b')
 _CJK_SP = re.compile(r'(?<=[　-鿿＀-￯]) (?=[　-鿿＀-￯])')
+
+
+_AVSCAN_T = re.compile(r'_(\d\d)-(\d\d)-(\d\d)\.')
+
+
+def avscan_search(img):   # 10.6: AVScan — 장면 캡처 → 품번 + 몇 분 몇 초 (영상 장면을 모아 둔 곳 · 품번 있는 작품만)
+    b = '----jarvis' + os.urandom(8).hex()
+    body = (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n').encode() + img + f'\r\n--{b}--\r\n'.encode()
+    req = urllib.request.Request('https://avscan.cc/search', data=body, headers={'User-Agent': _RIMG_UA, 'Referer': 'https://avscan.cc/', 'Origin': 'https://avscan.cc', 'Content-Type': 'multipart/form-data; boundary=' + b})
+    d = json.loads(urllib.request.urlopen(req, timeout=25).read(BODY_MAX))
+    res = [r for r in (d.get('results') or []) if isinstance(r, dict) and _RIMG_CODE.fullmatch(str(r.get('video_code') or '').upper())]
+    if not res:
+        return []
+    best = float(res[0].get('best_similarity') or 0)
+    out = []
+    for r in res[:3]:
+        s = float(r.get('best_similarity') or 0)
+        if s < 60 or s < best - 12:   # 1등과 많이 차이 나는 후보는 뺌
+            continue
+        m = _AVSCAN_T.search(str(((r.get('frames') or [{}])[0] or {}).get('image_name') or ''))
+        tm = (str(int(m.group(1))) + ':' if m and m.group(1) != '00' else '') + (f'{int(m.group(2))}:{m.group(3)}' if m and m.group(1) == '00' else f'{m.group(2)}:{m.group(3)}' if m else '')
+        out.append({'code': str(r['video_code']).upper(), 'sim': round(s), 't': tm})
+    return out
+
+
+def rimg_both(img):   # 10.6: Yandex(같은 사진이 있는 페이지)와 AVScan(장면 일치)을 같이 · 하나가 안 돼도 나머지로
+    import concurrent.futures as cf
+    with cf.ThreadPoolExecutor(2) as ex:
+        fy, fa = ex.submit(rimg_search, img), ex.submit(avscan_search, img)
+        try:
+            y = fy.result()
+        except Exception as e:
+            y = {'ok': False, 'why': 'err', 'err': str(e)[:100]}
+        try:
+            av = fa.result()
+        except Exception:
+            av = []
+    if av:
+        y = y if y.get('ok') else {'ok': True, 'codes': [], 'hits': []}
+        y['av'] = av
+    return y
 
 
 def rimg_search(img):
@@ -2602,7 +2643,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_error(400)
                 return
             try:
-                res = rimg_search(self.rfile.read(n))
+                res = rimg_both(self.rfile.read(n))
             except Exception as e:
                 res = {'ok': False, 'why': 'err', 'err': str(e)[:100]}
             return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())

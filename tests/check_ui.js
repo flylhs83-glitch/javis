@@ -38,7 +38,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       const a = +m[1], e = m[2] ? +m[2] : W.length - 1;
       x.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${a}-${e}/${W.length}` }, body: W.subarray(a, e + 1) });
     });
-    await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }] }) }));
+    await p.route(/\/rimg$/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, codes: ['MIDV-402', 'NGOD-135'], hits: [{ title: 'MIDV-402 test', href: 'https://example.invalid/a', host: 'example.invalid' }], av: [{ code: 'SONE-753', sim: 97, t: '12:05' }] }) }));
     await p.route(/\/meta\?c=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify(/FC2-PPV-1234567/.test(x.request().url()) ? { ok: true, code: 'FC2-PPV-1234567', title: 't', date: '2026-01-06', mins: 17, maker: 'GS', label: '', series: '', director: '', acts: [], tags: ['巨乳'], cover: '', sample: 'https://video29.fc2.com/up/a.mp4' } : /MIDV-402/.test(x.request().url()) ? { ok: true, code: 'MIDV-402', title: 't', date: '2023-07-04', mins: 120, maker: 'ムーディーズ', label: 'MOODYZ DIVA', series: '', director: 'D', acts: [{ ja: '宮下玲奈', en: 'Lena Miyashita' }], tags: ['女教師'], cover: '' } : { ok: false }) }));
     await p.route(/\/fc2seller\?u=/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ code: 'FC2-PPV-7777777', title: 'same', thumb: '', dur: '10:00' }, { code: 'FC2-PPV-8888888', title: 'other', thumb: '', dur: '20:00' }] }) }));
     await p.route(/\/meta\?c=FC2-PPV-7777777/, x => x.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, code: 'FC2-PPV-7777777', title: 't', date: '2026-02-01', mins: 20, maker: 'Seller', label: '', series: '', director: '', acts: [], tags: [], cover: '', seller: 'https://adult.contents.fc2.com/users/seller1/' }) }));
@@ -61,7 +61,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       await p.waitForSelector('#rimgBox .rimg-codes button', { timeout: 5000 }).catch(() => {});
       const r = await p.evaluate(() => { const bs = [...document.querySelectorAll('#rimgBox .rimg-codes button')]; const n = bs.map(b => b.textContent).join(','), hits = document.querySelectorAll('#rimgBox .rimg-hit').length;
         const o = window.doSearch; let q = ''; window.doSearch = () => { q = $('keyword').value; }; if (bs[0]) bs[0].click(); window.doSearch = o; $('keyword').value = ''; return { n, hits, q }; });
-      check('📷 캡처로 찾기: 품번 버튼 → 그 품번 검색', shown && r.n === '🗂 MIDV-402 검색,🗂 NGOD-135 검색' && r.hits === 1 && r.q === 'MIDV-402', JSON.stringify({ shown, ...r })); }
+      check('📷 캡처로 찾기: AVScan 장면 일치 먼저 · 품번 버튼 → 그 품번 검색', shown && r.n === '🗂 SONE-753 · 12:05 · 97%,🗂 MIDV-402 검색,🗂 NGOD-135 검색' && r.hits === 1 && r.q === 'SONE-753', JSON.stringify({ shown, ...r })); }
 
     // v23.4: 배우 별명 — 뒤집은 이름·장음 표기·중국어 표기·바뀐 이름도 같은 배우
     { const r = await p.evaluate(() => ['Mikami Yua new', '三上悠亞 无码', 'Hibiki Ootsuki', '河北彩花 旧作', '河北彩伽 新作', 'Lana Rhodes', 'random title'].map(t => (titleActs(t)[0] || [''])[0]).join(','));

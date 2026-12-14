@@ -3440,7 +3440,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '28.8', APP_DATE = '2026-12-13';
+const APP_VERSION = '28.9', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -5197,7 +5197,7 @@ $('rimgBtn').addEventListener('click', () => { $('rimgFile').value = ''; $('rimg
 $('rimgFile').addEventListener('change', async () => {
   const f = $('rimgFile').files[0], box = $('rimgBox');
   if (!f) return;
-  box.hidden = false; box.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📷 사진으로 찾는 중… (사진은 Yandex 이미지 검색으로 보내져요)' }));
+  box.hidden = false; box.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: '📷 사진으로 찾는 중… (사진은 Yandex 이미지 검색·AVScan으로 보내져요)' }));
   let r;
   try {
     const bmp = await createImageBitmap(f), k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
@@ -5216,13 +5216,22 @@ function renderRimg(r) {
   const out = [head];
   if (!r || !r.ok) out.push(el('div', 'hint', r && r.why === 'captcha' ? '이미지 검색이 잠시 막혔어요. 조금 뒤에 다시 해 보세요.' : '찾지 못했어요. 영상 화면이 크게 나온 캡처일수록 잘 찾아요.'));
   else {
+    if (r.av && r.av.length) {   // v28.9: AVScan 장면 일치 — 품번 + 몇 분 몇 초 (90% 이상이면 거의 확실)
+      out.push(el('div', 'hint', r.av[0].sim >= 90 ? '🎯 장면이 일치하는 작품' : '🎯 장면이 비슷한 후보 (확실하지 않음)'));
+      const row = el('div', 'rimg-codes');
+      r.av.forEach((a, i) => { const b = Object.assign(el('button', i ? 'secondary' : '', '🗂 ' + a.code + (a.t ? ' · ' + a.t : '') + ' · ' + a.sim + '%'), { type: 'button', title: a.t ? `영상 ${a.t} 장면` : '' });
+        b.addEventListener('click', () => { $('keyword').value = a.code; box.hidden = true; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
+        row.append(b); });
+      out.push(row);
+      if (r.codes.length || r.hits.length) out.push(el('div', 'hint', '같은 사진이 있는 페이지 (Yandex)'));
+    }
     if (r.codes.length) {
       const row = el('div', 'rimg-codes');
-      r.codes.forEach((c, i) => { const b = Object.assign(el('button', i ? 'secondary' : '', '🗂 ' + c + ' 검색'), { type: 'button' });
+      r.codes.forEach((c, i) => { const b = Object.assign(el('button', i || (r.av && r.av.length) ? 'secondary' : '', '🗂 ' + c + ' 검색'), { type: 'button' });
         b.addEventListener('click', () => { $('keyword').value = c; box.hidden = true; $('keyword').dispatchEvent(new Event('input')); doSearch(); });
         row.append(b); });
       out.push(row);
-    } else out.push(el('div', 'hint', '품번은 못 찾았어요. 아래 페이지 제목을 참고하세요.'));
+    } else if (!(r.av && r.av.length)) out.push(el('div', 'hint', '품번은 못 찾았어요. 아래 페이지 제목을 참고하세요.'));
     if (r.hits.length) {
       const ul = el('div', 'rimg-hits');
       r.hits.slice(0, 8).forEach(h => { const a = Object.assign(el('a', 'rimg-hit'), { href: h.href, target: '_blank', rel: 'noopener noreferrer' });
