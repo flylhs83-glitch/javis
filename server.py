@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.6'
+SERVER_VERSION = '10.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -418,7 +418,11 @@ SITE_HIDE = [
     (re.compile(r'(?:^|\.)ukdevilz\.com$'), re.compile(r'daughter', re.I), 'minor'),
     (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'学生|學生'), 'minor'),   # 간체·번체 같은 말
     (re.compile(r'(?:^|\.)avjb\.com$'), re.compile(r'强|強'), 'force'),
+    (re.compile(r'(?:^|\.)tokyomotion\.net$'), re.compile(r'ヒロイモノ|拾い'), 'cam'),   # 10.7: TokyoMotion에만 1개 · '拾い物'(남의 폰에서 빼낸 영상) — 가타카나·한자 같은 말
 ]
+
+
+_TM_PAGE = re.compile(r'https://(?:www\.)?tokyomotion\.net/video/\d+/')
 
 
 def screen(items, base):
@@ -439,6 +443,8 @@ def screen(items, base):
         if sk:
             hidden += 1; kinds[sk] = kinds.get(sk, 0) + 1
             continue
+        if host.endswith('tokyomotion.net') and not it.get('pv') and _TM_PAGE.match(it.get('href') or ''):   # 10.7: 목록에 미리보기가 없음 → 서버가 영상 페이지에서 찾아 줌 (/vproxy?tp=)
+            it['pv'] = it['href'] + '#pv'
         _thumbs[it['thumb']] = base
         out.append(it)
     if len(_thumbs) > 30000:
@@ -2296,6 +2302,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
     (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)tokyomotion\.net$'), [('pg', re.compile(r'<source src="(https://www\.tokyomotion\.net/vsrc/(?:hd|sd)/[a-z0-9]+)"'))]),   # 10.7: vsrc → 영상 서버로 넘겨줌 (Referer 필요)
     (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
@@ -2820,6 +2827,12 @@ class Handler(SimpleHTTPRequestHandler):
     def vproxy(self, qs):
         u = (qs.get('u') or [''])[0]; ref = (qs.get('r') or [''])[0]
         kid = (qs.get('k') or [''])[0]
+        tp = (qs.get('tp') or [''])[0].split('#')[0]
+        if tp:   # 10.7: TokyoMotion 미리보기 — 영상 페이지에서 파일 주소를 찾아 그 중계 주소로 넘김
+            out = video_src(tp) if _TM_PAGE.match(tp) else {'st': 'no'}
+            if out.get('st') != 'ok' or not str(out.get('src', '')).startswith('/vproxy?u='):
+                self.send_error(502); return
+            self.send_response(302); self.send_header('Location', out['src']); self.send_header('Cache-Control', 'no-store'); self.end_headers(); return
         kp = (qs.get('kp') or [''])[0]
         kph = (urlsplit(kp).hostname or '').lower() if kp.startswith('https://') else ''
         if kph and KVS_PV.search(kph) and '/get_file/' in kp:   # 10.4: KVS 미리보기 — 그 사이트 쿠키(kt_ips)가 있어야 열림 (AVJB)

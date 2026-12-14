@@ -34,8 +34,9 @@ if not sh:
     sys.exit('server.py 에서 SITE_HIDE 를 못 찾음')
 site_rows = [l for l in sh.group(1).splitlines() if l.strip().startswith('(')]
 expect = [('perverttube.com', 'voyeur'), ('pornid.xxx', 'abardasti'),
-          ('ukdevilz.com', 'school'), ('ukdevilz.com', 'daughter'), ('avjb.com', '学生|學生'), ('avjb.com', '强|強')]
-SAME_WORD = ('学生|學生', '强|強')
+          ('ukdevilz.com', 'school'), ('ukdevilz.com', 'daughter'), ('avjb.com', '学生|學生'), ('avjb.com', '强|強'),
+          ('tokyomotion.net', 'ヒロイモノ|拾い')]   # 10.7: TokyoMotion에만 1개 (사용자 합의)
+SAME_WORD = ('学生|學生', '强|強', 'ヒロイモノ|拾い')
 if len(site_rows) != len(expect) or any(h not in r.replace('\\', '') or w not in r for (h, w), r in zip(expect, site_rows)):
     bad.append('사이트별 거르는 말 목록이 합의와 다름')
 for r in site_rows:

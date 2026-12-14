@@ -89,7 +89,8 @@ const SITES = {
     { name: 'WatchFree', ctl: 'creampie', code: '{base}/?s={code}', mirrors: ['https://s29.watchfreejavonline.co', 'https://watchfreejavonline.co'], search: '{base}/?s={q}' },   // WatchFreeJavOnline · 영어 검색만 됨 · s숫자 하위 주소가 바뀌면 뒤 주소가 새 주소로 넘겨줌 · 썸네일이 배경 이미지라 서버 2.9 필요
     { name: 'JavQuick', lazy: true, code: '{base}/search?q={code}', mirrors: ['https://javquick.com'], search: '{base}/search?q={q}' },   // v23.8 다시 확인: 검색 주소가 /search?q= 로 바뀌어 됨 (영어·일본어·품번 실측 12)
     // v26.1: Motherless 뺌 (2026-06 주소 정지 — 동의 없는 피해 영상 문제 · 대체 주소도 넣지 않음)
-    // 넣지 않은 곳: TokyoMotion(개인 업로드·나이 확인 없음·첫 화면 ロリ 태그) · Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
+    { name: 'TokyoMotion', lang: 'ja', mirrors: ['https://www.tokyomotion.net'], search: '{base}/search?search_query={q}&search_type=videos' },   // v29.0 사용자 결정 · 일본 개인 업로드 모음 → 서버 10.7부터 이 사이트에만 거르는 말 1개(拾い物: ヒロイモノ·拾い) · 미리보기는 서버가 영상 페이지에서 찾아 줌 (2026-12 실측: 첫 화면 ロリ 태그 없음 · 유출 표시 160개 중 5)
+    // 넣지 않은 곳: Twivideo(X 영상 모음·유출) · vJAV(Cloudflare) · CityHeaven(실제 업소 광고)
     { name: 'UkDevilz', lazy: true, mirrors: ['https://ukdevilz.com'], search: '{base}/video/{q}' },   // v28.6 사용자 결정 · 여러 나라 영상 모음(VK 업로드) → 서버 10.4부터 이 사이트에만 거르는 말 2개(school·daughter) · v28.8 품번·제작사 제목만 남기기는 뺌 (사용자 결정)
     { name: 'nJAV', lang: 'ja', code: '{base}/ja/search/{code}', mirrors: ['https://njavtv.com'], search: '{base}/ja/search/{q}' },   // v9.9: njavtv.com 으로 바꿈 (njav.com은 품번 검색 결과가 엉뚱했음) · /ja/ = 원래 일본어 제목 · 실측 일본어 71 > 영어 58
     { name: 'BestJavPorn', lang: 'ja', code: '{base}/?s={code}', mirrors: ['https://www.bestjavporn.com'], search: '{base}/?s={q}' },   // v9.9 사용자 요청 · 검색 실측 (일본어 137 · 영어 129 · 품번 됨)
