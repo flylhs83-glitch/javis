@@ -376,6 +376,12 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
     check('필터 모두 끄기: 버튼', await p.evaluate(() => !!document.querySelector('.f-reset')));
     await p.evaluate(() => document.querySelector('.f-reset').click()); await p.waitForTimeout(300);
     check('필터 모두 끄기: 꺼짐', await p.evaluate(() => !$('fHd').checked && !document.querySelector('.f-reset')));
+    check('번체 바꾸기 (PPP.Porn)', await p.evaluate(() => toZhT('内射 后入 学生 巨乳')) === '內射 後入 學生 巨乳');
+    check('번체 사이트 표시', await p.evaluate(() => ALL_SITES.some(s => s.name === 'PPP.Porn' && s.zhT && s.lang === 'zh')));
+    check('Serviporno 스페인어 검색', await p.evaluate(() => ALL_SITES.some(s => /^Serviporno/.test(s.name) && s.loc === 'es') && LOC_DICTS.es.blowjob === 'mamada'));
+    check('새 미리보기 서버 확인 (11.0)', await p.evaluate(() => NEED110.test('https://www.javbangers.com/search/a/') && NEED110.test('https://pornditt.com/search/a/') && !NEED110.test('https://www.xvideos.com/')));
+    check('제목 번역 언어 고르기', await p.evaluate(() => [koTLang({ title: '人妻 中出し', site: 'x' }), koTLang({ title: '内射重庆妹', site: 'x' }), koTLang({ title: 'Кончил внутрь', site: 'x' }), koTLang({ title: 'Vợ dâm', site: 'x' }), koTLang({ title: 'Una mamada', site: 'Serviporno 🇪🇸' }), koTLang({ title: 'Hot milf', site: 'XVideos' })].join()) === 'ja,zh,ru,vi,es,auto');
+    check('한국어 제목은 번역 안 함', await p.evaluate(() => !koTWant({ title: '한국 제목', site: 'x' })));
     await p.evaluate(() => showDisguise());
     const press = async ks => { for (const k of ks) await p.evaluate(k => [...document.querySelectorAll('#disguise button')].find(b => b.textContent === k).click(), k); };
     await press(['7', '×', '6', '=']);

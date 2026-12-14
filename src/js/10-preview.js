@@ -625,6 +625,56 @@ function koGloss(title) {
   if (_glMemo.size > 3000) _glMemo.clear();
   _glMemo.set(title, g); return g;
 }
+// v29.6(서버 11.1): 🇰🇷 카드 제목 한 줄 번역 — 화면 가까이 온 카드만 · 사이트 언어별로 묶어 서버에 물음 (사전 뜻은 번역이 올 때까지 그대로)
+const _koT = new Map(), _koTq = new Map(), _koTels = new Map();
+let _koTIO = null, _koTTimer = 0;
+const koTWant = c => pvKoT && SRV111 && !!(c.orig || c.title) && !HANGUL_RE.test(c.orig || c.title);
+function koTLang(c) {
+  const t = c.orig || c.title, s = ALL_SITES.find(x => x.name === c.site) || {};
+  if (/[\u3040-\u30ff]/.test(t)) return 'ja';
+  if (/[\u4e00-\u9fff]/.test(t)) return 'zh';
+  if (/[\u0E00-\u0E7F]/.test(t)) return 'th';
+  if (/[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(t)) return 'vi';
+  if (/[\u0400-\u04FF]/.test(t)) return s.loc === 'uk' ? 'uk' : 'ru';
+  return s.loc && s.loc !== 'ru' && s.loc !== 'uk' ? s.loc : 'auto';
+}
+function koTWatch(el, c) {
+  if (!koTWant(c)) return el;
+  const t = c.orig || c.title, sl = koTLang(c), k = sl + '|' + t;
+  el.dataset.kt = k;
+  if (_koT.has(k)) { if (_koT.get(k)) { el.textContent = '🇰🇷 ' + _koT.get(k); el.title = _koT.get(k); } return el; }
+  if (!_koTIO) _koTIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { _koTIO.unobserve(e.target); koTAsk(e.target); } }, { rootMargin: '600px 0px' });
+  _koTIO.observe(el);
+  return el;
+}
+function koTAsk(el) {
+  const k = el.dataset.kt; if (!k) return;
+  if (!_koTels.has(k)) _koTels.set(k, new Set());
+  _koTels.get(k).add(el);
+  if (_koT.has(k)) { koTShow(k); return; }
+  const i = k.indexOf('|'), sl = k.slice(0, i);
+  if (!_koTq.has(sl)) _koTq.set(sl, new Set());
+  _koTq.get(sl).add(k.slice(i + 1));
+  clearTimeout(_koTTimer); _koTTimer = setTimeout(koTFlush, 300);
+}
+function koTShow(k) {
+  const v = _koT.get(k);
+  for (const el of _koTels.get(k) || []) if (v && el.isConnected) { el.textContent = '🇰🇷 ' + v; el.title = v; }
+  _koTels.delete(k);
+}
+async function koTFlush() {
+  for (const [sl, set] of [..._koTq]) {
+    _koTq.delete(sl);
+    const all = [...set];
+    for (let i = 0; i < all.length; i += 60) {
+      const ts = all.slice(i, i + 60);
+      let r = {};
+      try { r = await fetch('/kot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sl, t: ts }) }).then(x => x.json()); } catch (e) { r = {}; }
+      for (const t of ts) { const k = sl + '|' + t; _koT.set(k, r[t] || ''); koTShow(k); }
+      if (_koT.size > 5000) _koT.clear();
+    }
+  }
+}
 function pvCard(c, label) {
   c = javFill(c);
   const a = Object.assign(document.createElement('a'), { href: c.href, target: '_blank', rel: 'noopener noreferrer', className: 'pv-card', title: c.title });
@@ -685,7 +735,7 @@ function pvCard(c, label) {
     } }
   a.append(th,
     Object.assign(document.createElement('div'), { className: 'pv-t', textContent: c.title }),
-    ...((g => g ? [Object.assign(document.createElement('div'), { className: 'pv-gl', textContent: g })] : [])(koGloss(c.orig || c.title))),
+    ...((g => g || koTWant(c) ? [koTWatch(Object.assign(document.createElement('div'), { className: 'pv-gl', textContent: g }), c)] : [])(koGloss(c.orig || c.title))),
     ...(codeBtn ? [codeBtn] : []),
     Object.assign(document.createElement('div'), { className: 'pv-s', textContent: (decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) ? decensorMark((c.orig || '') + ' ' + c.title + ' ' + c.href) + ' · ' : tagUnc(c.href) ? '🏷 태그: 무수정 · ' : $('nomo').checked && UNC_TITLE.test(c.orig || c.title) ? '🔓 노모 · ' : '') + label }));
   return a;

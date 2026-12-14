@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.0'
+SERVER_VERSION = '11.1'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2095,6 +2095,50 @@ def ko_line(text):
     return ''
 
 
+
+# 11.1: 🇰🇷 검색 결과 카드 제목 한 줄 번역 — 여러 제목을 줄바꿈으로 묶어 한 번에 (같은 번역기 · 기억해 두고 다시 안 물음)
+_kot_cache = OrderedDict()
+KOT_MAX = 60   # 한 번에 받는 제목 수
+
+
+def ko_titles(titles, sl='auto'):
+    sl = sl if re.fullmatch(r'[a-z]{2}(?:-[A-Z]{2})?', sl or '') else 'auto'
+    titles = [re.sub(r'\s+', ' ', str(t or '')).strip()[:160] for t in titles][:KOT_MAX]
+    out = {t: _kot_cache[(sl, t)] for t in titles if (sl, t) in _kot_cache}
+    todo = [t for t in dict.fromkeys(titles) if t and t not in out and not re.search(r'[가-힣]', t)]
+    chunk, chunks = [], []
+    for t in todo:
+        if chunk and (len(chunk) >= 25 or sum(len(x) + 1 for x in chunk) + len(t) > 1500):
+            chunks.append(chunk); chunk = []
+        chunk.append(t)
+    if chunk:
+        chunks.append(chunk)
+    def run(ch):
+        src = '\n'.join(ch)
+        for a_, b_ in JA_FIX.items():
+            src = src.replace(a_, b_)
+        try:
+            c, body, _ = fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + sl + '&tl=ko&dt=t&q=' + urllib.parse.quote(src))
+            if c != 200 or not body.lstrip().startswith('['):
+                return
+            lines = ''.join(seg[0] for seg in json.loads(body)[0] if seg and seg[0]).split('\n')
+        except Exception:
+            return
+        if len(lines) != len(ch):   # 줄이 안 맞으면 잘못 짝지을 수 있어서 → 반씩 나눠 다시 (하나면 버림)
+            if len(ch) > 1:
+                run(ch[:len(ch) // 2]); run(ch[len(ch) // 2:])
+            return
+        for t, k in zip(ch, lines):
+            k = ko_fix(k.strip())[:140]
+            if k and k != t:
+                out[t] = k
+                _kot_cache[(sl, t)] = k
+    for ch in chunks:
+        run(ch)
+    while len(_kot_cache) > 20000:
+        _kot_cache.popitem(last=False)
+    return {t: out[t] for t in titles if t in out}
+
 AUTO_KO = True    # 4.6: 자동 한글 설명 다시 켬 (사용자 선택) · 아래 KO_SKIP 제목은 설명 안 만들고 사용자가 ✏ 직접 씀
 
 
@@ -2654,7 +2698,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlsplit(self.path)
-        if p.path not in ('/apply-update', '/backup', '/rimg') or not self.host_ok_local() or not self.headers.get('Origin'):
+        if p.path not in ('/apply-update', '/backup', '/rimg', '/kot') or not self.host_ok_local() or not self.headers.get('Origin'):
             self.send_error(403)
             return
         if p.path == '/rimg':   # 8.2: 📷 캡처로 찾기
@@ -2666,6 +2710,17 @@ class Handler(SimpleHTTPRequestHandler):
                 res = rimg_both(self.rfile.read(n))
             except Exception as e:
                 res = {'ok': False, 'why': 'err', 'err': str(e)[:100]}
+            return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
+        if p.path == '/kot':   # 11.1: 🇰🇷 카드 제목 번역 ({sl: 언어, t: 제목 목록} → {제목: 한국어} · 사이트마다 따로 보내야 언어를 안 헷갈림)
+            n = int(self.headers.get('Content-Length') or 0)
+            if not 0 < n <= 200_000:
+                self.send_error(400)
+                return
+            try:
+                d = json.loads(self.rfile.read(n).decode('utf-8', 'ignore'))
+                res = ko_titles(d.get('t') or [], str(d.get('sl') or 'auto')) if isinstance(d, dict) else {}
+            except Exception:
+                res = {}
             return self.send_bytes('application/json', json.dumps(res, ensure_ascii=False).encode())
         if p.path == '/backup':   # 5.3: 📦 자동 백업 저장
             n = int(self.headers.get('Content-Length') or 0)

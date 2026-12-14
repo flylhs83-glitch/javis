@@ -479,5 +479,35 @@ with tempfile.TemporaryDirectory() as tmp:
     except ValueError:
         pass
 
+# ── 11.0: 목록에 미리보기가 없는 곳 → 영상 페이지 주소를 미리보기로 (/vproxy?tp=) ──
+tp_in = [{'title': 'v one', 'thumb': 'https://i/tp1.jpg', 'href': h} for h in (
+    'https://www.serviporno.com/video/creampies-a-raudales/', 'https://www.porn300.com/video/hot-milf/',
+    'https://www.javbangers.com/video/357304/riri', 'https://www.tokyomotion.net/video/123/x')]
+eq('tp: 4곳 영상 페이지 → 미리보기', [x.get('pv') for x in S.screen([dict(x) for x in tp_in], 'https://x.example/')], [x['href'] + '#pv' for x in tp_in])
+eq('tp: 다른 곳 주소는 안 받음', [bool(S._TP_PAGE.match(u)) for u in ('https://www.serviporno.com/search?q=a', 'https://evil.example/video/1/', 'https://www.javbangers.com/video/abc/')], [False, False, False])
+eq('JavBangers + 제목 띄어 씀', S.screen([{'title': 'uncensored+japanese+babe', 'thumb': 'https://i/jb.jpg', 'href': 'jb'}], 'https://www.javbangers.com/search/a/')[0]['title'], 'uncensored japanese babe')
+eq('Serviporno·Porn300 영상 규칙', bool(next((r for h, r in S.SRC_RULES if h.search('www.serviporno.com')), None)) and bool(next((r for h, r in S.SRC_RULES if h.search('www.porn300.com')), None)), True)
+eq('JavBangers·Pornditt KVS', [next((r for h, r in S.SRC_RULES if h.search(x)), [(None,)])[0][0] for x in ('www.javbangers.com', 'pornditt.com')], ['kvs', 'kvs'])
+eq('Pornditt 미리보기 중계 허락', S.vproxy_ok('pornditt.com'), True)
+
+# ── 11.1: 🇰🇷 카드 제목 번역 — 줄 수가 안 맞으면 반씩 나눠 다시 · 한국어 제목은 안 물음 · 기억 ──
+_calls = []
+def _fake_fetch(u):
+    q = urllib.parse.unquote(u.split('&q=', 1)[1]); _calls.append((u.split('sl=', 1)[1].split('&', 1)[0], q))
+    ls = q.split('\n')
+    if len(ls) > 2: return 200, json.dumps([[['합침', q]]]), ''   # 여러 줄이면 한 줄로 합쳐 버리는 경우
+    return 200, json.dumps([[[('\n'.join('번역-' + x for x in ls)), q]]]), ''
+_orig_fetch = S.fetch; S.fetch = _fake_fetch
+try:
+    r = S.ko_titles(['a one', 'b two', 'c three', '한국 제목'], 'es')
+    eq('번역: 나눠 다시 물어서 다 받음', r, {'a one': '번역-a one', 'b two': '번역-b two', 'c three': '번역-c three'})
+    eq('번역: 사이트 언어로 물음', {c[0] for c in _calls}, {'es'})
+    eq('번역: 한국어 제목은 안 물음', any('한국' in c[1] for c in _calls), False)
+    n = len(_calls); S.ko_titles(['a one'], 'es')
+    eq('번역: 기억해 둔 건 다시 안 물음', len(_calls), n)
+    eq('번역: 이상한 언어 이름은 auto', S.ko_titles(['zz'], 'x/../y'), {'zz': '번역-zz'})
+finally:
+    S.fetch = _orig_fetch
+
 print('서버 검사: 모두 맞음' if not bad else '서버 검사 실패:\n  ' + '\n  '.join(bad))
 sys.exit(1 if bad else 0)
