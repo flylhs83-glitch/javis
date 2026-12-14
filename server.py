@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '10.8'
+SERVER_VERSION = '10.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -444,6 +444,9 @@ def screen(items, base):
         if sk:
             hidden += 1; kinds[sk] = kinds.get(sk, 0) + 1
             continue
+        m_pl = host.endswith('pornolandia.xxx') and not it.get('pv') and re.match(r'https://(?:www\.)?pornolandia\.xxx/video/(\d+)/', it.get('href') or '')
+        if m_pl:   # 10.9: Pornolandia — 목록에 미리보기가 없지만 영상 파일 주소가 번호로 정해져 있음 (실측 36/36 · Referer 없이 열림)
+            it['pv'] = f'https://videos.pornolandia.xxx/media/videos/flv/{m_pl.group(1)}.mp4'
         if host.endswith('91porny.com') and not it.get('pv') and _P91_PAGE.match(it.get('href') or ''):   # 10.8: 91porny도 목록에 미리보기가 없음 → 화면이 /src로 HLS 주소를 받아 틀음
             it['pv'] = it['href'] + '#pv'
         if host.endswith('tokyomotion.net') and not it.get('pv') and _TM_PAGE.match(it.get('href') or ''):   # 10.7: 목록에 미리보기가 없음 → 서버가 영상 페이지에서 찾아 줌 (/vproxy?tp=)
@@ -2305,6 +2308,7 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
     (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)pornolandia\.xxx$'), [('mp4', re.compile(r'(https://videos\.pornolandia\.xxx/media/videos/[a-z0-9]+/\d+\.mp4)'))]),   # 10.9
     (re.compile(r'(?:^|\.)91porny\.com$'), [('hls', re.compile(r'data-src="(https://[^"]+?/index\.m3u8)"'))]),   # 10.8: 영상 서버가 CORS 허용 · Referer 없이 열림 → 화면이 바로 틀음
     (re.compile(r'(?:^|\.)tokyomotion\.net$'), [('pg', re.compile(r'<source src="(https://www\.tokyomotion\.net/vsrc/(?:hd|sd)/[a-z0-9]+)"'))]),   # 10.7: vsrc → 영상 서버로 넘겨줌 (Referer 필요)
     (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
