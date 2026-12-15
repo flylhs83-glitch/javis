@@ -289,7 +289,7 @@ const FILTER_SUPPORT = {
 };
 // v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
 const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
-const koOnlySite = s => s.lang === 'ko';
+const koOnlySite = s => s.lang === 'ko' || !!s.koRaw;   // v30.2: 사전에 없는 한글 말 → 한글 제목이 많은 큰 사이트(koRaw)에도 한글 그대로
 // v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
 const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
 function locPreview(id) {
@@ -519,7 +519,7 @@ function siteHref(site, query, ja, nomo) {
   const javLike = site.jav || jpU;
   const base = baseOf(site);
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
-  if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
+  if ((site.lang === 'ko' || site.koRaw) && site.search && !query && (lastCmdText || '').trim())
     return site.search.replace('{base}', base).replace('{q}', encodeURIComponent(lastCmdText.trim()));
   if (!query || !site.search) return base + (site.home || '');
   let q = query;

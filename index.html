@@ -1187,18 +1187,18 @@ const SITES = {
     { name: 'Noodle 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },   // v29.7 · 실측 130개 중 한국 122 · 미리보기 93 · 영화 표시 21
   ],
   intlLinks: [
-    { name: 'Pornhub',   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
-    { name: 'XVideos',   mirrors: ['https://www.xvideos.com'],  search: '{base}/?k={q}' },
+    { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
+    { name: 'XVideos', koRaw: true,   mirrors: ['https://www.xvideos.com'],  search: '{base}/?k={q}' },
     { name: 'XHamster',  mirrors: ['https://xhamster.com'],     search: '{base}/search/{q}' },
-    { name: 'XNXX',      mirrors: ['https://www.xnxx.com'],     search: '{base}/search/{q}' },
+    { name: 'XNXX', koRaw: true,      mirrors: ['https://www.xnxx.com'],     search: '{base}/search/{q}' },
     { name: 'Reddit',    mirrors: ['https://www.reddit.com'],   search: '{base}/search/?q={q}', home: '/r/porn' },
     { name: 'Eporner',   mirrors: ['https://www.eporner.com'],  search: '{base}/search/{q}/' },
     { name: 'SpankBang', mirrors: ['https://spankbang.com'],    search: '{base}/s/{q}/' },
     { name: 'MissAV',    lang: 'ja', code: '{base}/{code}',
       mirrors: ['https://missav.ai', 'https://missav.ws', 'https://missav.live', 'https://missav123.com'],
       search: '{base}/search/{q}', jav: true },
-    { name: 'YouPorn',   mirrors: ['https://www.youporn.com'],  search: '{base}/search/?query={q}' },
-    { name: 'RedTube',   mirrors: ['https://www.redtube.com'],  search: '{base}/?search={q}' },
+    { name: 'YouPorn', koRaw: true,   mirrors: ['https://www.youporn.com'],  search: '{base}/search/?query={q}' },
+    { name: 'RedTube', koRaw: true,   mirrors: ['https://www.redtube.com'],  search: '{base}/?search={q}' },
     { name: 'HQPorner',  mirrors: ['https://hqporner.com'],     search: '{base}/?q={q}' },
     { name: 'NudeVista', mirrors: ['https://www.nudevista.com'], search: '{base}/?q={q}' },
     { name: 'PornMD', mirrors: ['https://www.pornmd.com'], search: '{base}/search?query={q}' },
@@ -3453,7 +3453,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '30.1', APP_DATE = '2026-12-14';
+const APP_VERSION = '30.2', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4235,7 +4235,7 @@ const FILTER_SUPPORT = {
 };
 // v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
 const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
-const koOnlySite = s => s.lang === 'ko';
+const koOnlySite = s => s.lang === 'ko' || !!s.koRaw;   // v30.2: 사전에 없는 한글 말 → 한글 제목이 많은 큰 사이트(koRaw)에도 한글 그대로
 // v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
 const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
 function locPreview(id) {
@@ -4465,7 +4465,7 @@ function siteHref(site, query, ja, nomo) {
   const javLike = site.jav || jpU;
   const base = baseOf(site);
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
-  if (site.lang === 'ko' && site.search && !query && (lastCmdText || '').trim())
+  if ((site.lang === 'ko' || site.koRaw) && site.search && !query && (lastCmdText || '').trim())
     return site.search.replace('{base}', base).replace('{q}', encodeURIComponent(lastCmdText.trim()));
   if (!query || !site.search) return base + (site.home || '');
   let q = query;
