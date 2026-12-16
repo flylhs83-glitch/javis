@@ -47,7 +47,7 @@ function paintAllRes() {
 // 🌏🌎🇪🇺 나라를 고르는 지역들 (동남아·라틴·동유럽) — 섹션 · 나라 · 제목으로 나라 구분하는 말
 const MREG = {
   kr: { sec: 'krLinks', icon: '🇰🇷', label: '한국', countries: {
-    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop/i] } },
+    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop|韩国|韓國|韓国/i] } },
   sea: { sec: 'seaLinks', icon: '🌏', label: '동남아', loose: 'ph', countries: {
     th: ['🇹🇭', '태국', /[\u0E00-\u0E7F]|\bthai(?:land)?\b/i],
     ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog|ang|ng|mga|ni|habang|grabe|ganda|pinasok|pinasuk|kwarto|lalake|tol|muna|naman|talaga|tamod|pekpek|burat|kabayo|kantutan|sayo|ako|siya)\b/i],   // v28.5: 타갈로그어 흔한 말도

@@ -1193,6 +1193,7 @@ const SITES = {
     { name: 'HClips 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // 172 / 144 (TXXX 계열이지만 결과 다름)
     { name: 'Xozilla 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xozilla.com'], search: '{base}/search/{q}/' },   // 142 / 142
     { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{dash}' },   // 121 / 117 · v30.6: 띄어 쓰면 엉뚱한 결과(blowjob 60개 중 한국 1) → 줄표로 (60개 중 60)
+    { name: 'HClips 中文 🇰🇷', lang: 'zh', zhPre: '韩国', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // v30.7 사용자 결정 · 중국어로 찾으면 다른 한국 BJ 영상 (실측 '韩国' 31개 전부 한국 · '韩国 内射' 59개 중 24) · 사전에 중국어 없으면 '韩国'만
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
@@ -3461,7 +3462,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '30.6', APP_DATE = '2026-12-14';
+const APP_VERSION = '30.7', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -4490,7 +4491,7 @@ function siteHref(site, query, ja, nomo) {
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
-  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? site.zhPre + ' ' + z : z) : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhT) q = toZhT(q); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
+  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? (z.includes(site.zhPre) ? z : site.zhPre + ' ' + z) : z) : site.zhPre && /[\u4e00-\u9fff]/.test(site.zhPre) ? site.zhPre : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhT) q = toZhT(q); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
   else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
   else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;
@@ -6135,7 +6136,7 @@ function paintAllRes() {
 // 🌏🌎🇪🇺 나라를 고르는 지역들 (동남아·라틴·동유럽) — 섹션 · 나라 · 제목으로 나라 구분하는 말
 const MREG = {
   kr: { sec: 'krLinks', icon: '🇰🇷', label: '한국', countries: {
-    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop/i] } },
+    kr: ['🇰🇷', '한국', /korean|korea|한국|[가-힣]|\bkbj\b|seoul|busan|k-?pop|韩国|韓國|韓国/i] } },
   sea: { sec: 'seaLinks', icon: '🌏', label: '동남아', loose: 'ph', countries: {
     th: ['🇹🇭', '태국', /[\u0E00-\u0E7F]|\bthai(?:land)?\b/i],
     ph: ['🇵🇭', '필리핀', /\b(?:pinay|pinoy|filipina|philippin\w*|kantot|iyot|jakol|chupa|sarap|libog|tagalog|ang|ng|mga|ni|habang|grabe|ganda|pinasok|pinasuk|kwarto|lalake|tol|muna|naman|talaga|tamod|pekpek|burat|kabayo|kantutan|sayo|ako|siya)\b/i],   // v28.5: 타갈로그어 흔한 말도

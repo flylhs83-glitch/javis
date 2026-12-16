@@ -25,6 +25,7 @@ const SITES = {
     { name: 'HClips 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // 172 / 144 (TXXX 계열이지만 결과 다름)
     { name: 'Xozilla 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xozilla.com'], search: '{base}/search/{q}/' },   // 142 / 142
     { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{dash}' },   // 121 / 117 · v30.6: 띄어 쓰면 엉뚱한 결과(blowjob 60개 중 한국 1) → 줄표로 (60개 중 60)
+    { name: 'HClips 中文 🇰🇷', lang: 'zh', zhPre: '韩国', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // v30.7 사용자 결정 · 중국어로 찾으면 다른 한국 BJ 영상 (실측 '韩国' 31개 전부 한국 · '韩国 内射' 59개 중 24) · 사전에 중국어 없으면 '韩国'만
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
