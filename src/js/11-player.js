@@ -183,7 +183,7 @@ function openPvModal(idx) {
   const pipBox = Object.assign(document.createElement('div'), { className: 'pvm-pip' });   // v19.3: 📺 작은 화면 버튼은 더보기 안으로
   const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
-  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren();
+  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren(); try { deadCtl(); } catch {}
       if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
@@ -263,6 +263,9 @@ function openPvModal(idx) {
   // v19.3: 단순하게 — 영상 · 조작 한 줄(±10초·속도·⛶) · 장면 · 이전/찜/다음 · 나머지는 [⋯ 더보기] 안에
   const stFn = () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : [];
   const ctl = vid ? playerControls([vid], pl, stFn) : null;
+  // v30.3: 우리 플레이어가 파일을 못 받아 사이트 플레이어로 바뀌면 ±10·30초·배속·크게는 안 먹음 → 버튼은 두되 흐리게 + 안내 (전엔 눌러도 아무 일 없었음)
+  function deadCtl() { if (!ctl || ctl._dead) return; ctl._dead = true; ctl.querySelectorAll('button').forEach(b => { b.disabled = true; }); ctl.classList.add('dead');
+    ctl.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: '사이트 플레이어로 바뀌어서 이 버튼들은 안 돼요 — 영상 안 플레이어 막대로 옮겨 주세요' })); }
   m._big = vid ? () => toggleBig(pl, vid, stFn, true) : null;   // v20.1: 📱 가로로 돌리면 크게
   m.classList.toggle('stick', pvStick);   // v20.1: 📌 내려도 영상이 위에
   const more = Object.assign(document.createElement('details'), { className: 'pvm-more' });

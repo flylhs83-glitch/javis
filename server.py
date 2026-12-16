@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.4'
+SERVER_VERSION = '11.5'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2390,6 +2390,35 @@ _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) →
 _PRIVATE_HOST = re.compile(r'^(?:localhost|[\d.]+|\[[0-9a-f:.]+\]|.*\.(?:local|lan|home|internal|localdomain))$', re.I)
 
 
+def epo_api(page, html_):
+    """11.5: Eporner 원래 플레이어가 쓰는 /xhr/video 창구 → 720p 이하 중 가장 큰 mp4 (주소는 받은 쪽 IP에 묶여서 서버가 중계)"""
+    h = re.search(r"EP\.video\.player\.hash\s*=\s*'([0-9a-f]{32})'", html_)
+    v = re.search(r"EP\.video\.player\.vid\s*=\s*'([A-Za-z0-9]+)'", html_)
+    if not h or not v:
+        return None
+    def b36(n):
+        a, o = '0123456789abcdefghijklmnopqrstuvwxyz', ''
+        while n:
+            n, r = divmod(n, 36)
+            o = a[r] + o
+        return o or '0'
+    hh = ''.join(b36(int(h.group(1)[i:i + 8], 16)) for i in range(0, 32, 8))
+    api = f'https://www.eporner.com/xhr/video/{v.group(1)}?hash={hh}&domain=www.eporner.com&fallback=false&embed=true&supportedFormats=mp4'
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(api, headers={'User-Agent': UA, 'Referer': page}), timeout=15)
+        d = json.loads(r.read(500_000).decode('utf-8', 'ignore'))
+    except Exception:
+        return None
+    c = {}
+    for k, x in ((d.get('sources') or {}).get('mp4') or {}).items():
+        m = re.match(r'(\d+)p', k)
+        if m and isinstance(x, dict) and str(x.get('src', '')).startswith('https://'):
+            c[int(m.group(1))] = x['src']
+    if not c:
+        return None
+    return c[max([q for q in c if q <= 720] or [min(c)])]
+
+
 def epo_dload_ok(u):
     """6.6: Eporner 다운로드 주소가 영상을 주는지 (로그인 화면으로 넘기면 False) — 1바이트만 받아 봄"""
     try:
@@ -2598,11 +2627,14 @@ def video_src(url):
             cands = {int(q): urljoin(url, p_) for p_, q in rx.findall(html_)}
             if cands:
                 q = max([x for x in cands if x <= 720] or [min(cands)])
-                if not epo_dload_ok(cands[q]):   # 6.6: 로그인해야 받는 영상(긴 영상 등) → 우리 플레이어 말고 원래 플레이어로 (예전엔 0:00에서 멈춰 있었음)
-                    out = {'st': 'no', 'why': 'login'}
-                    break
+                fu = cands[q]
+                if not epo_dload_ok(fu):   # 6.6: 로그인해야 받는 영상(긴 영상 등)
+                    fu = epo_api(url, html_)   # 11.5: Eporner 영상 정보 창구(xhr)의 파일 주소로 다시 (원래 플레이어가 쓰는 길 · 로그인 없이)
+                    if not fu:
+                        out = {'st': 'no', 'why': 'login'}
+                        break
                 # 5.8: 폰 브라우저가 직접 받으면(다른 사이트에서 부름) Eporner가 1분짜리 '여기서만 볼 수 있어요' 영상을 줌 → 서버가 중계
-                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(cands[q], safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
+                out = {'st': 'ok', 'kind': 'mp4', 'src': '/vproxy?u=' + urllib.parse.quote(fu, safe='') + '&r=' + urllib.parse.quote('https://www.eporner.com/', safe='')}
                 th = [[int(t_), u_] for t_, u_ in _EPO_THUMBS.findall(html_)][:40]   # 6.3: 장면 사진 (시간 · 사진) — 영상을 안 받고 바로
                 if th:
                     out['thumbs'] = th

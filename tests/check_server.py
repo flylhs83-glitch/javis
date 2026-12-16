@@ -513,6 +513,23 @@ finally:
 eq('PornoBrasil: XVideos 창 → XVideos 영상 주소로', pb.get('src'), 'X:https://www.xvideos.com/video.oiadlmo9053/_')
 eq('KVS 창 주소는 KVS로 풂', S.via_src('https://example.org/nothing'), {'st': 'no'})
 
+# 11.5: Eporner 긴 영상(다운로드 주소가 로그인 요구) → 영상 정보 창구(xhr)의 mp4로
+_uo = S.urllib.request.urlopen
+class _R:
+    def __init__(s, b): s.b = b
+    def read(s, *a): return s.b
+_seen = []
+def _fake_uo(req, *a, **k):
+    _seen.append(req.full_url); return _R(json.dumps({'available': True, 'sources': {'mp4': {'720p HD': {'src': 'https://vid-x.eporner.com/a-720p.mp4'}, '1080p': {'src': 'https://vid-x.eporner.com/a-1080p.mp4'}, '480p': {'src': 'https://vid-x.eporner.com/a-480p.mp4'}}}}).encode())
+S.urllib.request.urlopen = _fake_uo
+try:
+    ea = S.epo_api('https://www.eporner.com/video-caeK9LxZK3d/x/', "EP.video.player.vid = 'caeK9LxZK3d';\nEP.video.player.hash = 'dfe1e25dde8831dabf40e6898b5d8090';")
+finally:
+    S.urllib.request.urlopen = _uo
+eq('Eporner 창구: 720p 이하 중 가장 큰 것', ea, 'https://vid-x.eporner.com/a-720p.mp4')
+eq('Eporner 창구: hash를 36진수로', S.re.search(r'hash=([a-z0-9]+)', _seen[0]).group(1) if _seen else '', '1q4aqu51pqt61m1h2dlzd12o2weo')
+eq('Eporner 창구: 정보 없으면 None', S.epo_api('u', 'nothing'), None)
+
 # ── 11.1: 🇰🇷 카드 제목 번역 — 줄 수가 안 맞으면 반씩 나눠 다시 · 한국어 제목은 안 물음 · 기억 ──
 _calls = []
 def _fake_fetch(u):
