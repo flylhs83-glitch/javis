@@ -1192,7 +1192,7 @@ const SITES = {
     { name: 'SunPorno 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.sunporno.com'], search: '{base}/s/{q}' },   // 150 / 147
     { name: 'HClips 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // 172 / 144 (TXXX 계열이지만 결과 다름)
     { name: 'Xozilla 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xozilla.com'], search: '{base}/search/{q}/' },   // 142 / 142
-    { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{q}' },   // 121 / 117
+    { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{dash}' },   // 121 / 117 · v30.6: 띄어 쓰면 엉뚱한 결과(blowjob 60개 중 한국 1) → 줄표로 (60개 중 60)
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
@@ -3461,7 +3461,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '30.5', APP_DATE = '2026-12-14';
+const APP_VERSION = '30.6', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -9763,7 +9763,7 @@ function renderCodes() {
   const cur = codesSrc ? 'src:' + codesSrc : codesLab;
   if (!opts.some(o => o[0] === cur)) { codesLab = ''; codesSrc = ''; }
   for (const [v, t] of opts) view.append(Object.assign(document.createElement('option'), { value: v, textContent: t, selected: v === (codesSrc ? 'src:' + codesSrc : codesLab) }));
-  view.addEventListener('change', () => { const v = view.value; if (v.startsWith('src:')) { codesSrc = v.slice(4); codesLab = ''; } else { codesLab = v; codesSrc = ''; } renderCodes(); });
+  view.addEventListener('change', () => { codesShowAll(); const v = view.value; if (v.startsWith('src:')) { codesSrc = v.slice(4); codesLab = ''; } else { codesLab = v; codesSrc = ''; } renderCodes(); });
   const waits = waitCodes.map(w => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab', textContent: (w.found ? '🆕 ' : '⏰ ') + w.code + ' ✕', title: '기다리는 품번 · 누르면 빼기' }); b.addEventListener('click', () => { toggleWait(w.code); renderCodes(); }); return b; });
   const notFound = all.filter(x => x.manual && !x.title && (x.t_try || 0) >= 1).length;
   const purge = notFound ? (() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🗑 제목 못 찾은 ${notFound}개 지우기` });
@@ -9776,8 +9776,8 @@ function renderCodes() {
     if (codesCat && !cc.get(codesCat)) codesCat = '';
     const row = Object.assign(document.createElement('div'), { className: 'cat-row' });
     row.append(...[['', `전체 ${all.length}`], ...[...cc].filter(([, n]) => n).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesCat === k ? ' on' : ''), textContent: t });
-      b.addEventListener('click', () => { codesCat = k; renderCodes(); }); return b; }));
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesCat === k && !codesOnly ? ' on' : ''), textContent: t });
+      b.addEventListener('click', () => { codesShowAll(); codesCat = k; renderCodes(); }); return b; }));
     $('codesTools').append(row); }
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))
@@ -10852,6 +10852,8 @@ function codeNorm(c) {
   if (/^FC2/.test(c)) return 'FC2-PPV-' + c.replace(/\D/g, '');
   return c.replace(/^([A-Z0-9]*[A-Z])-?(\d+)$/, '$1-$2');
 }
+// v30.6: 넣은 것만 보는 중에 위 '전체'·분류 버튼을 누르면 전체로 돌아감 (전에는 버튼만 켜지고 5개만 보였음)
+function codesShowAll() { if (!codesOnly) return; codesOnly = null; const b = $('codesAddRes') && $('codesAddRes').querySelector('button.secondary'); if (b) b.remove(); }
 function codesAddResult(list, before) {
   let box = $('codesAddRes');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'codesAddRes', className: 'codes-res' }); $('codesAddBtn').closest('.row').after(box); }

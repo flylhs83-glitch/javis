@@ -246,7 +246,7 @@ function renderCodes() {
   const cur = codesSrc ? 'src:' + codesSrc : codesLab;
   if (!opts.some(o => o[0] === cur)) { codesLab = ''; codesSrc = ''; }
   for (const [v, t] of opts) view.append(Object.assign(document.createElement('option'), { value: v, textContent: t, selected: v === (codesSrc ? 'src:' + codesSrc : codesLab) }));
-  view.addEventListener('change', () => { const v = view.value; if (v.startsWith('src:')) { codesSrc = v.slice(4); codesLab = ''; } else { codesLab = v; codesSrc = ''; } renderCodes(); });
+  view.addEventListener('change', () => { codesShowAll(); const v = view.value; if (v.startsWith('src:')) { codesSrc = v.slice(4); codesLab = ''; } else { codesLab = v; codesSrc = ''; } renderCodes(); });
   const waits = waitCodes.map(w => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab', textContent: (w.found ? '🆕 ' : '⏰ ') + w.code + ' ✕', title: '기다리는 품번 · 누르면 빼기' }); b.addEventListener('click', () => { toggleWait(w.code); renderCodes(); }); return b; });
   const notFound = all.filter(x => x.manual && !x.title && (x.t_try || 0) >= 1).length;
   const purge = notFound ? (() => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🗑 제목 못 찾은 ${notFound}개 지우기` });
@@ -259,8 +259,8 @@ function renderCodes() {
     if (codesCat && !cc.get(codesCat)) codesCat = '';
     const row = Object.assign(document.createElement('div'), { className: 'cat-row' });
     row.append(...[['', `전체 ${all.length}`], ...[...cc].filter(([, n]) => n).map(([k, n]) => [k, `${k} ${n}`])].map(([k, t]) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesCat === k ? ' on' : ''), textContent: t });
-      b.addEventListener('click', () => { codesCat = k; renderCodes(); }); return b; }));
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'lab' + (codesCat === k && !codesOnly ? ' on' : ''), textContent: t });
+      b.addEventListener('click', () => { codesShowAll(); codesCat = k; renderCodes(); }); return b; }));
     $('codesTools').append(row); }
   const q = ($('codesQ').value || '').trim().toLowerCase();
   let items = all.filter(it => (!q || [it.codes.join(' '), it.title, it.label, it.text, it.memo || '', codeDesc(it)[1]].join(' ').toLowerCase().includes(q))

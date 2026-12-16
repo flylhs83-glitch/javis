@@ -206,6 +206,8 @@ function codeNorm(c) {
   if (/^FC2/.test(c)) return 'FC2-PPV-' + c.replace(/\D/g, '');
   return c.replace(/^([A-Z0-9]*[A-Z])-?(\d+)$/, '$1-$2');
 }
+// v30.6: 넣은 것만 보는 중에 위 '전체'·분류 버튼을 누르면 전체로 돌아감 (전에는 버튼만 켜지고 5개만 보였음)
+function codesShowAll() { if (!codesOnly) return; codesOnly = null; const b = $('codesAddRes') && $('codesAddRes').querySelector('button.secondary'); if (b) b.remove(); }
 function codesAddResult(list, before) {
   let box = $('codesAddRes');
   if (!box) { box = Object.assign(document.createElement('div'), { id: 'codesAddRes', className: 'codes-res' }); $('codesAddBtn').closest('.row').after(box); }

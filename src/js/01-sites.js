@@ -24,7 +24,7 @@ const SITES = {
     { name: 'SunPorno 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.sunporno.com'], search: '{base}/s/{q}' },   // 150 / 147
     { name: 'HClips 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // 172 / 144 (TXXX 계열이지만 결과 다름)
     { name: 'Xozilla 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xozilla.com'], search: '{base}/search/{q}/' },   // 142 / 142
-    { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{q}' },   // 121 / 117
+    { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{dash}' },   // 121 / 117 · v30.6: 띄어 쓰면 엉뚱한 결과(blowjob 60개 중 한국 1) → 줄표로 (60개 중 60)
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
