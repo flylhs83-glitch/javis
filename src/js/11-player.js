@@ -627,7 +627,7 @@ function renderPreview0() {
     else box.replaceChildren();
     pvSig = ''; return; }
   const { cards: allCards0, nSites, hidden, hidBy = {}, notJp, codeMiss } = previewData();
-  const hidWhy = () => [hidBy.sample ? `맛보기 ${hidBy.sample}` : '', hidBy.dur ? `⏱ 길이 ${hidBy.dur}` : '', hidBy.mark ? `🔓 표시 없음 ${hidBy.mark}` : '', hidBy.fc2 ? `FC2 아님 ${hidBy.fc2}` : '', hidBy.minus ? `➖ 뺀 말 ${hidBy.minus}` : ''].filter(Boolean).join(' · ');   // v25.2
+  const hidWhy = () => [hidBy.sample ? `맛보기 ${hidBy.sample}` : '', hidBy.dur ? `⏱ 길이 ${hidBy.dur}` : '', hidBy.mark ? `🔓 표시 없음 ${hidBy.mark}` : '', hidBy.fc2 ? `FC2 아님 ${hidBy.fc2}` : '', hidBy.minus ? `➖ 뺀 말 ${hidBy.minus}` : '', hidBy.film ? `🎬 영화 ${hidBy.film}` : ''].filter(Boolean).join(' · ');   // v25.2
   // v19.6: ▶ 내 플레이어만 — 우리 플레이어로 바로 트는 영상만 (같은 영상이 다른 사이트에도 있으면 그쪽 주소로 바꿔서 살림)
   const ownN = allCards0.filter(c => ownPlayable(c.href) || (c.alts || []).some(a => ownPlayable(a.href))).length;
   const allCards = !pvOwnOnly ? allCards0 : allCards0.map(c => {

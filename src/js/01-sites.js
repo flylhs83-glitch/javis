@@ -18,7 +18,7 @@ const SITES = {
     { name: 'XNXX 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xnxx.com'], search: '{base}/search/{q}' },   // 실측 64/140
     { name: 'TXXX 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://txxx.com'], search: '{base}/search/?s={q}' },   // v29.7 · 실측(korean+영어 6가지): 고유 326개 중 한국 표시 282 · 미리보기 282 · 영화 표시 14
     { name: 'Porn300 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.porn300.com'], search: '{base}/search?q={q}' },   // v29.7 · 실측 131개 중 한국 123 · 미리보기 123 (서버 11.0) · 영화 표시 4
-    { name: 'Noodle 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },   // v29.7 · 실측 130개 중 한국 122 · 미리보기 93 · 영화 표시 21
+    { name: 'Noodle 🇰🇷', lang: 'pre', pre: 'korean', noFilm: true, mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },   // v29.7 · 실측 130개 중 한국 122 · 미리보기 93 · 영화 표시 21 · v30.4 사용자 결정: 이 사이트에만 한국 성인영화(가림 연기) 거름
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },

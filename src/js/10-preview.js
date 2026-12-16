@@ -277,11 +277,13 @@ function actressHits(cards) {
   return hit.sort((a, b) => b[1] - a[1]).slice(0, 8);
 }
 
+// v30.4: 사용자 결정 — Noodle 🇰🇷(noFilm)에만 한국 성인영화(가리고 연기하는 영화) 거름 · 실측 169개 중 26개 모두 영화였음
+const FILM_RE = /korean erotic|erotic (?:film|movie|drama)|\bkorea(?:n)? (?:hot )?movies?\b|full movie|\((?:19|20)\d\d\)|,\s*(?:19|20)\d\d\b|sex scenes?\b|bed scenes?|celebrity sex|\brate r\b/i;
 let _jpAct = null;   // v28.5: 일본 배우 이름 (한 번만 만듦)
 function previewData() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   let hidden = 0, notJp = 0;
-  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0, minus: 0 };   // v25.2: 숨김 이유별 개수
+  const hidBy = { sample: 0, dur: 0, mark: 0, fc2: 0, minus: 0, film: 0 };   // v25.2: 숨김 이유별 개수
   const mre = minusRe();   // v25.5: ➖ 빼고 찾기
   const keep = it => { const s = pvMin > 0 && isSample(it), d = !s && !durOk(it), m = !s && !d && !!mre && mre.test((it.orig || '') + ' ' + it.title); if (s) hidBy.sample++; if (d) hidBy.dur++; if (m) hidBy.minus++; if (s || d || m) hidden++; return !(s || d || m); };
   // 🇯🇵 일본만: 큰 튜브 사이트(XVideos 🇯🇵 등)는 일본어로 검색해도 일본과 무관한 영상이 섞임 → 제목이 일본 작품으로 보이는 것만
@@ -321,7 +323,7 @@ function previewData() {
     : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s)))
-      .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep)])
+      .map(s => [s, srcItems(siteHref(s, query, ja, nomo)).filter(keep).filter(it => !(s.noFilm && FILM_RE.test(it.orig || it.title)) || (hidBy.film++, hidden++, false))])
       .filter(x => x[1].length)
       .map((x, i) => [x, siteQuality(x[0].name) + siteWatchW(x[0].name), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0])
       .concat(dropSources().map(([label, name, u]) => [{ name, label, alt: true }, srcItems(u).filter(keep)]).filter(x => x[1].length));   // v25.2: 잘 나오던 사이트부터 번갈아 · v25.7: 넓혀 찾은 결과는 뒤에
