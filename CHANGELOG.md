@@ -1,5 +1,9 @@
 # 변경 기록
 
+## 30.5
+- 🇰🇷 한국 칸에 5곳 추가 (사용자 결정 · korean + 영어로 찾음): Analdin · SunPorno · HClips · Xozilla · DrTuber
+  - 실측(korean creampie·amateur·wife): 한국 표시 180·150·172·142·121개 · 그중 지금 🇰🇷 칸과 안 겹치는 것 180·147·144·142·117개 · 모두 미리보기 됨
+
 ## 30.4
 - Noodle 🇰🇷에만 한국 성인영화(가리고 연기하는 영화) 거름 — 사용자 결정 · 일반 Noodlemagazine은 그대로
   - 제목에 korean erotic·erotic film/movie/drama·korean movie·full movie·(연도)·sex scene·bed scene·rate r 이 있으면 숨김 (실측 169개 중 26개 · 모두 영화)

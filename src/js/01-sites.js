@@ -19,6 +19,12 @@ const SITES = {
     { name: 'TXXX 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://txxx.com'], search: '{base}/search/?s={q}' },   // v29.7 · 실측(korean+영어 6가지): 고유 326개 중 한국 표시 282 · 미리보기 282 · 영화 표시 14
     { name: 'Porn300 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.porn300.com'], search: '{base}/search?q={q}' },   // v29.7 · 실측 131개 중 한국 123 · 미리보기 123 (서버 11.0) · 영화 표시 4
     { name: 'Noodle 🇰🇷', lang: 'pre', pre: 'korean', noFilm: true, mirrors: ['https://noodlemagazine.com'], search: '{base}/video/{q}' },   // v29.7 · 실측 130개 중 한국 122 · 미리보기 93 · 영화 표시 21 · v30.4 사용자 결정: 이 사이트에만 한국 성인영화(가림 연기) 거름
+    // v30.5 사용자 결정 · 실측(korean creampie·amateur·wife): 한국 표시 / 지금 🇰🇷 칸과 안 겹치는 것 · 모두 미리보기 됨
+    { name: 'Analdin 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.analdin.com'], search: '{base}/search/{dash}/' },   // 180 / 180
+    { name: 'SunPorno 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.sunporno.com'], search: '{base}/s/{q}' },   // 150 / 147
+    { name: 'HClips 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://hclips.com'], search: '{base}/search/{q}/' },   // 172 / 144 (TXXX 계열이지만 결과 다름)
+    { name: 'Xozilla 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.xozilla.com'], search: '{base}/search/{q}/' },   // 142 / 142
+    { name: 'DrTuber 🇰🇷', lang: 'pre', pre: 'korean', mirrors: ['https://www.drtuber.com'], search: '{base}/search/videos/{q}' },   // 121 / 117
   ],
   intlLinks: [
     { name: 'Pornhub', koRaw: true,   mirrors: ['https://www.pornhub.com'],  search: '{base}/video/search?search={q}' },
