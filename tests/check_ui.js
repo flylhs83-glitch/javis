@@ -404,6 +404,7 @@ function wav(sec = 60, rate = 8000) {   // 1분 · 앞 40초 소리 · 뒤 20초
       $('keyword').value = 'creampie Sweetbunnyy'; convert(); const b = h('Eporner 한글 🇰🇷');
       $('keyword').value = 'creampi milf'; convert(); const btn = [...document.querySelectorAll('.en-typo button')].find(x => x.textContent === 'creampi → creampie'); if (btn) btn.click(); const c = $('keyword').value;
       $('keyword').value = k; convert(); return a.includes('/search/질싸 하은이/') && a2.endsWith('?k=creampie') && b.includes('/search/질싸 Sweetbunnyy/') && c === 'creampie milf'; }));
+    check('재생 실패 때 📄 진단 저장 버튼', await p.evaluate(() => { const w = playDiagBtn({ href: 'https://www.tubeorigin.com/x', site: 'TubeOrigin' }); return w.querySelector('button').textContent === '📄 진단 저장'; }));
     check('🩺 진단 저장 줄 (안 되는 사이트 먼저)', await p.evaluate(() => { const r = diagRow(['SpankBang']); const o = r.querySelector('select option'); return o.value === 'SpankBang' && o.textContent.startsWith('⚠') && !!r.querySelector('button'); }));
     check('제목 번역 언어 고르기', await p.evaluate(() => [koTLang({ title: '人妻 中出し', site: 'x' }), koTLang({ title: '内射重庆妹', site: 'x' }), koTLang({ title: 'Кончил внутрь', site: 'x' }), koTLang({ title: 'Vợ dâm', site: 'x' }), koTLang({ title: 'Una mamada', site: 'Serviporno 🇪🇸' }), koTLang({ title: 'Hot milf', site: 'XVideos' })].join()) === 'ja,zh,ru,vi,es,auto');
     check('한국어 제목은 번역 안 함', await p.evaluate(() => !koTWant({ title: '한국 제목', site: 'x' })));

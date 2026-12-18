@@ -55,6 +55,22 @@ async function captureScenes(v, shots) {
   if (h) h.destroy();
   tv.removeAttribute('src'); try { tv.load(); } catch {} tv.remove();
 }
+// v31.3: 재생이 안 될 때 📄 진단 저장 — 폰 서버가 받은 영상 페이지 + 영상 파일 찾기 결과를 다운로드/jarvis-diag에 (채팅에 첨부하면 고칠 수 있음)
+function playDiagBtn(c) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '📄 진단 저장' });
+  const out = Object.assign(document.createElement('div'), { className: 'hint' });
+  b.addEventListener('click', async () => {
+    if (verLt(srvVer, '11.8')) { out.textContent = '서버가 옛날 버전이에요 — [서버 업데이트]를 먼저 눌러 주세요 (11.8 필요)'; return; }
+    b.disabled = true; out.textContent = '받는 중…';
+    try { const r = await (await fetch('/diag?p=1&u=' + encodeURIComponent(c.href) + '&n=' + encodeURIComponent(c.site || ''))).json();
+      if (!r.ok) out.textContent = '저장 못 했어요';
+      else { const cp = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '📋 요약 복사' });
+        cp.addEventListener('click', () => { const t = JSON.stringify(r.sum); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { cp.textContent = '✅ 복사됨 — 채팅에 붙여넣기'; }, () => prompt('복사해서 채팅에 붙여넣기', t)); });
+        out.replaceChildren(`✅ 저장: 다운로드/jarvis-diag/${r.name} — 채팅에서 ＋(첨부)로 보내 주세요 · 첨부가 안 되면 `, cp); } }
+    catch (e) { out.textContent = '저장 못 했어요 (서버 연결)'; }
+    b.disabled = false; });
+  const w = document.createElement('span'); w.append(b, out); return w;
+}
 function makeOwnVideo(c, fallback, multi = false) {   // multi: 🔲 4분할처럼 여러 개를 같이 틀 때 (v19.2)
   const v = Object.assign(document.createElement('video'), { controls: true, playsInline: true, autoplay: true, preload: 'auto', className: 'own-video' });
   v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nofullscreen');   // v19.3: 전체 화면은 우리 ⛶ (속도·이동 버튼이 같이 보이게) v.referrerPolicy = 'no-referrer';
@@ -188,7 +204,7 @@ function openPvModal(idx) {
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));
-        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' + (why ? ` · 이유: ${why}` : '') }), again); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' + (why ? ` · 이유: ${why}` : '') }), again, ' ', playDiagBtn(c)); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';

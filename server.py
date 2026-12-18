@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.7'
+SERVER_VERSION = '11.8'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -765,7 +765,7 @@ def diag_dir():
     return d
 
 
-def diag_save(url, site=''):
+def diag_save(url, site='', play=False):
     host = (urllib.parse.urlsplit(url).hostname or '').lower()
     err = ''
     try:
@@ -773,11 +773,17 @@ def diag_save(url, site=''):
     except Exception as e:
         code, html_, final, err = 0, '', '', str(e)[:200]
     try:
-        r = judge(url)
+        r = {} if play else judge(url)
         res = {k: r.get(k) for k in ('st', 'why', 'code', 'n') if k in r}
         res['items'] = len(r.get('items') or [])
     except Exception as e:
         res = {'st': 'err', 'why': str(e)[:100]}
+    if play:   # 11.8: 재생이 안 되는 영상 페이지 — 영상 파일 찾기 결과도 같이
+        try:
+            v = video_src(url)
+            res = {'play': {k: (str(v.get(k))[:300] if k == 'src' else v.get(k)) for k in ('st', 'why', 'kind', 'src') if k in v}}
+        except Exception as e:
+            res = {'play': {'st': 'err', 'why': str(e)[:100]}}
     slim = re.sub(r'<style\b[^>]*>.*?</style>', '', html_ or '', flags=re.S | re.I)
     slim = re.sub(r'<svg\b[^>]*>.*?</svg>', '<svg/>', slim, flags=re.S | re.I)
     slim = re.sub(r'data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]{200,}', 'data:,', slim)[:DIAG_MAX]
@@ -2955,7 +2961,7 @@ class Handler(SimpleHTTPRequestHandler):
             u = (qs.get('u') or [''])[0]
             if not self.host_ok_local() or not host_ok(u):
                 return self.send_error(403)
-            return self.send_bytes('application/json', json.dumps(diag_save(u, (qs.get('n') or [''])[0]), ensure_ascii=False).encode())
+            return self.send_bytes('application/json', json.dumps(diag_save(u, (qs.get('n') or [''])[0], (qs.get('p') or [''])[0] == '1'), ensure_ascii=False).encode())
         if p.path == '/find':   # 🔁 바뀐 주소 찾기 (사이트 목록에 있는 주소만)
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}
