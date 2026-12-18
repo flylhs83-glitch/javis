@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.5'
+SERVER_VERSION = '11.6'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2570,6 +2570,15 @@ def via_src(fr):
     m = re.match(r'https://www\.xvideos\.com/embedframe/([a-z0-9]+)', fr)
     if m:
         return video_src(f'https://www.xvideos.com/video.{m.group(1)}/_')
+    m = re.match(r'https://flashservice\.xvideos\.com/embedframe/(\d+)', fr)   # 11.6: 옛 숫자 번호
+    if m:
+        return video_src(f'https://www.xvideos.com/video{m.group(1)}/_')
+    m = re.match(r'https://www\.eporner\.com/embed/([A-Za-z0-9]+)', fr)   # 11.6
+    if m:
+        return video_src(f'https://www.eporner.com/video-{m.group(1)}/')
+    m = re.match(r'https://www\.youporn\.com/embed/(\d+)', fr)   # 11.6
+    if m:
+        return video_src(f'https://www.youporn.com/watch/{m.group(1)}/')
     if re.match(r'https://(?:www\.)?[a-z0-9.-]+/embed/\d+/?$', fr):
         try:
             return kvs_src(fr)
@@ -2579,6 +2588,22 @@ def via_src(fr):
 
 
 def video_src(url):
+    out = _video_src(url)
+    # 11.6: KoreanPornMovie — 자체 파일이 없는 글은 다른 사이트 영상 창(YouPorn·XVideos)을 넣어 둠 → 그 창의 영상으로
+    if out.get('st') != 'ok' and re.match(r'https://(?:www\.)?koreanpornmovie\.com/', url):
+        try:
+            code, html_, _ = fetch(url)
+            m = code == 200 and re.search(r'<iframe[^>]+src="(https://(?:www\.youporn\.com/embed/\d+|(?:www|flashservice)\.xvideos\.com/embedframe/[a-z0-9]+|www\.eporner\.com/embed/[A-Za-z0-9]+)[^"]*)"', H.unescape(html_))
+            if m:
+                o2 = via_src(m.group(1))
+                if o2.get('st') == 'ok':
+                    return o2
+        except Exception:
+            pass
+    return out
+
+
+def _video_src(url):
     host = (urlsplit(url).hostname or '').lower()
     f2 = re.fullmatch(r'https://adult\.contents\.fc2\.com/article/(\d{5,8})/?', url.split('?')[0])
     if f2:   # 9.3: FC2 — 공식 샘플 영상 (품번 정보와 같은 거르기를 거친 것만)

@@ -3462,7 +3462,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '30.9', APP_DATE = '2026-12-14';
+const APP_VERSION = '31.0', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -7847,8 +7847,8 @@ function openPvModal(idx) {
   const pipBox = Object.assign(document.createElement('div'), { className: 'pvm-pip' });   // v19.3: 📺 작은 화면 버튼은 더보기 안으로
   const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
-  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren(); try { deadCtl(); } catch {}
-      if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
+  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren();
+      if (emb) { try { deadCtl(); } catch {} f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));

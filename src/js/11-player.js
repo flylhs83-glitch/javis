@@ -183,8 +183,8 @@ function openPvModal(idx) {
   const pipBox = Object.assign(document.createElement('div'), { className: 'pvm-pip' });   // v19.3: 📺 작은 화면 버튼은 더보기 안으로
   const timeRow = Object.assign(document.createElement('div'), { className: 'pvm-time' });   // v17.3: ⏱ 지금 몇 분 · 몇 % 봤는지
   const embTime = () => { timeRow.replaceChildren(`⏱ 전체 ${c.dur || '?'} · 이 사이트 플레이어는 지금 몇 분인지 알려주지 않아요 (플레이어 안 진행 막대로 보세요)`); };
-  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren(); try { deadCtl(); } catch {}
-      if (emb) { f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
+  if (own) { vid = makeOwnVideo(c, why => { vid = null; ownVideo = null; sndRow.replaceChildren();
+      if (emb) { try { deadCtl(); } catch {} f.src = emb; pl.replaceChildren(f); renderScenes(); embTime(); }
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));
