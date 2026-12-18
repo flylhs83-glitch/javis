@@ -281,9 +281,97 @@ function renderGloss() {
       out.push(row);
     }
   }
+  if (q) {   // v27.1: 해설이 없는 사전 단어도 찾아 줌 (같은 뜻 말 해설 · 외국어 뜻)
+    const shown = new Set(GLOSSARY.flatMap(([, l]) => l.map(x => x[0]))), fd = fullDict(), more = [];
+    for (const w of Object.keys(BASE_DICT)) {
+      if (shown.has(w) || !fd[w]) continue;
+      const en = asArr(fd[w]);
+      if (!(w.toLowerCase().includes(q) || en.some(e => String(e).toLowerCase().includes(q)) || (JA_DICT[w] || '').includes(q))) continue;
+      more.push(w); if (more.length >= 60) break;
+    }
+    if (more.length) {
+      out.push(Object.assign(document.createElement('div'), { className: 'gloss-cat', textContent: '📖 사전 단어 (외국어 뜻)' }));
+      for (const w of more) {
+        const [d, via] = wordGloss(w);
+        const row = Object.assign(document.createElement('div'), { className: 'gloss-item' });
+        row.append(Object.assign(document.createElement('b'), { textContent: w }));
+        row.append(Object.assign(document.createElement('span'), { className: 'fx', textContent: [asArr(fd[w]).slice(0, 3).join(', '), JA_DICT[w]].filter(Boolean).join(' · ') }));
+        const add = Object.assign(document.createElement('button'), { type: 'button', className: 'add', textContent: '＋', title: `'${w}' 검색어에 넣기` });
+        add.addEventListener('click', () => { toggleWord(w); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+        row.append(add);
+        if (d) row.append(Object.assign(document.createElement('span'), { className: 'd', textContent: d + (via ? ` (‘${via}’ 항목)` : '') }));
+        out.push(row);
+      }
+    }
+  }
   if (!out.length) out.push(Object.assign(document.createElement('p'), { className: 'hint', textContent: '찾는 용어가 없어요.' }));
   $('glossList').replaceChildren(...out);
 }
 $('glossBox').addEventListener('toggle', () => { if ($('glossBox').open && !$('glossList').childElementCount) renderGloss(); });
 $('glossQ').addEventListener('input', renderGloss);
 
+
+// v27.1: ❓ 단어 뜻 — 단어 패널에서 바로 뜻 보기 (해설집 237개 + 같은 뜻 말·같은 영어 말의 해설 + 외국어 뜻)
+const GLOSS_MAP = new Map(), GLOSS_EN = new Map();
+for (const [cat, items] of GLOSSARY) for (const [t, f, d] of items) {
+  GLOSS_MAP.set(t, [f, d, cat]);
+  for (const x of String(f || '').split('·')) { const e = x.trim().toLowerCase(); if (/^[a-z][a-z0-9 '\-]+$/.test(e) && !GLOSS_EN.has(e)) GLOSS_EN.set(e, t); }
+}
+function wordGloss(w) {   // [해설, 어디서 가져왔나(같은 말 이름) 또는 '']
+  if (GLOSS_MAP.has(w)) return [GLOSS_MAP.get(w)[1], ''];
+  for (const o of synOf(w) || []) if (GLOSS_MAP.has(o)) return [GLOSS_MAP.get(o)[1], o];
+  for (const e of asArr(fullDict()[w] || [])) { const t = GLOSS_EN.get(String(e).toLowerCase()); if (t && t !== w) return [GLOSS_MAP.get(t)[1], t]; }
+  return ['', ''];
+}
+let meanMode = false, _wiWord = '';
+function showWordInfo(w) {
+  _wiWord = w;
+  const box = $('wordInfo'), [d, via] = wordGloss(w), en = asArr(fullDict()[w] || []).slice(0, 4);
+  const row = (k, v) => { const p = Object.assign(document.createElement('div'), { className: 'wi-row' }); p.append(Object.assign(document.createElement('span'), { className: 'k', textContent: k }), v); return p; };
+  const out = [Object.assign(document.createElement('b'), { className: 'wi-w', textContent: w })];
+  out.push(Object.assign(document.createElement('p'), { className: 'wi-d' + (d ? '' : ' none'),
+    textContent: d ? d + (via ? ` (‘${via}’ 항목)` : '') : '아직 한국어 해설은 없어요. 아래 외국어 뜻을 참고하세요.' }));
+  if (en.length) out.push(row('영어', en.join(' · ')));
+  if (JA_DICT[w]) out.push(row('일본어', JA_DICT[w]));
+  if (ZH_DICT[w]) out.push(row('중국어', ZH_DICT[w]));
+  const syn = (synOf(w) || []).filter(o => o !== w);
+  if (syn.length) out.push(row('같은 말', syn.slice(0, 8).join(', ')));
+  const on = kwTokens().includes(w);
+  const bar = Object.assign(document.createElement('div'), { className: 'wi-bar' });
+  const add = Object.assign(document.createElement('button'), { type: 'button', className: 'wi-add', textContent: on ? '− 검색어에서 빼기' : '＋ 검색어에 넣기' });
+  add.addEventListener('click', () => { toggleWord(w); hideWordInfo(); });
+  const more = Object.assign(document.createElement('button'), { type: 'button', textContent: '📚 사전에서 보기' });
+  more.addEventListener('click', () => openGloss(via || w));
+  const x = Object.assign(document.createElement('button'), { type: 'button', textContent: '닫기' });
+  x.addEventListener('click', hideWordInfo);
+  bar.append(add, more, x); out.push(bar);
+  box.replaceChildren(...out); box.hidden = false;
+}
+function hideWordInfo() { $('wordInfo').hidden = true; _wiWord = ''; }
+function openGloss(q = '') {   // 📚 용어 백과사전 열고 그 말로 찾기
+  hideWordInfo(); if (typeof closeSheet === 'function') closeSheet(false);
+  const b = $('glossBox'); b.open = true; $('glossQ').value = q; renderGloss();
+  setTimeout(() => b.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+const wordOf = b => b && b.classList.contains('word') && !b.matches('.more-btn,.basic-toggle,.syn-toggle,.combo') ? (b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent.trim() : '') : '';
+$('meanBtn').addEventListener('click', () => {
+  meanMode = !meanMode; $('meanBtn').classList.toggle('on', meanMode); $('wordPanel').classList.toggle('mean-mode', meanMode);
+  if (!meanMode) hideWordInfo();
+  $('catHint').textContent = meanMode ? '❓ 뜻 보기 중 · 단어를 누르면 뜻이 나와요 (다시 ❓ 누르면 고르기로).' : '';
+});
+$('catWords').addEventListener('click', e => {   // 뜻 보기 중엔 단어를 눌러도 넣지 않고 뜻만
+  if (!meanMode || e.target.closest('.syn-n')) return;
+  const w = wordOf(e.target.closest('button')); if (!w) return;
+  e.stopPropagation(); e.preventDefault(); showWordInfo(w);
+}, true);
+{ // 꾹 누르기(0.5초) = 뜻 보기 (언제든)
+  let tm = 0, skip = false;
+  $('catWords').addEventListener('pointerdown', e => { const w = wordOf(e.target.closest('button')); if (!w) return; tm = setTimeout(() => { skip = true; showWordInfo(w); }, 500); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('catWords').addEventListener(ev, () => clearTimeout(tm), true);
+  $('catWords').addEventListener('scroll', () => clearTimeout(tm), true);
+  $('wordPanel').addEventListener('scroll', () => clearTimeout(tm));
+  $('catWords').addEventListener('click', e => { if (skip) { skip = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  $('catWords').addEventListener('contextmenu', e => { if (e.target.closest('button.word')) e.preventDefault(); });
+}
+$('glossOpenBtn').addEventListener('click', () => openGloss(''));
+for (const id of ['sheetDone', 'sheetDim']) $(id).addEventListener('click', hideWordInfo);

@@ -17,3 +17,13 @@ catch (e) {
   console.log('스크립트 문법 오류' + where + ': ' + e.message); process.exit(1);
 }
 console.log('스크립트 문법: 이상 없음');
+// v19.8: 같은 이름의 함수가 두 조각에 있으면 나중 것이 앞의 것을 조용히 덮음 (18.9에 '즐겨찾기 새 영상'이 이렇게 사라졌음)
+{ const seen = new Map(), dup = [];
+  for (const n of fs.readFileSync(path.join(ROOT, 'src', 'order.txt'), 'utf8').split('\n').filter(x => x.endsWith('.js'))) {
+    fs.readFileSync(path.join(ROOT, 'src', n), 'utf8').split('\n').forEach((l, i) => {
+      const m = /^(?:async\s+)?function\s+([\w$]+)\s*\(/.exec(l); if (!m) return;
+      if (seen.has(m[1])) dup.push(`${m[1]} (${seen.get(m[1])} · src/${n}:${i + 1})`); else seen.set(m[1], `src/${n}:${i + 1}`);
+    });
+  }
+  if (dup.length) { console.log('같은 이름 함수 (나중 것이 앞의 것을 덮음): ' + dup.join(', ')); process.exit(1); }
+  console.log(`같은 이름 함수: 없음 (${seen.size}개)`); }

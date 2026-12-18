@@ -2,10 +2,10 @@
 $('clrGo').addEventListener('click', () => {
   const what = [$('clrHist').checked && '최근 검색어', $('clrSeen').checked && '본 영상', $('clrBad').checked && '뒤로 보낸 사이트', $('clrTaste').checked && '취향 학습'].filter(Boolean);
   if (!what.length || !confirm(what.join(' · ') + ' 을(를) 지울까요?')) return;
-  if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); }
+  if ($('clrHist').checked) { histList = []; store.set('ms.histList', []); unkLog = {}; store.set('ms.unkLog', {}); renderUnkLog(); }   // v25.2: 자주 빠진 말도 검색어라 같이
   if ($('clrSeen').checked) { seenMap = {}; store.set('ms.seen', {}); recentWatch = []; store.set('ms.recentWatch', []); watchPct = {}; store.set('ms.pct', {}); watchPos = {}; store.set('ms.pos', {}); renderRecent(); }
-  if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); }
-  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); updateTasteInfo(); }
+  if ($('clrBad').checked) { badSites = {}; store.set('ms.badSites', {}); siteRec = {}; store.set('ms.siteRec', {}); }   // v25.2: 사이트 품질 순서도
+  if ($('clrTaste').checked) { taste = { sites: {}, words: {}, n: 0 }; store.set('ms.taste', taste); watchW = {}; store.set('ms.watchW', {}); watchSite = {}; store.set('ms.watchSite', {}); pvRate = {}; store.set('ms.vrate', {}); updateTasteInfo(); }
   pvSig = ''; renderPreview(); renderPanel();
 });
 const pinHash = v => { let h = 2166136261; for (const ch of 'jv|' + v) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
@@ -218,7 +218,7 @@ renderUserDict();
 renderMirrorUI();
 renderChips();
 render();
-updateNavFav(); updateNavActive();
+updateNavFav(); requestAnimationFrame(updateNavActive);   // v24.1: 첫 화면 그린 뒤에 (처음 레이아웃 계산을 앞당기지 않게)
 renderTabs();
 renderPanel();
 renderRelated();
