@@ -6,3 +6,4 @@ tools/*.png
 codes.json
 codes.json.tmp
 backups/
+diag/

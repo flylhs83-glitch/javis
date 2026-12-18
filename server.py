@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.6'
+SERVER_VERSION = '11.7'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -752,6 +752,49 @@ def backup_dir():
     d = os.path.join(SHARED, 'Download', 'jarvis-backup') if os.path.isdir(os.path.join(SHARED, 'Download')) else os.path.join(ROOT, 'backups')
     os.makedirs(d, exist_ok=True)
     return d
+
+
+# 11.7: 🩺 진단 저장 — 폰에서 정상으로 받은 검색 화면을 '다운로드/jarvis-diag'에 파일로 (채팅에 첨부해서 고칠 때 씀 · 차단 우회 없음)
+DIAG_KEEP = 20
+DIAG_MAX = 1_500_000
+
+
+def diag_dir():
+    d = os.path.join(SHARED, 'Download', 'jarvis-diag') if os.path.isdir(os.path.join(SHARED, 'Download')) else os.path.join(ROOT, 'diag')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def diag_save(url, site=''):
+    host = (urllib.parse.urlsplit(url).hostname or '').lower()
+    err = ''
+    try:
+        code, html_, final = fetch(url)
+    except Exception as e:
+        code, html_, final, err = 0, '', '', str(e)[:200]
+    try:
+        r = judge(url)
+        res = {k: r.get(k) for k in ('st', 'why', 'code', 'n') if k in r}
+        res['items'] = len(r.get('items') or [])
+    except Exception as e:
+        res = {'st': 'err', 'why': str(e)[:100]}
+    slim = re.sub(r'<style\b[^>]*>.*?</style>', '', html_ or '', flags=re.S | re.I)
+    slim = re.sub(r'<svg\b[^>]*>.*?</svg>', '<svg/>', slim, flags=re.S | re.I)
+    slim = re.sub(r'data:[a-z/+.-]+;base64,[A-Za-z0-9+/=]{200,}', 'data:,', slim)[:DIAG_MAX]
+    tm = re.search(r'<title[^>]*>([^<]{0,120})', html_ or '', re.I)
+    info = {'jarvis_diag': 1, 'server': SERVER_VERSION, 'site': site[:60], 'url': url, 'final': str(final or '')[:300], 'code': code,
+            'len': len(html_ or ''), 'title': (tm.group(1).strip() if tm else ''), 'check': res, 'err': err, 't': time.strftime('%Y-%m-%d %H:%M:%S')}
+    name = 'jarvis-diag-' + re.sub(r'[^a-z0-9.-]', '', host)[:50] + time.strftime('-%Y%m%d-%H%M%S') + '.html'
+    d = diag_dir()
+    with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+        f.write('<!-- ' + json.dumps(info, ensure_ascii=False).replace('--', '- -') + ' -->\n' + slim)
+    old = sorted((x for x in os.listdir(d) if x.startswith('jarvis-diag-')), reverse=True)
+    for x in old[DIAG_KEEP:]:
+        try:
+            os.remove(os.path.join(d, x))
+        except Exception:
+            pass
+    return {'ok': 1, 'name': name, 'dir': d, 'size': os.path.getsize(os.path.join(d, name)), 'sum': info}
 
 
 def backup_list():
@@ -2907,6 +2950,12 @@ class Handler(SimpleHTTPRequestHandler):
         if p.path == '/info':
             sync_files()
             return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
+        if p.path == '/diag':   # 11.7: 🩺 진단 저장 (사이트 목록에 있는 주소만)
+            qs = urllib.parse.parse_qs(p.query)
+            u = (qs.get('u') or [''])[0]
+            if not self.host_ok_local() or not host_ok(u):
+                return self.send_error(403)
+            return self.send_bytes('application/json', json.dumps(diag_save(u, (qs.get('n') or [''])[0]), ensure_ascii=False).encode())
         if p.path == '/find':   # 🔁 바뀐 주소 찾기 (사이트 목록에 있는 주소만)
             u = (urllib.parse.parse_qs(p.query).get('u') or [''])[0]
             res = find_mirror(u) if host_ok(u) else {'ok': [], 'cf': [], 'moved': '', 'why': 'host-not-allowed'}

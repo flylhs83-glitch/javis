@@ -3462,7 +3462,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '31.0', APP_DATE = '2026-12-14';
+const APP_VERSION = '31.1', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -6259,6 +6259,29 @@ async function repairBroken() {
   }
   repairRun = false; renderHealth(); render();
 }
+// v31.1: 🩺 진단 저장 — 폰 서버가 그 사이트 검색 화면을 '다운로드/jarvis-diag'에 파일로 저장 (서버 11.7) → 채팅에 ＋로 첨부하면 화면 구조를 보고 고칠 수 있음
+let diagLast = null;
+function diagRow(bad) {
+  const row = Object.assign(document.createElement('div'), { className: 'hint diag-row' });
+  const names = [...new Set([...bad, ...ALL_SITES.filter(s => s.search && !s.linkOnly).map(s => s.name)])];
+  const sel = document.createElement('select');
+  for (const n of names) sel.append(Object.assign(document.createElement('option'), { value: n, textContent: (bad.includes(n) ? '⚠ ' : '') + n }));
+  const go = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '📄 진단 저장' });
+  const out = Object.assign(document.createElement('div'), { className: 'hint' });
+  const show = () => { if (!diagLast) return out.replaceChildren();
+    const cp = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '📋 요약 복사' });
+    cp.addEventListener('click', () => { const t = JSON.stringify(diagLast.sum); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { cp.textContent = '✅ 복사됨 — 채팅에 붙여넣기'; }, () => prompt('복사해서 채팅에 붙여넣기', t)); });
+    out.replaceChildren(`✅ 저장: 다운로드/jarvis-diag/${diagLast.name} (${Math.round(diagLast.size / 1024)}KB) — 채팅에서 ＋(첨부)로 이 파일을 보내 주세요 · 첨부가 안 되면 요약 복사 `, cp); };
+  go.addEventListener('click', async () => {
+    const s = ALL_SITES.find(x => x.name === sel.value); if (!s) return;
+    if (verLt(srvVer, '11.7')) { out.textContent = '서버가 옛날 버전이에요 — [서버 업데이트]를 먼저 눌러 주세요 (11.7 필요)'; return; }
+    go.disabled = true; out.textContent = '받는 중…';
+    try { const r = await (await fetch('/diag?u=' + encodeURIComponent(healthUrl(s)) + '&n=' + encodeURIComponent(s.name))).json(); diagLast = r.ok ? r : null; if (!r.ok) out.textContent = '저장 못 했어요'; else show(); }
+    catch (e) { out.textContent = '저장 못 했어요 (서버 연결)'; }
+    go.disabled = false; });
+  row.append('📄 진단 파일 (안 되는 사이트를 고칠 때): ', sel, ' ', go, out); show();
+  return row;
+}
 function renderHealth(partial, total) {
   const box = $('healthBox'); if (!box) return;
   const h = partial || health, v = Object.entries(h);
@@ -6288,6 +6311,7 @@ function renderHealth(partial, total) {
   }
   if (Object.keys(searchFix).length) { const rb = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: `🔧 고친 검색 주소 되돌리기 (${Object.keys(searchFix).length})` });
     rb.addEventListener('click', () => { for (const s of ALL_SITES) if (s._search0) s.search = s._search0; searchFix = {}; store.set('ms.searchFix', {}); renderHealth(); render(); }); kids.push(rb); }
+  if (!healthRun) kids.push(diagRow(c('broken').concat(c('blocked'), c('app'), c('unsure'))));
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '지금 확인', disabled: healthRun });
   b.addEventListener('click', () => runHealth(true));
   kids.push(b);
