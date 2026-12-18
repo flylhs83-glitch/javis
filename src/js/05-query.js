@@ -290,6 +290,25 @@ const FILTER_SUPPORT = {
 // v16.2: 사전에 없는 한글만 쳤을 때 (BJ 이름 등) → 한글 사이트(lang ko)만 그 한글로 결과 확인·미리보기
 const koOnly = () => !$('english').value.trim() && !!$('keyword').value.trim() && HANGUL_RE.test(lastCmdText || '');
 const koOnlySite = s => s.lang === 'ko' || !!s.koRaw;   // v30.2: 사전에 없는 한글 말 → 한글 제목이 많은 큰 사이트(koRaw)에도 한글 그대로
+// v30.8: 사전에 없는 한글만 쳤을 때 → 다른 사이트는 로마자로 바꿔 찾음 (국립국어원 로마자 표기 · 예: 서울→seoul, 부산→busan)
+//   제목이 로마자로 적힌 한국 영상(BJ 닉네임·지명 등)을 못 찾던 것 · 한글 사이트(ko·koRaw)는 그대로 한글
+const KO_I = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
+const KO_V = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i'];
+const KO_F = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't'];
+const KO_FL = { 1: 'g', 4: 'n', 7: 'd', 8: 'r', 16: 'm', 17: 'b', 19: 's', 20: 'ss', 22: 'j', 23: 'ch', 24: 'k', 25: 't', 26: 'p', 27: 'h' };   // 받침 + ㅇ으로 시작하는 글자 → 소리 넘김 (한국 → hanguk, 윤아 → yuna)
+function romanizeKo(t) {
+  return String(t).replace(/[가-힣]+/g, w => {
+    let o = '', k = 0;
+    for (let i = 0; i < w.length; i++) {
+      const c = w.charCodeAt(i) - 0xAC00, ini = Math.floor(c / 588), med = Math.floor(c % 588 / 28), fin = c % 28;
+      const nx = i + 1 < w.length ? Math.floor((w.charCodeAt(i + 1) - 0xAC00) / 588) : -1;
+      o += (ini === 11 && k ? '' : KO_I[ini]) + KO_V[med]; k = 0;
+      if (fin && nx === 11 && KO_FL[fin]) { o += KO_FL[fin]; k = 1; } else if (fin === 8 && nx === 5) o += 'l'; else o += KO_F[fin];
+    }
+    return o; }).replace(/\s+/g, ' ').trim();
+}
+const koRoma = () => koOnly() ? romanizeKo(lastCmdText || '').replace(/[^a-z0-9 ]/gi, ' ').replace(/\s+/g, ' ').trim() : '';
+const koSearchable = s => koOnlySite(s) || !!koRoma();
 // v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
 const LOC_FLAG = { pt: '🇧🇷', es: '🇪🇸', cs: '🇨🇿', ru: '🇷🇺', uk: '🇺🇦', it: '🇮🇹' };
 function locPreview(id) {
@@ -521,6 +540,7 @@ function siteHref(site, query, ja, nomo) {
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
   if ((site.lang === 'ko' || site.koRaw) && site.search && !query && (lastCmdText || '').trim())
     return site.search.replace('{base}', base).replace('{q}', encodeURIComponent(lastCmdText.trim()));
+  if (!query && site.search && koOnly()) query = koRoma();   // v30.8: 사전에 없는 한글 → 로마자로
   if (!query || !site.search) return base + (site.home || '');
   let q = query;
   if (findCodes(query).length) {   // v14.2: 품번 + '모자이크 제거' → 사이트엔 품번만 (붙이면 결과가 줄어듦) · 거르기는 미리보기에서

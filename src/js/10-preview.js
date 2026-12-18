@@ -233,7 +233,7 @@ function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
   const list = regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
-    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koOnlySite(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
+    : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koSearchable(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
 async function loadMorePages() {
