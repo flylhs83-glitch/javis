@@ -307,6 +307,15 @@ function romanizeKo(t) {
     }
     return o; }).replace(/\s+/g, ' ').trim();
 }
+// v30.9: 사전에 없는 영어 말(BJ·크리에이터 닉네임 등) — 🇰🇷 칸에 korean을 안 붙이고, 그 말이 제목에 있으면 한국 표시 없어도 남김
+let _enKnown = null;
+function nameWords(q0) {
+  const q = (q0 != null ? q0 : ($('english') && $('english').value || '')).trim();
+  if (!q) return [];
+  if (!_enKnown) { _enKnown = new Set(); for (const v of Object.values(DICT)) for (const o of v) for (const w of String(o).toLowerCase().split(/\s+/)) _enKnown.add(w); }
+  return q.split(/\s+/).filter(w => /^[a-z][a-z0-9_.'-]{3,}$/i.test(w) && !_enKnown.has(w.toLowerCase()) && !findCodes(w).length);
+}
+const nameHit = t => { const n = nameWords(); return n.length > 0 && n.some(w => String(t).toLowerCase().includes(w.toLowerCase())); };
 const koRoma = () => koOnly() ? romanizeKo(lastCmdText || '').replace(/[^a-z0-9 ]/gi, ' ').replace(/\s+/g, ' ').trim() : '';
 const koSearchable = s => koOnlySite(s) || !!koRoma();
 // v16.3: 🌎 나라 칸에 현지어 검색어 보여주기 (현지 사이트가 실제로 받는 말)
@@ -551,12 +560,12 @@ function siteHref(site, query, ja, nomo) {
   if (site.loc) q = locQuery(site.loc) || query;   // v10.2: 이탈리아 현지 사이트
   else if (site.lang === 'ko') { q = koQuery() || query; if (site.koPre && HANGUL_RE.test(q) && !q.includes(site.koPre)) q = site.koPre + ' ' + q; }
   else if (/^(th|vi|ph|pre)$/.test(site.lang) && findCodes(query).length) q = query;
-  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) ? query : site.pre + ' ' + query;
+  else if (site.lang === 'pre') q = new RegExp('\\b' + site.pre.slice(0, 5), 'i').test(query) || nameWords(query).length ? query : site.pre + ' ' + query;   // v30.9: 닉네임이 있으면 나라 말 안 붙임
   if (site.lang === 'pre') q = q.replace(/\b(?:uncensored leak|leaked|leak)\b/gi, 'onlyfans leak');   // v16.5: 나라 칸 유출본 = 크리에이터 유출 (korean leak 같은 일반인 유출로 안 가게)   // 품번은 나라 이름 없이 그대로
   else if (site.lang === 'th') { const t = localQuery(TH_DICT); q = t ? (site.thPlain ? t : 'thai ' + t) : (/\bthai\b/i.test(query) ? query : 'thai ' + query); }   // Pornhub은 태국어만이 제일 많음 (실측 114 > 108)   // v9.9 실측: thai + 태국어가 제일 많음
   else if (site.lang === 'vi') { const v = site.viNative && localQuery(VI_DICT); q = v ? (/việt nam/.test(v) ? v : v + ' việt nam') : (/\bvietnam/i.test(query) ? query : 'vietnamese ' + query); }
   else if (site.lang === 'ph') q = /\b(pinay|pinoy|filipina)\b/i.test(query) ? query : 'pinay ' + query;
-  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? (z.includes(site.zhPre) ? z : site.zhPre + ' ' + z) : z) : site.zhPre && /[\u4e00-\u9fff]/.test(site.zhPre) ? site.zhPre : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhT) q = toZhT(q); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
+  else if (site.lang === 'zh') { const z = zhQuery(); q = z ? (site.zhSuffix && !/国产|國產/.test(z) ? z + ' ' + site.zhSuffix : site.zhPre ? (z.includes(site.zhPre) ? z : site.zhPre + ' ' + z) : z) : site.zhPre && /[\u4e00-\u9fff]/.test(site.zhPre) && !nameWords(query).length && !findCodes(query).length ? site.zhPre : (CN_TUBES.has(site.name) && !/\bchinese\b/i.test(query) ? 'chinese ' + query : query); if (site.zhT) q = toZhT(q); if (site.zhPrefix && !/国产|國產|传媒|傳媒|制片厂|影业|HongKongDoll/.test(q)) q = site.zhPrefix + ' ' + q; }   // 🇨🇳 중국어 (바꿀 단어가 없으면 영어 그대로)   // 한글 사이트: 사전 단어 그대로 (예: 유부녀 불륜)
   // JAV 스트리밍: 노모면 無修正 한 번만 붙임 · 직접 쓴 '무수정'은 노모를 꺼도 남김 / 그 밖의 일본 사이트는 無修正 뺌
   else if (site.lang === 'ja' && ja) q = javLike ? (nomo && !ja.includes('無修正') ? `${ja} 無修正` : ja) : ja.replace(/\s*無修正/g, '').trim() || ja;
   else if (javLike && nomo && !/\buncensored\b/i.test(query) && !findCodes(query).length) q = `${query} uncensored`;

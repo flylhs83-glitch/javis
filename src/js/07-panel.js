@@ -118,7 +118,7 @@ const WORD_RANK = {   // 개별 예외
   '무수정': 12, '노모': 12, '고화질': 12, '풀영상': 12, '모음': 12, '최신': 12, '인기': 12,
 };
 function rankOf(p) {
-  if (!HANGUL_RE.test(p.src)) return /\d/.test(p.src) ? -1 : 5.5;   // 품번은 맨 앞, 그 외 영어는 중간
+  if (!HANGUL_RE.test(p.src)) return /\d/.test(p.src) && /[a-z]/i.test(p.src) ? -1 : 5.5;   // v30.9: 숫자만인 말(닉네임 뒤 4 등)은 순서 그대로   // 품번은 맨 앞, 그 외 영어는 중간
   if (!RANK) {
     RANK = new Map();
     for (const c of CATEGORIES) {

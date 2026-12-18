@@ -315,7 +315,7 @@ function previewData() {
   const REG_EXTRA = { lat: /latin[ao]s?\b|latinas?\b/i, ee: /\beuro(?:pean)?\b|slav/i };
   const seaOk = (label, it) => { const c = seaCountry(label), R = MREG[pvSeaR], t = it.orig || it.title;
     if (!c || !R.countries[c] || (NATIVE.has(label) && label !== 'Eporner 한글 🇰🇷')) return true;
-    if (R.countries[c][2].test(t)) return true;
+    if (R.countries[c][2].test(t) || nameHit(t)) return true;   // v30.9: 친 닉네임이 제목에 있으면 남김 (사용자 승인)
     if (pvSeaC === 'all' && (Object.values(R.countries).some(x => x[2].test(t)) || (REG_EXTRA[pvSeaR] && REG_EXTRA[pvSeaR].test(t)))) return true;
     notJp++; return false; };
   const lists = trendActive()
