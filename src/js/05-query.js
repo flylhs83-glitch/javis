@@ -315,6 +315,21 @@ function nameWords(q0) {
   if (!_enKnown) { _enKnown = new Set(); for (const v of Object.values(DICT)) for (const o of v) for (const w of String(o).toLowerCase().split(/\s+/)) _enKnown.add(w); }
   return q.split(/\s+/).filter(w => /^[a-z][a-z0-9_.'-]{3,}$/i.test(w) && !_enKnown.has(w.toLowerCase()) && !findCodes(w).length);
 }
+// v31.2: 사전에 없는 영어 말이 사전 영어와 한두 글자만 다르면 '혹시 ○○?' 버튼 (자동으로 바꾸지 않음 · 닉네임일 수 있어서)
+function enTypos(q0) {
+  const ws = nameWords(q0).filter(w => /^[a-z]{4,}$/i.test(w));
+  if (!ws.length) return [];
+  nameWords('x');   // _enKnown 채우기
+  const known = [..._enKnown].filter(k => /^[a-z]{4,}$/.test(k));
+  const out = [];
+  for (const w of ws) {
+    const lw = w.toLowerCase(), lim = lw.length >= 8 ? 2 : 1;
+    let best = null, bd = 9, tie = false;
+    for (const k of known) { if (Math.abs(k.length - lw.length) > lim) continue; const d = editDist(lw, k); if (d < bd) { bd = d; best = k; tie = false; } else if (d === bd) tie = true; }
+    if (best && bd <= lim && !tie) out.push([w, best]);
+  }
+  return out;
+}
 const nameHit = t => { const n = nameWords(); return n.length > 0 && n.some(w => String(t).toLowerCase().includes(w.toLowerCase())); };
 const koRoma = () => koOnly() ? romanizeKo(lastCmdText || '').replace(/[^a-z0-9 ]/gi, ' ').replace(/\s+/g, ' ').trim() : '';
 const koSearchable = s => koOnlySite(s) || !!koRoma();
@@ -531,9 +546,25 @@ function storyCatRow() {
 }
 
 // 한글 사이트용 검색어: 알아들은 한글 단어들 (생략어·명령어 제외)
+// v31.2: 한글 사이트 검색어 — 사전 한국어 + 사전에 없는 한글 말(이름 등)도 그대로 + 영어로 친 사전 말은 한국어로 (creampie → 질싸) · 모르는 영어 닉네임은 그대로
+let _en2ko = null;
+function enToKo(w) {
+  if (!_en2ko) { _en2ko = new Map(); for (const [k, v] of Object.entries(DICT)) { const e = String((v || [])[0] || '').toLowerCase(); if (e && HANGUL_RE.test(k) && !/\s/.test(k) && (!_en2ko.has(e) || k.length < _en2ko.get(e).length)) _en2ko.set(e, k); } }
+  return _en2ko.get(String(w).toLowerCase()) || '';
+}
 function koQuery() {
-  const ko = parts.filter(p => HANGUL_RE.test(p.src)).map(p => p.src.replace(/ /g, ' '));
-  return ko.length ? ko.join(' ') : (lastCmdText || '').trim();
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (HANGUL_RE.test(p.src)) { out.push(p.src); continue; }
+    const nx = parts[i + 1], two = nx && !HANGUL_RE.test(nx.src) && enToKo(p.src + ' ' + nx.src);
+    if (two) { out.push(two); i++; continue; }
+    const k = enToKo(p.src);
+    if (k) out.push(k); else if (findCodes(p.src).length || nameWords(p.src).length) out.push(p.src);
+  }
+  for (const u of lastUnkKo) if (!out.includes(u)) out.push(u);
+  const ko = [...new Set(out)];
+  return ko.some(w => HANGUL_RE.test(w)) ? ko.join(' ') : (lastCmdText || '').trim();
 }
 
 // 사이트 하나의 이동 주소 (검색 지원이면 검색 결과, 아니면 메인)
@@ -549,7 +580,7 @@ function siteHref(site, query, ja, nomo) {
   // 한글 사이트는 사전에 없는 말이어도 입력한 한글로 검색
   if ((site.lang === 'ko' || site.koRaw) && site.search && !query && (lastCmdText || '').trim())
     return site.search.replace('{base}', base).replace('{q}', encodeURIComponent(lastCmdText.trim()));
-  if (!query && site.search && koOnly()) query = koRoma();   // v30.8: 사전에 없는 한글 → 로마자로
+  if (!query && site.search && koOnly()) query = koRoma();
   if (!query || !site.search) return base + (site.home || '');
   let q = query;
   if (findCodes(query).length) {   // v14.2: 품번 + '모자이크 제거' → 사이트엔 품번만 (붙이면 결과가 줄어듦) · 거르기는 미리보기에서

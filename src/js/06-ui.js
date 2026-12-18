@@ -266,6 +266,24 @@ function showStatus(unknown, fixed = [], skipped = [], combined = []) {
     f.textContent = `✎ 오타 자동 교정: ${fixed.join(', ')}`;
     nodes.push(f);
   }
+  const typos = enTypos(partsToEnglish());
+  if (typos.length) {
+    const t = document.createElement('div');
+    t.className = 'hint en-typo';
+    t.append('🔤 사전에 없는 영어예요. 혹시: ');
+    for (const [w, k] of typos) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'unknown-btn', textContent: `${w} → ${k}`, title: '눌러서 바꾸기 (닉네임이면 그대로 두세요)' });
+      b.addEventListener('click', () => { const el = $('keyword'); el.value = el.value.replace(new RegExp('(^|[^a-z])' + escRe(w) + '(?![a-z])', 'i'), (m, a) => a + k); convert(); });
+      t.append(b);
+    }
+    nodes.push(t);
+  }
+  if (unknown.some(u => HANGUL_RE.test(u))) {
+    const h = document.createElement('div');
+    h.className = 'hint';
+    h.textContent = '💡 사전에 없는 한글 말은 한글 사이트(Eporner 한글·XHamster 🇰🇷)에서 그대로 넣어 찾아요. 다른 사이트에서도 찾으려면 + 눌러 사전에 넣어 주세요.';
+    nodes.push(h);
+  }
   if (combined.length) {
     const c = document.createElement('div');
     c.className = 'ok';
@@ -356,6 +374,7 @@ function convert(live = false) {
   lastCmdText = cmd.text;
   cmdTarget = cmd.target; cmdGo = cmd.go;
   const r = translate(cmd.text || '');
+  lastUnkKo = r.unknown.filter(u => HANGUL_RE.test(u));
   if (live && !/\s$/.test(val)) {
     const last = raw.split(/\s+/).pop();
     r.unknown = r.unknown.filter(u => u !== last);

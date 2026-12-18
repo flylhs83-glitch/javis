@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '31.1', APP_DATE = '2026-12-14';
+const APP_VERSION = '31.2', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -226,6 +226,7 @@ const SITE_ALIAS = {
 const GO_WORDS = new Set(['찾아줘', '찾아', '검색해줘', '검색해', '검색', '보여줘', '틀어줘', '틀어', '열어줘', '열어',
   '재생', '재생해줘', '보고싶어', '보고싶다', '줘', '해줘']);
 let cmdTarget = null, cmdGo = false, lastCmdText = '';
+let lastUnkKo = [];   // v31.2: 사전에 없는 한글 말 (한글 사이트 검색어에 그대로 넣음)
 function extractCommand(raw) {
   let target = null, go = false;
   const keep = [];
