@@ -185,16 +185,22 @@ finally:
 eq("KoreanPornMovie: 제목의 ' (&#039;) 풀어서", urllib.parse.parse_qs(urllib.parse.urlsplit(ks.get('src', '')).query).get('u'), ["https://koreanporn.stream/Mom%27s%20Friend%2010%20(2026).mp4"])
 # 9.8: Noodlemagazine (window.playlist · \u0026 풀기 · 720p 이하) · Nuvid (화질 JSON · hq 먼저 · 주소 없으면 no)
 NMP = 'window.playlist = {"sources":[{"file":"https://cdn.example.pro/v/vid_1080p.mp4?a=1\\u0026b=2","label":"1080","type":"mp4"},{"file":"https://cdn.example.pro/v/vid_720p.mp4?a=1\\u0026b=2","label":"720","type":"mp4"}]};'
-S.fetch = lambda u, *a: (200, NMP, u)
-_aj = S._api_json
-S._api_json = lambda u: {'files': {'lq': 'https://gcdn.nuvid.com/mp4_lq/a.mp4', 'hq': 'https://gcdn.nuvid.com/mp4_hq/a.mp4', '4k': ''}} if 'vid=7712081' in u else []
+NVP = '<video preload="none" data-video_hash="5fc3561610b7d2cbc2cd8c49ade842d0" data-hash_time="1798103791" data-video_id="7712081" >'
+S.fetch = lambda u, *a: (200, NVP if '/video/' in u else NMP, u)
+_nj = S._nv_json
+nvq = []
+S._nv_json = lambda u, page: (nvq.append((u, page)), {'files': {'lq': 'https://gcdn.nuvid.com/mp4_lq/a.mp4', 'hq': 'https://gcdn.nuvid.com/mp4_hq/a.mp4', '4k': ''}} if 'video_id=7712081' in u else {'files': {'lq': '', 'hq': None}})[1]
 try:
     S._src_cache.clear()
     nm = S.video_src('https://noodlemagazine.com/watch/-1_2'); nv = S.video_src('https://www.nuvid.club/video/7712081/x'); nv0 = S.video_src('https://www.nuvid.com/video/1/x')
+    dt = S.video_src('https://www.drtuber.com/video/7712081/y')
 finally:
-    S.fetch = _f; S._api_json = _aj; S._src_cache.clear()
+    S.fetch = _f; S._nv_json = _nj; S._src_cache.clear()
 q_ = lambda o: urllib.parse.parse_qs(urllib.parse.urlsplit(o.get('src', '')).query).get('u')
+eq('12.0: Nuvid 계열은 폰 페이지(m.)의 hash로 /player_config · DrTuber도', (nvq[0][0].split('?')[0], 'video_hash=5fc3561610b7d2cbc2cd8c49ade842d0' in nvq[0][0], nvq[0][1], dt.get('st'), nvq[-1][0].split('?')[0]),
+   ('https://m.nuvid.club/player_config', True, 'https://m.nuvid.club/video/7712081/x', 'ok', 'https://m.drtuber.com/player_config'))
 eq('Noodlemagazine · Nuvid 우리 플레이어', (q_(nm), q_(nv), nv0.get('st')), (['https://cdn.example.pro/v/vid_720p.mp4?a=1&b=2'], ['https://gcdn.nuvid.com/mp4_hq/a.mp4'], 'no'))
+eq('12.0: 폰 주소 m.는 www.와 같은 사이트 · 목록에 없는 곳은 그대로 막힘', (S.host_ok('https://m.nuvid.club/video/1/x'), S.host_ok('https://m.drtuber.com/video/1/x'), S.host_ok('https://m.example-nope.com/')), (True, True, False))
 eq('일본어 주소는 %로', S._iri('https://fans-sokuhou.com/genres/人妻/'), 'https://fans-sokuhou.com/genres/%E4%BA%BA%E5%A6%BB/')
 eq('Upornia·VJAV는 TXXX 계열', ('upornia.com' in S.TXXX_NET, 'vjav.com' in S.TXXX_NET), (True, True))
 FS = ('<div class="item" data-id="1" data-tags="素人|ハメ撮り" data-mp4="https://video.twimg.com/a/1.mp4"><a class="th" href="/v/1/" title="――――" style="x"><img src="https://pbs.twimg.com/t/1.jpg" alt=""></a></div>'

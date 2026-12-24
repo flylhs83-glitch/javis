@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.9'
+SERVER_VERSION = '12.0'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -611,6 +611,9 @@ def host_ok(url):
         return False
     # 3.0: 위쪽 주소(www.x.com → x.com)는 같은 사이트 이름일 때만 (예전엔 'com' 같은 끝부분만 와도 통과)
     if any(h == a or h.endswith('.' + a) or (a.endswith('.' + h) and stem(a) == stem(h)) for a in hosts):
+        return True
+    # 12.0: 폰 주소(m.x.com)는 www.x.com과 같은 사이트 (Nuvid·DrTuber 검색 결과가 m. 주소로 옴)
+    if h.startswith('m.') and h.count('.') == 2 and ('www.' + h[2:] in hosts or h[2:] in hosts):
         return True
     st = stem(h)   # 바뀐 주소(missav123 → missav124, .ws → .ai)도 같은 사이트로 인정
     bare = h[4:] if h.startswith('www.') else h
@@ -2415,22 +2418,38 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
     # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
-    (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
+    (re.compile(r'(?:^|\.)(?:nuvid\.(?:com|club)|drtuber\.com|vivatube\.com)$'), [('nuvid', None)]),   # 12.0: DrTuber·VivaTube도 같은 플레이어
     (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
     (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com|analdin\.com|crocotube\.com|ah-me\.com|inxxx\.com|sunporno\.com|anysex\.com|mylust\.com|porngem\.com|pornid\.xxx|shooshtime\.com|3movs\.com|amateur8\.com|yaeby\.pro|cnnamador\.com|perfectgirls\.xxx|pornhat\.com|xozilla\.com|watchmygf\.me)$'), [('kvs', None)]),   # 11.9: Xozilla(넘겨주는 곳이 http → https로)·WatchMyGF (실측 8/8) · FPO는 또 4개 중 3개 403이라 사이트 플레이어로   # 11.2: 실측으로 받아지는 KVS 14곳 · FPO는 다시 재도 들쑥날쑥이라 뺌   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
+def _nv_json(u, page):
+    req = urllib.request.Request(u, headers={'User-Agent': UA, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Referer': page})
+    return json.loads(urllib.request.urlopen(req, timeout=20).read(BODY_MAX))
+
+
 def nuvid_src(url):
-    """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
-    m = re.search(r'/video/(\d+)', urlsplit(url).path)
+    """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계
+    12.0: 옛 창구(player_config_json)가 빈 값만 줘서 → 폰 페이지(m.)의 video_hash·hash_time으로 /player_config (사이트 플레이어와 같은 방법)
+          DrTuber·VivaTube도 같은 회사 플레이어라 같이 (실측 3곳 다 됨)"""
+    sp = urlsplit(url)
+    m = re.search(r'/video/(\d+)', sp.path)
     if not m:
         return {'st': 'no'}
-    d = _api_json(f'https://www.nuvid.com/player_config_json/?vid={m.group(1)}&aid=0&domain_id=0&embed=0&check_speed=0')
+    host = (sp.hostname or '').lower()
+    base = re.sub(r'^(?:www|m)\.', '', host)
+    page = f'https://m.{base}{sp.path}'
+    code, h, _ = fetch(page)
+    hv = re.search(r'data-video_hash="([0-9a-f]+)"', h or '')
+    ht = re.search(r'data-hash_time="(\d+)"', h or '')
+    if code != 200 or not hv or not ht:
+        return {'st': 'no'}
+    d = _nv_json(f'https://m.{base}/player_config?video_hash={hv.group(1)}&hash_time={ht.group(1)}&video_id={m.group(1)}', page)
     files = d.get('files') if isinstance(d, dict) else None
-    u2 = files and (files.get('hq') or files.get('lq'))
+    u2 = isinstance(files, dict) and (files.get('hq') or files.get('lq'))
     if not u2 or not u2.startswith('https://'):
         return {'st': 'no'}
     _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
-    return {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
+    return {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, page)}
 
 
 _vproxy_dyn = {}   # 5.9: 서버가 직접 풀어 준 영상 서버(KVS 등) → 3시간 동안만 중계 허락
