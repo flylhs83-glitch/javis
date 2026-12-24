@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '12.1'
+SERVER_VERSION = '12.2'
 CHECKS_PAR = 32   # 12.1: /checks 한 번에 같이 확인하는 수 (실측 16 → 95% 6초 · 32 → 3~4초)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
@@ -2409,13 +2409,15 @@ SRC_RULES = [
     (re.compile(r'(?:^|\.)luxuretv\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://luxuretv\.com/cf-stream/[^"]+)"'))]),
     (re.compile(r'(?:^|\.)twistedasian\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[^"]+?\.mp4[^"]*)"'))]),
     (re.compile(r'(?:^|\.)fans-sokuhou\.com$'), [('pg', re.compile(r'<source src="(https://video\.twimg\.com/[^"]+?\.mp4[^"]*)"'))]),   # 7.8
-    (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4
+    (re.compile(r'(?:^|\.)anyporn\.com$'), [('pg', re.compile(r'"contentUrl":\s*"(https://anyporn\.com/get_file/[^"]+?\.mp4/?[^"]*)"'))]),   # 12.2: 페이지 정보(contentUrl)의 파일 · 실측 됨
+    (re.compile(r'(?:^|\.)xxxbunker\.com$'), [('frame', (re.compile(r'<iframe[^>]+data-src="(https://xxxbunker\.com/player/\d+)"'), re.compile(r'(https://relay\d*\.xxxbunker\.com/videos/[^"\'\s<>]+?\.mp4[^"\'\s<>]*)')))]),   # 12.2: 영상 창(/player/번호) 안의 mp4
+    (re.compile(r'(?:^|\.)fyptt\.to$'), [('frame', (re.compile(r'<iframe[^>]+src="(https://fyptt\.to/fypttstr\.php\?[^"]+)"|data-src-no-ap="(https://fyptt\.to/fypttjwstr(?:hls)?\.php\?[^"]+)"'), re.compile(r'(https://stream\.fyptt\.to/[^"\'\s<>]+?\.(?:mp4|m3u8)[^"\'\s<>]*)')))]),   # 8.0: 영상 창(iframe) 안에 mp4 · 12.2: 새 창(HLS · 서버가 모든 곳 허용이라 화면이 바로 틀음)
     (re.compile(r'(?:^|\.)pornobrasil\.com$'), [('via', re.compile(r'<iframe[^>]+src="(https://(?:www\.xvideos\.com/embedframe/[a-z0-9]+|(?:www\.)?[a-z0-9.-]+/embed/\d+/?))"'))]),   # 11.4: 영상 창만 넣어 둔 곳
     (re.compile(r'(?:^|\.)amateurporn\.me$'), [('pg', re.compile(r'<source src="(/contents/videos/\d+/\d+/\d+\.mp4)"'))]),   # 11.2
     (re.compile(r'(?:^|\.)pornolandia\.xxx$'), [('mp4', re.compile(r'(https://videos\.pornolandia\.xxx/media/videos/[a-z0-9]+/\d+\.mp4)'))]),   # 10.9
     (re.compile(r'(?:^|\.)91porny\.com$'), [('hls', re.compile(r'data-src="(https://[^"]+?/index\.m3u8)"'))]),   # 10.8: 영상 서버가 CORS 허용 · Referer 없이 열림 → 화면이 바로 틀음
     (re.compile(r'(?:^|\.)tokyomotion\.net$'), [('pg', re.compile(r'<source src="(https://www\.tokyomotion\.net/vsrc/(?:hd|sd)/[a-z0-9]+)"'))]),   # 10.7: vsrc → 영상 서버로 넘겨줌 (Referer 필요)
-    (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"'))]),   # 8.5
+    (re.compile(r'(?:^|\.)heavy-r\.com$'), [('pg', re.compile(r'<source[^>]+src="(https://[a-z0-9-]+\.heavy-r\.com/[^"]+?\.mp4[^"]*)"|(https:\\?/\\?/b-cdn\.heavy-r\.com\\?/vid\\?/[^"\'\s<>]+?\.mp4)'))]),   # 8.5 · 12.2: 페이지 정보에 \/로 적힌 주소 (H.264판 /vid/ · AV1판은 폰에 따라 안 나와서 안 씀)
     (re.compile(r'(?:^|\.)koreanpornmovie\.com$'), [('pg', re.compile(r'(https://koreanporn\.stream/[^"\'<>]+?\.mp4)'))]),
     (re.compile(r'(?:^|\.)tubeorigin\.com$'), [('hls', re.compile(r'(https://b-cdn\.tubeorigin\.com/[^"\'\s<>]+?\.m3u8)'))]),
     # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
@@ -2658,6 +2660,9 @@ def via_src(fr):
     return {'st': 'no'}
 
 
+_EMB_RE = re.compile(r'https://(?:www\.)?(?:pornhub\.com/embed/[a-z0-9]+|youporn\.com/embed/\d+|xvideos\.com/embedframe/[a-z0-9]+|redtube\.com/\?id=\d+)')
+
+
 def video_src(url):
     out = _video_src(url)
     # 11.6: KoreanPornMovie — 자체 파일이 없는 글은 다른 사이트 영상 창(YouPorn·XVideos)을 넣어 둠 → 그 창의 영상으로
@@ -2669,6 +2674,15 @@ def video_src(url):
                 o2 = via_src(m.group(1))
                 if o2.get('st') == 'ok':
                     return o2
+        except Exception:
+            pass
+    # 12.2: 파일을 못 찾았는데 페이지가 다른 큰 사이트 영상 창(Pornhub·YouPorn 등)을 넣어 둔 글이면 → 그 영상 창 주소를 같이 알려 줌 (화면이 그 창으로 틀음)
+    if out.get('st') != 'ok' and not out.get('embed') and next((r for hre, r in SRC_RULES if hre.search((urlsplit(url).hostname or '').lower())), None) and host_ok(url):
+        try:
+            code, html_, _ = fetch(url)
+            m = code == 200 and _EMB_RE.search(H.unescape(H.unescape(html_)))
+            if m:
+                out = {**out, 'embed': m.group(0)}
         except Exception:
             pass
     return out
@@ -2747,12 +2761,15 @@ def _video_src(url):
             if not m:
                 continue
             try:
-                c2, h2, _ = fetch(H.unescape(m.group(1)))
+                c2, h2, _ = fetch(H.unescape(next(g for g in m.groups() if g)))
             except Exception:
                 continue
             m = c2 == 200 and rx[1].search(h2.replace('&amp;', '&'))
             if m:
                 u2 = m.group(1)
+                if re.search(r'\.m3u8(?:\?|$)', u2):   # 12.2: HLS (Fyptt 새 창) — 영상 서버가 모든 곳 허용 → 화면이 바로
+                    out = {'st': 'ok', 'kind': 'hls', 'src': u2}
+                    break
                 _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
                 out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
                 break
@@ -2761,7 +2778,7 @@ def _video_src(url):
         if not m:
             continue
         if kind == 'pg':   # 6.1: 그 파일을 서버가 중계 (Referer 필요한 곳 · 같은 곳이라 소리 분석도 됨)
-            u2 = urllib.parse.quote(urljoin(url, H.unescape(m.group(1))), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도 · 7.7: &#039; 같은 HTML 글자도 풀어서 (KoreanPornMovie)
+            u2 = urllib.parse.quote(urljoin(url, H.unescape(next(g for g in m.groups() if g)).replace('\\/', '/')), safe=":/?&=%#+,;@!$()*~-._")   # 주소에 ’ 같은 글자가 있어도 · 7.7: &#039; 같은 HTML 글자도 풀어서 (KoreanPornMovie)
             _vproxy_dyn[(urlsplit(u2).hostname or '').lower()] = time.time()
             out = {'st': 'ok', 'kind': 'mp4', 'src': vp(u2, url)}
             break

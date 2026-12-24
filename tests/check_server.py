@@ -201,6 +201,26 @@ eq('12.0: Nuvid 계열은 폰 페이지(m.)의 hash로 /player_config · DrTuber
    ('https://m.nuvid.club/player_config', True, 'https://m.nuvid.club/video/7712081/x', 'ok', 'https://m.drtuber.com/player_config'))
 eq('Noodlemagazine · Nuvid 우리 플레이어', (q_(nm), q_(nv), nv0.get('st')), (['https://cdn.example.pro/v/vid_720p.mp4?a=1&b=2'], ['https://gcdn.nuvid.com/mp4_hq/a.mp4'], 'no'))
 eq('12.0: 폰 주소 m.는 www.와 같은 사이트 · 목록에 없는 곳은 그대로 막힘', (S.host_ok('https://m.nuvid.club/video/1/x'), S.host_ok('https://m.drtuber.com/video/1/x'), S.host_ok('https://m.example-nope.com/')), (True, True, False))
+# 12.2: AnyPorn(contentUrl) · XXXBunker(영상 창 /player/번호) · Fyptt 새 창(HLS) · Heavy-R(\/로 적힌 주소) · 파일 없으면 영상 창 주소
+_PG = {
+  'https://anyporn.com/1/': '<script>{"contentUrl": "https://anyporn.com/get_file/1/ab/1000/1/1_360p.mp4/?v-acctoken=x"}</script>',
+  'https://xxxbunker.com/5': '<iframe id="player" data-src="https://xxxbunker.com/player/5" x></iframe>',
+  'https://xxxbunker.com/player/5': '<video src="https://relay1.xxxbunker.com/videos/internal/abc.mp4"></video>',
+  'https://fyptt.to/9/x/': '<div data-src-no-ap="https://fyptt.to/fypttjwstrhls.php?fileid=Q&amp;mainurl=9"></div>',
+  'https://fyptt.to/fypttjwstrhls.php?fileid=Q&mainurl=9': 'file: "https://stream.fyptt.to/hls/Q.m3u8?token=t&expires=1"',
+  'https://www.heavy-r.com/video/7/x/': 'var v = {"src":"https:\\/\\/b-cdn.heavy-r.com\\/vid\\/50\\/a.mp4"}',
+  'https://www.amaporn.com/videos/3/x/': '<iframe src="https://www.pornhub.com/embed/abc123" frameborder="0"></iframe>',
+}
+S.fetch = lambda u, *a: (200, _PG.get(u, ''), u) if u in _PG else (404, '', u)
+_hok = S.host_ok
+S.host_ok = lambda u: True
+try:
+    S._src_cache.clear()
+    r12 = [S.video_src(u) for u in ('https://anyporn.com/1/', 'https://xxxbunker.com/5', 'https://fyptt.to/9/x/', 'https://www.heavy-r.com/video/7/x/', 'https://www.amaporn.com/videos/3/x/')]
+finally:
+    S.fetch = _f; S.host_ok = _hok; S._src_cache.clear()
+eq('12.2: AnyPorn · XXXBunker · Fyptt HLS · Heavy-R · 영상 창 대신', [q_(r12[0]), q_(r12[1]), (r12[2].get('kind'), r12[2].get('src')), q_(r12[3]), (r12[4].get('st') != 'ok', r12[4].get('embed'))],
+   [['https://anyporn.com/get_file/1/ab/1000/1/1_360p.mp4/?v-acctoken=x'], ['https://relay1.xxxbunker.com/videos/internal/abc.mp4'], ('hls', 'https://stream.fyptt.to/hls/Q.m3u8?token=t&expires=1'), ['https://b-cdn.heavy-r.com/vid/50/a.mp4'], (True, 'https://www.pornhub.com/embed/abc123')])
 eq('일본어 주소는 %로', S._iri('https://fans-sokuhou.com/genres/人妻/'), 'https://fans-sokuhou.com/genres/%E4%BA%BA%E5%A6%BB/')
 eq('Upornia·VJAV는 TXXX 계열', ('upornia.com' in S.TXXX_NET, 'vjav.com' in S.TXXX_NET), (True, True))
 FS = ('<div class="item" data-id="1" data-tags="素人|ハメ撮り" data-mp4="https://video.twimg.com/a/1.mp4"><a class="th" href="/v/1/" title="――――" style="x"><img src="https://pbs.twimg.com/t/1.jpg" alt=""></a></div>'
