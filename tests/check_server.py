@@ -491,7 +491,8 @@ eq('JavBangers·Pornditt KVS', [next((r for h, r in S.SRC_RULES if h.search(x)),
 # 11.2: 전체 영상 넓히기 — KVS 14곳 · AmateurPorn.me(상대 주소 → 서버 중계) · FPO·WatchMyGF는 실측이 들쑥날쑥이라 안 넣음
 _rk = lambda x: next((r for h, r in S.SRC_RULES if h.search(x)), [(None,)])[0][0]
 eq('KVS 14곳', {_rk(x) for x in ('www.analdin.com', 'crocotube.com', 'www.ah-me.com', 'www.inxxx.com', 'www.sunporno.com', 'anysex.com', 'mylust.com', 'www.porngem.com', 'www.pornid.xxx', 'shooshtime.com', 'www.3movs.com', 'www.amateur8.com', 'www.yaeby.pro', 'cnnamador.com')}, {'kvs'})
-eq('FPO·WatchMyGF는 없음', [_rk('www.fpo.xxx'), _rk('www.watchmygf.me')], [None, None])
+# 11.9: WatchMyGF·Xozilla는 다시 재서 4/4 → 넣음 · FPO는 여전히 3/4 막혀서 안 넣음
+eq('FPO 없음 · WatchMyGF·Xozilla KVS', [_rk('www.fpo.xxx'), _rk('www.watchmygf.me'), _rk('www.xozilla.com')], [None, 'kvs', 'kvs'])
 eq('지역 차단 문구 (eFukt)', bool(S.GEO_BLOCK.search('Access to this website is not available in your area.')), True)
 _f2 = S.fetch
 S.fetch = lambda u, *a: (200, '<video><source src="/contents/videos/46000/46046/46046.mp4" type="video/mp4"></video>', u)

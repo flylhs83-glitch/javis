@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '11.8'
+SERVER_VERSION = '11.9'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2417,7 +2417,7 @@ SRC_RULES = [
     # 9.8: Nuvid(화질 목록 JSON) · Noodlemagazine(페이지의 window.playlist) — yt-dlp 방식 참고
     (re.compile(r'(?:^|\.)nuvid\.(?:com|club)$'), [('nuvid', None)]),
     (re.compile(r'(?:^|\.)noodlemagazine\.com$'), [('src', re.compile(r'"file":"(https://[^"]+?\.mp4[^"]*)","label":"(\d+)"'))]),
-    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com|analdin\.com|crocotube\.com|ah-me\.com|inxxx\.com|sunporno\.com|anysex\.com|mylust\.com|porngem\.com|pornid\.xxx|shooshtime\.com|3movs\.com|amateur8\.com|yaeby\.pro|cnnamador\.com|perfectgirls\.xxx|pornhat\.com)$'), [('kvs', None)]),   # 11.2: 실측으로 받아지는 KVS 14곳 · FPO는 다시 재도 들쑥날쑥이라 뺌   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
+    (re.compile(r'(?:^|\.)(?:porntrex\.com|zbporn\.tv|sexvid\.xxx|xgroovy\.com|amaporn\.com|rule34video\.com|xasiat\.com|perverttube\.com|javbangers\.com|pornditt\.com|analdin\.com|crocotube\.com|ah-me\.com|inxxx\.com|sunporno\.com|anysex\.com|mylust\.com|porngem\.com|pornid\.xxx|shooshtime\.com|3movs\.com|amateur8\.com|yaeby\.pro|cnnamador\.com|perfectgirls\.xxx|pornhat\.com|xozilla\.com|watchmygf\.me)$'), [('kvs', None)]),   # 11.9: Xozilla(넘겨주는 곳이 http → https로)·WatchMyGF (실측 8/8) · FPO는 또 4개 중 3개 403이라 사이트 플레이어로   # 11.2: 실측으로 받아지는 KVS 14곳 · FPO는 다시 재도 들쑥날쑥이라 뺌   # 11.0: JavBangers(PornTrex 계열)·Pornditt   # 실측: FPO(403)·XAsiat(못 풂)은 안 돼서 뺌
 ]
 def nuvid_src(url):
     """9.8: Nuvid — 영상 번호로 화질 목록(JSON)을 받아 720p(hq) → 360p(lq) · 서버 중계"""
@@ -2608,6 +2608,8 @@ def kvs_resolve(gf, cj, page):   # get_file → 진짜 영상 서버 주소 (쿠
         if e.code not in (301, 302, 303, 307) or not loc:
             return None
     loc = urljoin(gf, loc)
+    if loc.startswith('http://'):   # 11.9: Xozilla — 넘겨주는 주소가 http (https로 바꿔도 같은 곳으로 감 · 실측)
+        loc = 'https://' + loc[7:]
     return loc if loc.startswith('https://') else None
 _EPO_THUMBS = re.compile(r"seek\((\d+)\);[^\"]*\"><img[^>]+data-src=\"(https://[^\"]+?\.jpg)\"")
 _XV_SPRITE = re.compile(r"setThumbSlideBig\('(https://[^']+?mozaique_full\.jpg)'\)")

@@ -91,6 +91,9 @@ const EMBED_RULES = [
   { re: /xxxbunker\.[a-z]+\/(\d{5,})(?:[/?#]|$)/i,               to: id => `https://xxxbunker.com/embed/${id}` },
   { re: /pornone\.[a-z]+\/[^?#]*\/(\d{5,})\/?(?:[?#]|$)/i,        to: id => `https://pornone.com/embed/${id}` },
   { re: /youjizz\.[a-z]+\/videos\/[^?#]*-(\d{5,})\.html/i,         to: id => `https://www.youjizz.com/videos/embed/${id}` },
+  // v31.4: 우리 플레이어가 안 되면 쓰는 사이트 플레이어 (주소·액자 허용 실측)
+  { re: /xozilla\.[a-z]+\/videos\/(\d+)/i,                       to: id => `https://www.xozilla.com/embed/${id}` },
+  { re: /fpo\.xxx\/video\/(\d+)/i,                                 to: id => `https://www.fpo.xxx/embed/${id}` },
 ];
 
 function toEmbed(url) {
