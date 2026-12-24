@@ -29,7 +29,7 @@ function tvShow(i) {
   clearTimeout(tvTimer); tvKeep = false;
   finishWatch();
   if (tvVid) { tvVid.pause(); if (tvVid._hls) tvVid._hls.destroy(); tvVid.removeAttribute('src'); try { tvVid.load(); } catch {} tvVid = null; }
-  watchNow = { href: c.href, title: c.title, site: '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
+  watchNow = { href: c.href, title: c.title, site: c.label || c.site || '', t: Date.now(), tv: true }; rememberWatch(c); markSeen(c.href);
   const box = $('tvPlayer');
   const v = makeOwnVideo(c, () => { if (my !== tvTok) return;
     if (++tvFails >= 5) { tvTip('⚠️ 못 트는 영상이 계속 나와요 — 서버(인터넷·VPN)를 확인해 주세요', 6000); return; }
@@ -87,8 +87,8 @@ async function openTv() {
       tvTip(saveMoment(c, tvVid) ? `⭐ 명장면 저장 (${moments.length}개)` : '⭐ 재생 중에만 저장돼요');
     });
     const spd = Object.assign(document.createElement('button'), { type: 'button', id: 'tvSpd' });   // v19.3: ⚡ 속도 (1 → 1.5 → 2 → 4)
-    const showSpd = () => { spd.textContent = store.get('ms.rate', 1) + '배'; };
-    spd.addEventListener('click', () => { const r = SPEEDS[(SPEEDS.indexOf(store.get('ms.rate', 1)) + 1) % SPEEDS.length]; store.set('ms.rate', r); if (tvVid) tvVid.playbackRate = tvVid.defaultPlaybackRate = r; showSpd(); tvTip(`⚡ ${r}배`); });
+    const showSpd = () => { spd.textContent = spdOf() + '배'; };
+    spd.addEventListener('click', () => { const r = SPEEDS[(SPEEDS.indexOf(spdOf()) + 1) % SPEEDS.length]; store.set('ms.rate', r); if (tvVid) tvVid.playbackRate = tvVid.defaultPlaybackRate = r; showSpd(); tvTip(`⚡ ${r}배`); });
     showSpd();
     nav.append(star, spd, sleepButton());   // v18.9: 😴
     const chip = Object.assign(document.createElement('button'), { type: 'button', id: 'tvChan', className: 'tv-chan' });   // v19.2: 지금 채널 · 누르면 다음 채널
@@ -249,14 +249,31 @@ function attachGestures(v, opt = {}) {
   };
   const inBar = y => v.controls && y > v.getBoundingClientRect().bottom - 56;
   let scrub = null;   // v19.4: 좌우로 끌어서 시간 이동 (opt.scrub · 재생 화면)
+  let adj = null;     // v20.1: 큰 화면에서 위아래로 밀기 — 왼쪽 ☀️ 밝기 · 오른쪽 🔊 소리
+  const bigNow = () => !opt.onSwipe && typeof isBig === 'function' && isBig(v.parentElement);
   v.addEventListener('pointerdown', e => {
     if (inBar(e.clientY)) return;
-    down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); lpOn = false; scrub = null;
+    down = true; sx = e.clientX; sy = e.clientY; st = Date.now(); lpOn = false; scrub = null; adj = null;
+    if (bigNow()) try { v.setPointerCapture(e.pointerId); } catch {}   // 큰 화면 아래 버튼 칸 위로 손가락이 가도 끝까지 받음
     clearTimeout(lp);
     lp = setTimeout(() => { if (!down) return; lpOn = true; lpRate = v.playbackRate; v.playbackRate = 2; tip('⏩ 2배 (떼면 원래대로)'); }, 450);
   });
   v.addEventListener('pointermove', e => {
-    if (!down || !opt.scrub || lpOn || !(v.duration > 0)) return;
+    if (!down || lpOn) return;
+    if (!scrub && bigNow()) {
+      const dx0 = e.clientX - sx, dy0 = e.clientY - sy;
+      if (!adj && Math.abs(dy0) > 24 && Math.abs(dy0) > Math.abs(dx0) * 1.5) {
+        clearTimeout(lp); const r = v.getBoundingClientRect();
+        adj = { bright: sx - r.left < r.width / 2, b0: fsBright, v0: v.muted ? 0 : v.volume };
+      }
+      if (adj) {
+        const h = (v.getBoundingClientRect().height || 300) * 0.7, d = -dy0 / h;
+        if (adj.bright) { fsBright = Math.round(Math.max(0.15, Math.min(1, adj.b0 + d)) * 100) / 100; v.style.filter = fsBright < 1 ? `brightness(${fsBright})` : ''; tip(`☀️ 밝기 ${Math.round(fsBright * 100)}%`); }
+        else { const nv = Math.round(Math.max(0, Math.min(1, adj.v0 + d)) * 100) / 100; v.volume = nv; v.muted = nv === 0; tip(nv === 0 ? '🔇 소리 끔' : `🔊 소리 ${Math.round(nv * 100)}%`); }
+        return;
+      }
+    }
+    if (!opt.scrub || !(v.duration > 0)) return;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!scrub && Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.5) { clearTimeout(lp); scrub = { t0: v.currentTime }; }
     if (!scrub) return;
@@ -266,6 +283,7 @@ function attachGestures(v, opt = {}) {
   });
   const end = e => {
     if (!down) return; down = false; clearTimeout(lp);
+    if (adj) { if (adj.bright) store.set('ms.fsBright', fsBright); adj = null; return; }
     if (scrub) { if (scrub.to != null) v.currentTime = scrub.to; scrub = null; return; }
     if (lpOn) { lpOn = false; v.playbackRate = lpRate; tip(`▶ ${lpRate}배`); return; }
     const dx = e.clientX - sx, dy = e.clientY - sy, dt = Date.now() - st;

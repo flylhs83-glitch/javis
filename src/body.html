@@ -10,16 +10,26 @@
     <div class="kw-wrap">
       <input type="text" id="keyword" lang="ko" placeholder="예: 유부녀 질내사정 / SSIS-123" autocomplete="off" enterkeyhint="search" autofocus>
       <button id="clearBtn" type="button" class="kw-clear" title="지우고 새로 검색" aria-label="검색어 지우기">✕</button>
+      <span class="kw-tools">   <!-- v25.6: 사전·사진·음성은 입력칸 안 오른쪽 (Material 3 검색창) → 입력칸이 넓어짐 -->
+        <button id="undoBtn" type="button" class="kw-ic" title="이전 검색으로" aria-label="이전 검색으로" hidden>↩️</button>   <!-- v25.8 -->
+        <button id="dictToggle" type="button" class="dict-toggle kw-ic" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
+        <button id="rimgBtn" type="button" class="kw-ic" title="캡처 사진으로 찾기" aria-label="캡처 사진으로 찾기" hidden>📷</button>
+        <button id="micBtn" type="button" class="mic-btn kw-ic" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+      </span>
     </div>
-    <button id="dictToggle" type="button" class="secondary dict-toggle icon-btn" title="단어 사전 · 추천 조합" aria-label="단어 사전 · 추천 조합">📖</button>
-    <button id="micBtn" type="button" class="secondary mic-btn" title="음성으로 입력" aria-label="음성으로 입력">🎤</button>
+    <input id="rimgFile" type="file" accept="image/*" hidden>
+    <button id="goBtn" type="button" class="go-btn" title="검색" aria-label="검색">🔍</button>
   </div>
   <div id="micMsg" class="hint"></div>
+  <div id="rimgBox" class="rimg-box" hidden></div>
 </div>
 <div id="kwChips" class="sheet-kw kw-row" hidden></div>
 <div id="suggest" class="suggest"></div>
 <div id="stickyEn" class="sticky-en"></div>
 </div>
+<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
+<details id="optBox" class="opt-box">   <!-- v25.6: 검색 옵션 접기 (SearXNG·Stash 필터 버튼) · 켜진 것은 요약 줄과 미리보기 칩에 보임 -->
+<summary id="optSum">⚙ 검색 옵션</summary>
 <div id="modeBar" class="mode-bar" role="radiogroup" aria-label="무수정 모드">
   <input type="checkbox" id="nomo" checked hidden>
   <input type="checkbox" id="leakOn" hidden>
@@ -27,10 +37,8 @@
   <button type="button" role="radio" data-nomo="1">🇯🇵 노모 <small>無修正 · 제작사 칸</small></button>
   <button type="button" id="leakBtn" class="leak-btn" role="checkbox" aria-checked="false" title="일본어로 검색하는 사이트에 流出(모자이크판의 무모자이크 유출)을 붙여요 · 노모와 따로 켜고 꺼요">＋流出 <small>유출</small></button>
 </div>
-<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="hardBar" class="mode-bar hard-bar" role="radiogroup" aria-label="강도"></div>
 
-<button type="button" id="trendBtn" class="trend-btn">🔥 지금 뜨는 영상 <small>검색어 없이 · 지역만 눌러도 돼요</small></button>
 <div id="regionBar" class="pv-region top" role="radiogroup" aria-label="지역"></div>
 <div id="regionSub" class="pv-region sub" hidden></div>
 <div id="condBox" class="cond-box">   <!-- v11.0: 결과를 바꾸는 설정은 결과보다 위에 -->
@@ -52,16 +60,21 @@
   <div id="filterTable"></div>
 </details>
 </div>
+</details>
+<button type="button" id="uncJump" class="unc-jump" hidden>🇯🇵 무수정 제작사 칸 ↓</button>
 <div id="sheetDim" class="sheet-dim" hidden></div>
 <div id="wordPanel" class="word-panel sheet" hidden>
   <div class="sheet-head">
     <span class="sheet-kw" id="sheetKw"></span>
+    <button id="meanBtn" type="button" class="mean-btn" title="단어 뜻 보기 (단어를 꾹 눌러도 돼요)">❓ 뜻</button>
     <button id="sheetDone" type="button">✓ 완료</button>
   </div>
   <div id="catTabs" class="cat-tabs"></div>
   <input id="panelFind" class="panel-find" type="search" placeholder="🔎 단어 찾기 (한글·영어·일본어 · 모든 묶음에서)" autocomplete="off">
   <div id="catWords" class="cat-words"></div>
   <p class="hint" id="catHint"></p>
+  <div id="wordInfo" class="word-info" hidden></div>
+  <button type="button" id="glossOpenBtn" class="gloss-open">📚 모르는 말? 용어 백과사전 열기</button>
   <div class="sheet-extra">   <!-- v11.0: 검색어를 만들어 주는 기능은 단어 패널 안으로 -->
     <div id="randBar" class="mood-bar"></div>
     <div id="playBox" class="play-box"></div>
@@ -164,6 +177,7 @@
     <button id="udAdd">추가</button>
   </div>
   <ul id="userDictList" class="list"></ul>
+  <div id="unkLog"></div>
 </details>
 
 <details>
@@ -193,9 +207,9 @@
   <div id="healthBox" class="clear-box"></div>   <!-- v15.8: 🩺 사이트 상태 -->
   <div class="clear-box">   <!-- v12.0: 기록 지우기 (자동으로 지우지 않음 · 누를 때만) -->
     <b>🧹 기록 지우기</b> <span class="hint">고른 것만 지워요 · 🔥 취향 학습은 기본으로 남김</span>
-    <label class="check"><input type="checkbox" id="clrHist" checked> 🕘 최근 검색어</label>
+    <label class="check"><input type="checkbox" id="clrHist" checked> 🕘 최근 검색어 · 자주 빠진 말</label>
     <label class="check"><input type="checkbox" id="clrSeen" checked> ✓ 본 영상 표시 · 🕘 최근 본 영상 · ⏯ 이어보기 위치</label>
-    <label class="check"><input type="checkbox" id="clrBad" checked> 바로 닫아서 뒤로 보낸 사이트</label>
+    <label class="check"><input type="checkbox" id="clrBad" checked> 바로 닫아서 뒤로 보낸 사이트 · 사이트 순서 기록</label>
     <label class="check"><input type="checkbox" id="clrTaste"> 🔥 취향 학습 (자주 쓴 말·사이트·시간대)</label>
     <button id="clrGo" type="button" class="secondary">🧹 지우기</button>
   </div>
@@ -257,8 +271,8 @@
   <button type="button" data-go="codes"><b>🗂</b>품번</button>
   <button type="button" data-go="fav"><b>♥</b><span>찜<span id="navFavN" class="n" hidden></span></span></button>
   <button type="button" data-go="set"><b>⚙</b>설정</button>
+  <button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>   <!-- v26.8: 떠 있던 🙈를 탭바 안으로 (카드 제목을 가려서) -->
 </nav>
-<button id="hideBtn" type="button" class="hide-btn" title="화면 가리기 (Esc)">🙈</button>
 <div id="cover" class="cover" hidden>탭하면 돌아갑니다</div>
 <div id="calc" class="calc" hidden>   <!-- v15.5: 🙈 가짜 계산기 (= 길게 누르면 돌아옴) -->
   <div class="calc-out" id="calcOut">0</div>
