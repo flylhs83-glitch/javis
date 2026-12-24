@@ -168,6 +168,35 @@ async function navMore(href) {
   for (let j = k + 1; j < pvList.length; j++) if (canPlayIn(pvList[j].href)) return openPvModal(j);
   for (let j = 0; j < pvList.length; j++) if (canPlayIn(pvList[j].href) && pvList[j].href !== href) return openPvModal(j);   // 새로 나온 게 없으면 처음으로
 }
+// v32.2: ⚡ 다음 영상 미리 준비 — 지금 영상이 나오기 시작하면 다음에 틀 영상의 파일 주소를 서버가 미리 찾아 둠 (15분 기억) → ▶ 누르면 바로
+function warmNext(idx) {
+  for (let i = 1; i <= Math.min(pvList.length - 1, 6); i++) {
+    const n = pvList[(idx + i) % pvList.length];
+    if (n && canPlayIn(n.href)) { if (ownPlayable(n.href) && !warmed.has(n.href)) { warmed.add(n.href); fetch('/src?u=' + encodeURIComponent(n.href)).catch(() => {}); } return; }
+  }
+}
+const warmed = new Set();
+// v32.2: 👆 영상 위 손짓 — 두 번 톡: 왼쪽 ⏪10초 · 오른쪽 ⏩10초 (연달아 톡톡톡 하면 계속 더함) · 위로 쓸기: 다음 영상 · 아래로 쓸기: 이전 영상
+function vidGestures(v, box, go) {
+  let t0 = 0, x0 = 0, y0 = 0, lastTap = 0, streak = 0, badgeT = 0;
+  const badge = Object.assign(document.createElement('div'), { className: 'gest-badge' });
+  box.appendChild(badge);
+  const show = txt => { badge.textContent = txt; badge.classList.add('on'); clearTimeout(badgeT); badgeT = setTimeout(() => badge.classList.remove('on'), 700); };
+  v.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; const p = e.touches[0]; t0 = Date.now(); x0 = p.clientX; y0 = p.clientY; }, { passive: true });
+  v.addEventListener('touchend', e => {
+    const p = e.changedTouches[0], dx = p.clientX - x0, dy = p.clientY - y0, dt = Date.now() - t0;
+    if (dt < 600 && Math.abs(dy) > 90 && Math.abs(dy) > Math.abs(dx) * 1.5) { show(dy < 0 ? '⏭ 다음 영상' : '⏮ 이전 영상'); setTimeout(() => go(dy < 0 ? 1 : -1), 150); return; }
+    if (dt > 300 || Math.abs(dx) > 25 || Math.abs(dy) > 25) return;
+    const now = Date.now(), r = v.getBoundingClientRect(), side = p.clientX < r.left + r.width / 3 ? -1 : p.clientX > r.right - r.width / 3 ? 1 : 0;
+    if (now - lastTap < 350 && side) {
+      e.preventDefault(); streak = Math.min(streak + 1, 12);
+      if (v.duration > 0) v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + side * 10));
+      show((side < 0 ? '⏪ ' : '⏩ ') + streak * 10 + '초');
+      lastTap = now; return;
+    }
+    streak = 0; lastTap = now;
+  }, { passive: false });
+}
 function openPvModal(idx) {
   const c = pvList[idx];
   if (!c) return;
@@ -213,7 +242,11 @@ function openPvModal(idx) {
       else {   // v19.8: 잠깐 끊긴 경우가 많아서 🔄 다시 시도 (예전엔 안내만 떠서 다시 할 방법이 없었음)
         const again = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary', textContent: '🔄 다시 시도' });
         again.addEventListener('click', () => openPvModal(idx));
-        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' + (why ? ` · 이유: ${why}` : '') }), again, ' ', playDiagBtn(c)); renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
+        pl.replaceChildren(Object.assign(document.createElement('div'), { className: 'hint pvm-nofile', textContent: '이 영상은 파일을 못 받았어요 (잠깐 끊겼을 수 있어요) — 다시 시도하거나 더보기 안 🔗 사이트에서 열기' + (why ? ` · 이유: ${why}` : '') }), again, ' ', playDiagBtn(c));
+        // v32.2: ⏯ 자동 다음이 켜져 있으면 안 되는 영상에서 멈추지 않고 3초 뒤 다음으로 (그 사이 아무 데나 누르면 그대로 둠)
+        if (pvAutoNext && pvList.length > 1) { const cd = Object.assign(document.createElement('div'), { className: 'hint', textContent: '⏯ 3초 뒤 다음 영상으로 넘어가요 (화면을 누르면 멈춤)' }); pl.append(cd);
+          const tm = setTimeout(() => { if (pvNow === idx && $('pvModal')) nav(1); }, 3000);
+          const stop = () => { clearTimeout(tm); cd.remove(); }; pl.addEventListener('pointerdown', stop, { once: true }); } renderScenes(); timeRow.replaceChildren(); } }); pl.appendChild(vid); attachGestures(vid, { scrub: true, onTap: () => { if (isBig(pl)) pl.classList.toggle('fs-hide'); } }); setupSound(vid, c, sndRow); setupTime(vid, c, timeRow, pipBox); }   // v18.6: 👆 두 번 탭 ∓10초 · 꾹 2배
   else { f.src = emb; pl.appendChild(f); embTime(); }
   const row = document.createElement('div');
   row.className = 'pvm-row';
@@ -285,6 +318,7 @@ function openPvModal(idx) {
   };
   renderScenes();
   if (vid) { vid.addEventListener('loadedmetadata', renderScenes); vid.addEventListener('ended', () => { if (pvAutoNext) nav(1); }); }
+  if (vid) { vidGestures(vid, pl, d => nav(d)); vid.addEventListener('playing', () => warmNext(idx), { once: true }); }
   // v19.3: 단순하게 — 영상 · 조작 한 줄(±10초·속도·⛶) · 장면 · 이전/찜/다음 · 나머지는 [⋯ 더보기] 안에
   const stFn = () => vid && vid.duration > 0 ? [...scenes.querySelectorAll('button[data-t]')].map(b => +b.dataset.t) : [];
   const ctl = vid ? playerControls([vid], pl, stFn) : null;

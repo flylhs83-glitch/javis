@@ -873,3 +873,6 @@ body[data-pvc="3"] .pv-play { width: 26px; height: 26px; font-size: 12px; }
   .pv-hold-tip button { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; background: #3a2a10; border: 1px solid #e0a030; color: #ffd27a; }
 
 .pvm-ctl.dead button { opacity: .35; }
+/* v32.2: 👆 영상 위 손짓 표시 (⏪ 10초 · ⏭ 다음 영상) */
+.gest-badge { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.9); background: rgba(0,0,0,.7); color: #fff; font-size: 22px; font-weight: 700; padding: 10px 18px; border-radius: 14px; pointer-events: none; opacity: 0; transition: opacity .15s, transform .15s; z-index: 5; }
+.gest-badge.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
