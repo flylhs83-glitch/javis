@@ -3462,7 +3462,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '31.4', APP_DATE = '2026-12-14';
+const APP_VERSION = '31.5', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -3667,15 +3667,22 @@ const SITE_ALIAS = {
   '레드기프': 'RedGIFs', '레드짤': 'RedGIFs', 'redgifs': 'RedGIFs',
   '비그': 'Beeg', 'beeg': 'Beeg', '에이치큐포너': 'HQPorner', 'hqporner': 'HQPorner', '누드비스타': 'NudeVista',
   '클립포세일': 'Clips4Sale', '팬슬리': 'Fansly', 'fansly': 'Fansly',
+  '누비드': 'Nuvid', '닥터튜버': 'DrTuber', '비바튜브': 'VivaTube', '조질라': 'Xozilla', '튜브오리진': 'TubeOrigin',   // v31.5
 };
 const GO_WORDS = new Set(['찾아줘', '찾아', '검색해줘', '검색해', '검색', '보여줘', '틀어줘', '틀어', '열어줘', '열어',
   '재생', '재생해줘', '보고싶어', '보고싶다', '줘', '해줘']);
 let cmdTarget = null, cmdGo = false, lastCmdText = '';
+let cmdOnly = null;   // v31.5: 'nuvid만 질싸' → 미리보기를 그 사이트 결과로만 (앱 안에서)
 let lastUnkKo = [];   // v31.2: 사전에 없는 한글 말 (한글 사이트 검색어에 그대로 넣음)
 function extractCommand(raw) {
   let target = null, go = false;
   const keep = [];
+  let only = null;
   for (const tok of raw.split(/\s+/)) {
+    // v31.5: '사이트이름만' (예: nuvid만 · 누비드만) → 그 사이트 결과만 미리보기 (새 탭으로 안 열림)
+    const mo = tok.match(/^(.+?)만$/);
+    if (mo) { const k = mo[1].toLowerCase(), nm = SITE_ALIAS[k] || ALL_SITES.find(s => s.name.toLowerCase() === k)?.name, st = nm && ALL_SITES.find(s => s.name === nm && s.search);
+      if (st) { only = st; continue; } }
     const base = tok.replace(PARTICLE_RE, '').toLowerCase();
     const site = SITE_ALIAS[base] || SITE_ALIAS[tok.toLowerCase()] ||
       ALL_SITES.find(s => s.name.toLowerCase() === base)?.name;
@@ -3683,7 +3690,7 @@ function extractCommand(raw) {
     if (GO_WORDS.has(tok) || GO_WORDS.has(base)) { go = true; continue; }
     keep.push(tok);
   }
-  return { text: keep.join(' '), target, go };
+  return { text: keep.join(' '), target, go, only };
 }
 
 /* ───────── 문장 조합 규칙 ─────────
@@ -5105,14 +5112,14 @@ function minusRe() {
 function convert(live = false) {
   const val = $('keyword').value;
   const raw = val.trim();
-  if (!raw) { parts = []; cmdTarget = null; cmdGo = false; renderChips(); $('english').value = ''; $('status').replaceChildren(); render(); renderRelated(); updateFavBtn(); return; }
+  if (!raw) { parts = []; cmdTarget = null; cmdGo = false; cmdOnly = null; renderChips(); $('english').value = ''; $('status').replaceChildren(); render(); renderRelated(); updateFavBtn(); return; }
   syncNomoFromWords();
   // 🎤 하드 명령 (Enter·음성일 때만 실행, 타이핑 중엔 글자만 빼고 넘어감)
   const hc = parseHardCmds(raw);
   if (hc.any && !live) { applyHardCmds(hc); return; }
   const cmd = extractCommand(stripMinus(hc.text || raw));
   lastCmdText = cmd.text;
-  cmdTarget = cmd.target; cmdGo = cmd.go;
+  cmdTarget = cmd.target; cmdGo = cmd.go; cmdOnly = cmd.only || null;
   const r = translate(cmd.text || '');
   lastUnkKo = r.unknown.filter(u => HANGUL_RE.test(u));
   if (live && !/\s$/.test(val)) {
@@ -6250,6 +6257,7 @@ const zhDupSkip = s => !(koOnly() && koOnlySite(s) && !s.noCheck) && (s.noCheck 
   || (/🇰🇷|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(s.name) && !(typeof pvSea !== 'undefined' && pvSea && SITES[MREG[pvSeaR].sec].includes(s)) && !SECS_OF_FLAGS.some(id => secOpen(id) && SITES[id].includes(s))));   // v16.2: 한글만 검색이면 한글 사이트는 칸이 닫혀 있어도 확인   // 동남아 칸도 같은 사이트를 다른 말로 한 번 더 → 필요할 때만
 function resTargets() {
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
+  if (cmdOnly) return query || koOnly() ? [siteHref(cmdOnly, query, ja, nomo)] : [];   // v31.5: 그 사이트만
   return ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && (query || koSearchable(s)))
     .map(s => siteHref(s, query, ja, nomo));
 }
@@ -6985,7 +6993,7 @@ const baseName = n => n.split(' ')[0];
 function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const list = regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
+  const list = cmdOnly ? [[cmdOnly.name, siteHref(cmdOnly, query, ja, nomo)]] : regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koSearchable(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
@@ -7071,7 +7079,9 @@ function previewData() {
     if (R.countries[c][2].test(t) || nameHit(t)) return true;   // v30.9: 친 닉네임이 제목에 있으면 남김 (사용자 승인)
     if (pvSeaC === 'all' && (Object.values(R.countries).some(x => x[2].test(t)) || (REG_EXTRA[pvSeaR] && REG_EXTRA[pvSeaR].test(t)))) return true;
     notJp++; return false; };
-  const lists = trendActive()
+  const lists = cmdOnly && (query || koOnly())   // v31.5: 'nuvid만' → 그 사이트 결과만 (지역·숨김·깨짐 상관없이)
+    ? [[cmdOnly, srcItems(siteHref(cmdOnly, query, ja, nomo)).filter(keep)]].filter(x => x[1].length)
+    : trendActive()
     ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(name, it) : pvCn ? cnOk(name, it) : pvJp ? jpOk(name, it) : true)]).filter(x => x[1].length)   // v28.4: 🔥 지금 뜨는도 나라 표시 확인
     : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)
@@ -8359,6 +8369,7 @@ function pvChips() {
   try { const F = curFilter(), on = [F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', !(hardSet.size === 1 && hardSet.has(0)) && '강도'].filter(Boolean);
     if (on.length) out.push(['🎚 검색 필터 ' + on.join('·'), resetFilters]); } catch (e) {}
   if (pvOwnOnly) out.push(['▶ 내 플레이어만', () => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); redo(); }]);
+  if (cmdOnly) { const nm = cmdOnly.name; out.push(['🎯 ' + nm + '만', () => { $('keyword').value = $('keyword').value.split(/\s+/).filter(t => !/만$/.test(t) || !t.toLowerCase().startsWith(nm.toLowerCase()) && SITE_ALIAS[t.slice(0, -1).toLowerCase()] !== nm).join(' '); }, true]); }
   if (pvSite) out.push(['🌐 ' + pvSite + '만', () => { pvSite = ''; redo(); }]);
   if (pvMin) out.push([`🎬 맛보기 ${pvMin}분↓ 제외`, () => { pvMin = 0; store.set('ms.pvMin', 0); redo(); }]);
   if (pvHideSeen) out.push(['👁 본 영상 숨김', () => { pvHideSeen = false; store.set('ms.pvHideSeen', false); redo(); }]);

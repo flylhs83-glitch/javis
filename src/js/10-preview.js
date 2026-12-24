@@ -232,7 +232,7 @@ const baseName = n => n.split(' ')[0];
 function pageRule(n) { return PAGE_RULES[n] || PAGE_RULES[baseName(n)]; }
 function pageSources() {   // [사이트 이름, 1페이지 주소] — 지금 보는 모드 기준, 결과가 있던 곳만
   const query = $('english').value.trim(), ja = jaQuery(), nomo = $('nomo').checked;
-  const list = regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
+  const list = cmdOnly ? [[cmdOnly.name, siteHref(cmdOnly, query, ja, nomo)]] : regionOn() && !koOnly() ? regionSources().map(x => [x[1], x[2]])
     : ALL_SITES.filter(s => s.search && !isHidden(s) && !PAID.has(s.name) && !SILENT.has(s.name) && !zhDupSkip(s) && !isBroken(s) && !(pvNoStory && STORY_SITES.has(s.name)) && (query || koSearchable(s))).map(s => [s.name, siteHref(s, query, ja, nomo)]);
   return list.filter(([n, u]) => pageRule(n) && (resInfo[u] || {}).st === 'yes');
 }
@@ -318,7 +318,9 @@ function previewData() {
     if (R.countries[c][2].test(t) || nameHit(t)) return true;   // v30.9: 친 닉네임이 제목에 있으면 남김 (사용자 승인)
     if (pvSeaC === 'all' && (Object.values(R.countries).some(x => x[2].test(t)) || (REG_EXTRA[pvSeaR] && REG_EXTRA[pvSeaR].test(t)))) return true;
     notJp++; return false; };
-  const lists = trendActive()
+  const lists = cmdOnly && (query || koOnly())   // v31.5: 'nuvid만' → 그 사이트 결과만 (지역·숨김·깨짐 상관없이)
+    ? [[cmdOnly, srcItems(siteHref(cmdOnly, query, ja, nomo)).filter(keep)]].filter(x => x[1].length)
+    : trendActive()
     ? trendSrc.map(([label, name, u]) => [{ name, label }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(name, it) : pvCn ? cnOk(name, it) : pvJp ? jpOk(name, it) : true)]).filter(x => x[1].length)   // v28.4: 🔥 지금 뜨는도 나라 표시 확인
     : regionOn() && !koOnly()
     ? regionSources().map(([label, name, u, alt]) => [{ name, label, alt }, srcItems(u).filter(keep).filter(it => pvSea ? seaOk(label, it) : pvCn ? cnOk(label, it) : jpOk(label, it))]).filter(x => x[1].length)

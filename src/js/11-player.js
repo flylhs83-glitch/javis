@@ -617,6 +617,7 @@ function pvChips() {
   try { const F = curFilter(), on = [F.sort !== 'rel' && '정렬', +F.dur && '길이', F.hd && 'HD', moodOn && '분위기', amaOn && '아마추어', !(hardSet.size === 1 && hardSet.has(0)) && '강도'].filter(Boolean);
     if (on.length) out.push(['🎚 검색 필터 ' + on.join('·'), resetFilters]); } catch (e) {}
   if (pvOwnOnly) out.push(['▶ 내 플레이어만', () => { pvOwnOnly = false; store.set('ms.pvOwnOnly', false); redo(); }]);
+  if (cmdOnly) { const nm = cmdOnly.name; out.push(['🎯 ' + nm + '만', () => { $('keyword').value = $('keyword').value.split(/\s+/).filter(t => !/만$/.test(t) || !t.toLowerCase().startsWith(nm.toLowerCase()) && SITE_ALIAS[t.slice(0, -1).toLowerCase()] !== nm).join(' '); }, true]); }
   if (pvSite) out.push(['🌐 ' + pvSite + '만', () => { pvSite = ''; redo(); }]);
   if (pvMin) out.push([`🎬 맛보기 ${pvMin}분↓ 제외`, () => { pvMin = 0; store.set('ms.pvMin', 0); redo(); }]);
   if (pvHideSeen) out.push(['👁 본 영상 숨김', () => { pvHideSeen = false; store.set('ms.pvHideSeen', false); redo(); }]);

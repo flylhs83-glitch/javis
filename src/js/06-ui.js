@@ -368,14 +368,14 @@ function minusRe() {
 function convert(live = false) {
   const val = $('keyword').value;
   const raw = val.trim();
-  if (!raw) { parts = []; cmdTarget = null; cmdGo = false; renderChips(); $('english').value = ''; $('status').replaceChildren(); render(); renderRelated(); updateFavBtn(); return; }
+  if (!raw) { parts = []; cmdTarget = null; cmdGo = false; cmdOnly = null; renderChips(); $('english').value = ''; $('status').replaceChildren(); render(); renderRelated(); updateFavBtn(); return; }
   syncNomoFromWords();
   // 🎤 하드 명령 (Enter·음성일 때만 실행, 타이핑 중엔 글자만 빼고 넘어감)
   const hc = parseHardCmds(raw);
   if (hc.any && !live) { applyHardCmds(hc); return; }
   const cmd = extractCommand(stripMinus(hc.text || raw));
   lastCmdText = cmd.text;
-  cmdTarget = cmd.target; cmdGo = cmd.go;
+  cmdTarget = cmd.target; cmdGo = cmd.go; cmdOnly = cmd.only || null;
   const r = translate(cmd.text || '');
   lastUnkKo = r.unknown.filter(u => HANGUL_RE.test(u));
   if (live && !/\s$/.test(val)) {

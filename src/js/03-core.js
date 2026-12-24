@@ -17,7 +17,7 @@ const dirtySections = new Set();   // 접혀 있어서 아직 안 그린 섹션 
 // 🔎 결과 확인 상태 (TDZ 방지로 위쪽에 선언)
 /* ───────── 버전 ─────────
    고칠 때마다 숫자를 올림 (화면 제목 아래에 표시). 서버 버전은 자비스 서버로 열 때만 표시 */
-const APP_VERSION = '31.4', APP_DATE = '2026-12-14';
+const APP_VERSION = '31.5', APP_DATE = '2026-12-14';
 const RES_OK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
 const resInfo = {};
 // v10.2: 검색 주소 → 그 주소에 넣은 검색어 (결과가 없으면 서버가 단어를 줄여 다시 찾을 때 씀)
@@ -222,15 +222,22 @@ const SITE_ALIAS = {
   '레드기프': 'RedGIFs', '레드짤': 'RedGIFs', 'redgifs': 'RedGIFs',
   '비그': 'Beeg', 'beeg': 'Beeg', '에이치큐포너': 'HQPorner', 'hqporner': 'HQPorner', '누드비스타': 'NudeVista',
   '클립포세일': 'Clips4Sale', '팬슬리': 'Fansly', 'fansly': 'Fansly',
+  '누비드': 'Nuvid', '닥터튜버': 'DrTuber', '비바튜브': 'VivaTube', '조질라': 'Xozilla', '튜브오리진': 'TubeOrigin',   // v31.5
 };
 const GO_WORDS = new Set(['찾아줘', '찾아', '검색해줘', '검색해', '검색', '보여줘', '틀어줘', '틀어', '열어줘', '열어',
   '재생', '재생해줘', '보고싶어', '보고싶다', '줘', '해줘']);
 let cmdTarget = null, cmdGo = false, lastCmdText = '';
+let cmdOnly = null;   // v31.5: 'nuvid만 질싸' → 미리보기를 그 사이트 결과로만 (앱 안에서)
 let lastUnkKo = [];   // v31.2: 사전에 없는 한글 말 (한글 사이트 검색어에 그대로 넣음)
 function extractCommand(raw) {
   let target = null, go = false;
   const keep = [];
+  let only = null;
   for (const tok of raw.split(/\s+/)) {
+    // v31.5: '사이트이름만' (예: nuvid만 · 누비드만) → 그 사이트 결과만 미리보기 (새 탭으로 안 열림)
+    const mo = tok.match(/^(.+?)만$/);
+    if (mo) { const k = mo[1].toLowerCase(), nm = SITE_ALIAS[k] || ALL_SITES.find(s => s.name.toLowerCase() === k)?.name, st = nm && ALL_SITES.find(s => s.name === nm && s.search);
+      if (st) { only = st; continue; } }
     const base = tok.replace(PARTICLE_RE, '').toLowerCase();
     const site = SITE_ALIAS[base] || SITE_ALIAS[tok.toLowerCase()] ||
       ALL_SITES.find(s => s.name.toLowerCase() === base)?.name;
@@ -238,7 +245,7 @@ function extractCommand(raw) {
     if (GO_WORDS.has(tok) || GO_WORDS.has(base)) { go = true; continue; }
     keep.push(tok);
   }
-  return { text: keep.join(' '), target, go };
+  return { text: keep.join(' '), target, go, only };
 }
 
 /* ───────── 문장 조합 규칙 ─────────
