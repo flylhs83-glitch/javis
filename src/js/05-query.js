@@ -117,6 +117,12 @@ function translate(korean) {
         if (fk) { hitKeys = [fk]; fixed.push(`${c}→${fk}`); break; }
       }
     }
+    if (!hitKeys) {   // v31.7: 사전 말 + 군글자 하나 (질싸나·유부녀야·애널요) → 그 사전 말 (마지막 수단 · 알려 줌)
+      for (const c of cands) {
+        const k = c.length >= 3 && HANGUL_RE.test(c.slice(-1)) ? c.slice(0, -1) : '';
+        if (k && dict[k]) { hitKeys = [k]; fixed.push(`${c}→${k}`); break; }
+      }
+    }
     hitKeys ? hitKeys.forEach(k => push(k, dict[k])) : unknown.push(tok);
   }
   const combined = applyCombos(parts, seenSkip);
