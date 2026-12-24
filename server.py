@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '12.2'
+SERVER_VERSION = '12.3'
 CHECKS_PAR = 32   # 12.1: /checks 한 번에 같이 확인하는 수 (실측 16 → 95% 6초 · 32 → 3~4초)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
@@ -571,6 +571,10 @@ def apply_update():
     import threading
     def restart():
         time.sleep(1)
+        try:
+            cache_save()   # 12.3: 업데이트로 다시 켜져도 방금 찾은 결과는 그대로
+        except Exception:
+            pass
         os.execv(sys.executable, [sys.executable, me])
     threading.Thread(target=restart, daemon=True).start()
     return True
@@ -1893,6 +1897,8 @@ def _judge_store(key, url, lang):
     with _cache_lock:
         _cache[key] = (time.time(), res)
         _cache.move_to_end(key)
+        if res.get('st') == 'yes':
+            _cache_dirty[0] = True
         while len(_cache) > CACHE_MAX:
             _cache.popitem(last=False)
     return res
@@ -1906,6 +1912,10 @@ def _refresh_bg(key, url, lang):
             _refreshing.discard(key)
 
 
+_inflight = {}   # 12.3: 같은 주소를 동시에 두 번 받지 않음 (먼저 받는 쪽 결과를 같이 씀)
+STATS = {'start': time.time(), 'judge': 0, 'hit': 0, 'stale': 0, 'shared': 0, 'disk': 0}
+
+
 def cached_judge(url, lang=None):
     key = url + ('|' + lang if lang else '')
     with _cache_lock:
@@ -1914,6 +1924,7 @@ def cached_judge(url, lang=None):
             _cache.move_to_end(key)
     age = time.time() - hit[0] if hit else 1e9
     if hit and age < (20 if hit[1].get('err') else 600):   # 3.0: 연결 오류는 20초만 기억
+        STATS['hit'] += 1
         return hit[1]
     if hit and not hit[1].get('err') and hit[1].get('st') == 'yes' and age < SWR_MAX:
         with _cache_lock:
@@ -1921,8 +1932,73 @@ def cached_judge(url, lang=None):
             _refreshing.add(key)
         if go:
             threading.Thread(target=_refresh_bg, args=(key, url, lang), daemon=True).start()
+        STATS['stale'] += 1
         return hit[1]
-    return _judge_store(key, url, lang)
+    with _cache_lock:
+        ev = _inflight.get(key)
+        mine = ev is None
+        if mine:
+            ev = _inflight[key] = threading.Event()
+    if not mine:   # 12.3: 다른 요청이 지금 받는 중 → 기다렸다가 그 결과
+        ev.wait(CHECK_WAIT)
+        with _cache_lock:
+            hit = _cache.get(key)
+        if hit:
+            STATS['shared'] += 1
+            return hit[1]
+        return _judge_store(key, url, lang)
+    try:
+        STATS['judge'] += 1
+        return _judge_store(key, url, lang)
+    finally:
+        with _cache_lock:
+            _inflight.pop(key, None)
+        ev.set()
+
+
+# 12.3: 💾 찾은 결과를 파일로도 기억 — 폰이 서버를 껐다 켜거나 [서버 업데이트] 뒤에도 1시간 안에 같은 검색은 바로 (뒤에서 새로 받아 바꿈)
+CHECK_WAIT = 40
+CACHE_FILE = os.path.join(ROOT, 'cache', 'judge.json.gz')
+_cache_dirty = [False]
+
+
+def cache_save():
+    now = time.time()
+    with _cache_lock:
+        keep = [(k, t, r) for k, (t, r) in _cache.items() if r.get('st') == 'yes' and not r.get('err') and now - t < SWR_MAX][-600:]
+        _cache_dirty[0] = False
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+    tmp = CACHE_FILE + '.tmp'
+    with gzip.open(tmp, 'wt', encoding='utf-8') as f:
+        json.dump({'v': 1, 'items': keep}, f, ensure_ascii=False)
+    os.replace(tmp, CACHE_FILE)
+    return len(keep)
+
+
+def cache_load():
+    try:
+        with gzip.open(CACHE_FILE, 'rt', encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError, EOFError):
+        return 0
+    now, n = time.time(), 0
+    with _cache_lock:
+        for k, t, r in d.get('items', []):
+            if isinstance(k, str) and isinstance(r, dict) and now - float(t) < SWR_MAX and k not in _cache:
+                _cache[k] = (float(t), r)
+                n += 1
+    STATS['disk'] = n
+    return n
+
+
+def cache_loop():
+    while True:
+        time.sleep(30)
+        if _cache_dirty[0]:
+            try:
+                cache_save()
+            except Exception:
+                pass
 
 
 # XVideos·XNXX는 요청 언어에 맞춰 제목을 번역해서 보여줌 (한국어로 바뀌면 일본 작품인지 알 수 없음)
@@ -3005,7 +3081,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_bytes('application/json', b'{"ok":1}')
         if p.path == '/info':
             sync_files()
-            return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version']}).encode())
+            return self.send_bytes('application/json', json.dumps({'server': SERVER_VERSION, 'update': _pending['version'], 'stats': {**STATS, 'up': int(time.time() - STATS['start']), 'cache': len(_cache)}}).encode())
         if p.path == '/diag':   # 11.7: 🩺 진단 저장 (사이트 목록에 있는 주소만)
             qs = urllib.parse.parse_qs(p.query)
             u = (qs.get('u') or [''])[0]
@@ -3228,4 +3304,6 @@ if __name__ == '__main__':
     else:
         sys.exit(1)
     threading.Thread(target=codes_loop, daemon=True).start()   # 3.5: 🗂 품번 모음 자동 새로고침
+    cache_load()   # 12.3: 💾 지난번 결과
+    threading.Thread(target=cache_loop, daemon=True).start()
     srv.serve_forever()

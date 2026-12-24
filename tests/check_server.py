@@ -221,6 +221,22 @@ finally:
     S.fetch = _f; S.host_ok = _hok; S._src_cache.clear()
 eq('12.2: AnyPorn · XXXBunker · Fyptt HLS · Heavy-R · 영상 창 대신', [q_(r12[0]), q_(r12[1]), (r12[2].get('kind'), r12[2].get('src')), q_(r12[3]), (r12[4].get('st') != 'ok', r12[4].get('embed'))],
    [['https://anyporn.com/get_file/1/ab/1000/1/1_360p.mp4/?v-acctoken=x'], ['https://relay1.xxxbunker.com/videos/internal/abc.mp4'], ('hls', 'https://stream.fyptt.to/hls/Q.m3u8?token=t&expires=1'), ['https://b-cdn.heavy-r.com/vid/50/a.mp4'], (True, 'https://www.pornhub.com/embed/abc123')])
+# 12.3: 같은 주소 동시에 한 번만 받기 · 💾 결과 파일로 기억했다가 다시 켜면 읽기
+import threading as _th, tempfile as _tf
+_jg = S.judge; _calls = []
+def _slow_judge(u, lang=None):
+    _calls.append(u); time.sleep(0.3); return {'st': 'yes', 'n': 1, 'items': [{'href': u, 'title': 't'}]}
+S.judge = _slow_judge; S._cache.clear()
+try:
+    _out = []
+    _ts = [_th.Thread(target=lambda: _out.append(S.cached_judge('https://same.example/q'))) for _ in range(5)]
+    [t.start() for t in _ts]; [t.join() for t in _ts]
+    _cf = S.CACHE_FILE; S.CACHE_FILE = os.path.join(_tf.mkdtemp(), 'c', 'judge.json.gz')
+    _saved = S.cache_save(); S._cache.clear(); _loaded = S.cache_load()
+    _again = S.cached_judge('https://same.example/q')
+finally:
+    S.judge = _jg; S.CACHE_FILE = _cf; S._cache.clear()
+eq('12.3: 동시에 5번 → 1번만 받음 · 파일로 기억했다 다시 읽음', (len(_calls), len(_out), all(o.get('st') == 'yes' for o in _out), _saved, _loaded, len(_calls), _again.get('st')), (1, 5, True, 1, 1, 1, 'yes'))
 eq('일본어 주소는 %로', S._iri('https://fans-sokuhou.com/genres/人妻/'), 'https://fans-sokuhou.com/genres/%E4%BA%BA%E5%A6%BB/')
 eq('Upornia·VJAV는 TXXX 계열', ('upornia.com' in S.TXXX_NET, 'vjav.com' in S.TXXX_NET), (True, True))
 FS = ('<div class="item" data-id="1" data-tags="素人|ハメ撮り" data-mp4="https://video.twimg.com/a/1.mp4"><a class="th" href="/v/1/" title="――――" style="x"><img src="https://pbs.twimg.com/t/1.jpg" alt=""></a></div>'
