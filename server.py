@@ -5,13 +5,14 @@
 - /check?u=<검색 주소> : 그 검색 페이지를 받아서 결과 있음/없음/확인불가를 JSON으로 돌려줌
 - 도구(index.html)에 적힌 사이트 주소로만 요청함 (아무 주소나 대신 받아주는 프록시가 되지 않게)
 """
-import datetime, gzip, html as H, json, os, re, sys, time, zlib
+import concurrent.futures, datetime, gzip, html as H, json, os, re, sys, time, zlib
 from html.parser import HTMLParser
 import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '12.0'
+SERVER_VERSION = '12.1'
+CHECKS_PAR = 32   # 12.1: /checks 한 번에 같이 확인하는 수 (실측 16 → 95% 6초 · 32 → 3~4초)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
 PORT = int(os.environ.get('JARVIS_PORT', '8765'))
@@ -2857,9 +2858,20 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         p = urllib.parse.urlsplit(self.path)
-        if p.path not in ('/apply-update', '/backup', '/rimg', '/kot') or not self.host_ok_local() or not self.headers.get('Origin'):
+        if p.path not in ('/apply-update', '/backup', '/rimg', '/kot', '/checks') or not self.host_ok_local() or not self.headers.get('Origin'):
             self.send_error(403)
             return
+        if p.path == '/checks':   # 12.1: 여러 사이트 확인을 한 번에 — 브라우저는 같은 서버에 6개씩만 보내서 줄 서느라 느렸음 → 서버가 16개씩 같이 확인하고 끝나는 대로 한 줄씩 보냄
+            n = int(self.headers.get('Content-Length') or 0)
+            if not 0 < n <= 400_000:
+                self.send_error(400)
+                return
+            try:
+                jobs = [j for j in json.loads(self.rfile.read(n)) if isinstance(j, dict) and isinstance(j.get('u'), str)][:400]
+            except Exception:
+                self.send_error(400)
+                return
+            return self.checks_stream(jobs)
         if p.path == '/rimg':   # 8.2: 📷 캡처로 찾기
             n = int(self.headers.get('Content-Length') or 0)
             if not 0 < n <= RIMG_MAX or not (self.headers.get('Content-Type') or '').startswith('image/'):
@@ -3155,6 +3167,30 @@ class Handler(SimpleHTTPRequestHandler):
             pass
         finally:
             r.close()
+
+    def checks_stream(self, jobs):
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/x-ndjson')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Connection', 'close')
+        self.end_headers()
+        def one(j):
+            u = j['u']
+            try:
+                r = check(u, str(j.get('c') or ''), bool(j.get('o')), str(j.get('w') or '')) if host_ok(u) else {'st': 'unk', 'why': 'host-not-allowed'}
+            except Exception:
+                r = {'st': 'unk', 'why': 'err'}
+            return u, r
+        with concurrent.futures.ThreadPoolExecutor(max_workers=CHECKS_PAR) as ex:
+            futs = [ex.submit(one, j) for j in jobs]
+            try:
+                for f in concurrent.futures.as_completed(futs):
+                    u, r = f.result()
+                    self.wfile.write((json.dumps({'u': u, 'r': r}) + '\n').encode())
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):   # 화면이 새 검색으로 넘어가면 남은 건 그만
+                for f in futs:
+                    f.cancel()
 
     def send_bytes(self, ctype, data, cache='no-store'):
         self.send_response(200)

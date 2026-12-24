@@ -18,6 +18,7 @@ const OWN_93 = /^adult\.contents\.fc2\.com\/article\/\d{5,8}\//i;   // v24.7: 9.
 var SRV93 = false, SRV97 = false, SRV98 = false;
 var SRV119 = false;   // v31.4: 서버 11.9부터 Xozilla·WatchMyGF
 const OWN_119 = /^(?:www\.)?(?:xozilla\.com\/videos\/\d+|watchmygf\.me\/video\/)/i;
+var SRV121 = false;   // v32.0: 서버 12.1부터 /checks (여러 곳 한 번에 확인)
 var SRV120 = false;   // v31.9: 서버 12.0부터 DrTuber·VivaTube (Nuvid와 같은 플레이어 · Nuvid도 12.0에서 다시 됨)
 const OWN_120 = /^(?:[a-z0-9-]+\.)?(?:drtuber\.com|vivatube\.com)\/video\/\d+/i;
 var SRV104 = false, SRV107 = false, SRV109 = false, SRV110 = false, SRV111 = false, SRV112 = false, SRV114 = false;   // v28.7: 10.4부터 UkDevilz·AVJB (서버가 정식 작품만 남김 — 옛 서버면 이 두 곳은 확인 안 함)
@@ -892,7 +893,7 @@ function queueTags(hrefs, after) {
     tagWait.delete(h); } };
   Promise.all([w(), w(), w()]).then(() => (after || (() => { pvSig = ''; schedulePreview(); }))());
 }
-const NEED_SERVER = '12.0';   // v31.9: Nuvid 다시 · DrTuber·VivaTube 우리 플레이어
+const NEED_SERVER = '12.1';   // v32.0: 여러 곳 한 번에 확인 (검색 빨라짐)
 const NEED_SERVER_OLD = '11.4';   // v30.0: PerfectGirls·PornHat·PornoBrasil 우리 플레이어
 //   // v29.9: 우리 플레이어 사이트들이 서버 11.0~11.3 기능을 씀 (옛 서버면 TokyoMotion 등이 사이트로만 열림 → 맨 위에 안내) · v14.6: 이 화면이 기대하는 서버 버전 (낮으면 맨 위에 안내) · v18.3: Eporner 우리 플레이어 5.8 · v18.5: 우리 플레이어 사이트 넓힘 5.9 · v24.6: FC2 품번 정보 9.2 · v24.7: FC2 샘플 재생 9.3
 let srvVer = '';   // v16.0: 서버 버전 (/info)
@@ -903,7 +904,7 @@ function renderVersion() {
   if (!RES_OK) return;
   fetch('/info').then(r => r.ok ? r.json() : null).then(i => {
     if (!i || !i.server) return;
-    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); SRV110 = !verLt(srvVer, '11.0'); SRV111 = !verLt(srvVer, '11.1'); SRV112 = !verLt(srvVer, '11.2'); SRV114 = !verLt(srvVer, '11.4'); SRV119 = !verLt(srvVer, '11.9'); SRV120 = !verLt(srvVer, '12.0'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
+    srvVer = i.server; SRV59 = !verLt(srvVer, '5.9'); SRV60 = !verLt(srvVer, '6.0'); SRV61 = !verLt(srvVer, '6.1'); SRV62 = !verLt(srvVer, '6.2'); SRV78 = !verLt(srvVer, '7.8'); SRV80 = !verLt(srvVer, '8.0'); SRV82 = !verLt(srvVer, '8.2'); SRV83 = !verLt(srvVer, '8.3'); SRV85 = !verLt(srvVer, '8.5'); SRV93 = !verLt(srvVer, '9.3'); SRV97 = !verLt(srvVer, '9.7'); SRV98 = !verLt(srvVer, '9.8'); SRV104 = !verLt(srvVer, '10.4'); SRV107 = !verLt(srvVer, '10.7'); SRV109 = !verLt(srvVer, '10.9'); SRV110 = !verLt(srvVer, '11.0'); SRV111 = !verLt(srvVer, '11.1'); SRV112 = !verLt(srvVer, '11.2'); SRV114 = !verLt(srvVer, '11.4'); SRV119 = !verLt(srvVer, '11.9'); SRV120 = !verLt(srvVer, '12.0'); SRV121 = !verLt(srvVer, '12.1'); $('rimgBtn').hidden = !SRV82; if (SRV59) { pvSig = ''; schedulePreview(); }
     setTimeout(() => autoBackup(), 8000);   // v16.0: 📦 자동 백업 (하루 한 번)
     el.textContent = `v${APP_VERSION} · ${APP_DATE} · 서버 ${i.server}`;
     if (verLt(i.server, NEED_SERVER) && !$('srvOld')) {

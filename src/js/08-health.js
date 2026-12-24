@@ -1,5 +1,30 @@
 // v25.1: 결과 확인 한 곳에 최대 35초 (서버가 느린 사이트를 30초까지 기다리니 그보다 조금 더) — 느린 사이트 몇 곳 때문에 '확인 중'이 1분 가까이 남던 것 (넘으면 '?'로)
 const CHECK_MAX_MS = 35000;
+// v32.0: 여러 곳을 한 번에 (/checks · 서버 12.1) — 브라우저는 같은 서버에 6개씩만 보내서 194곳이면 줄 서느라 27초 걸렸음
+//   서버가 16개씩 같이 확인하고 끝나는 대로 한 줄씩 보내 줌 → 받는 대로 onItem. 못 받은 곳은 끝에 'slow'로
+async function checkBatch(jobs, onItem, alive) {
+  if (!jobs.length) return;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), CHECK_MAX_MS + 25000), left = new Set(jobs.map(j => j.u));
+  const stop = setInterval(() => { if (!alive()) ac.abort(); }, 500);
+  try {
+    const res = await fetch('/checks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(jobs), signal: ac.signal });
+    if (!res.ok || !res.body) throw new Error('http ' + res.status);
+    const rd = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, k); buf = buf.slice(k + 1);
+        if (!line) continue;
+        try { const o = JSON.parse(line); if (left.delete(o.u) && alive()) onItem(o.u, o.r || {}); } catch {}
+      }
+    }
+  } catch (e) {} finally { clearTimeout(t); clearInterval(stop); }
+  if (alive()) for (const u of left) onItem(u, null);
+}
 function checkFetch(url) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), CHECK_MAX_MS); return fetch(url, { signal: ac.signal }).then(x => x.json()).finally(() => clearTimeout(t)); }
 /* ───────── 🔎 결과 있는 곳 확인 ─────────
    브라우저는 CORS 때문에 다른 사이트 검색 결과를 못 읽음 → Termux의 자비스 서버(server.py)가
@@ -298,21 +323,26 @@ async function checkResults() {
   const jpTube = new Set(regionSources().filter(x => /🇰🇷|🇯🇵|🇨🇳|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(x[0]) && /xvideos|xnxx/.test(x[2])).map(x => x[2]));   // 원래 제목(번역 전)으로 받기
   paintAllRes();
   HARD_VARS.clear();
+  const got1 = (u, r) => {
+    if (!r) resInfo[u] = { st: 'unk', why: 'slow' };
+    else { resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
+      if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now(); }
+    document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
+    clearTimeout(resBarT); resBarT = setTimeout(renderResBar, 300);   // v19.1: 결과마다 말고 몰아서
+    schedulePreview();
+  };
+  if (SRV121) await checkBatch(todo.map(u => ({ u, c: resCtl[u] || '', o: jpTube.has(u) ? 1 : 0, w: HREF_Q.get(u) || '' })), got1, () => run === resRun);
+  else {
   let i = 0;
   const worker = async () => {
     while (i < todo.length && run === resRun) {
       const u = todo[i++];
-      try {
-        const r = await checkFetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || ''));
-        resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
-        if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now();
-      } catch (e) { resInfo[u] = { st: 'unk', why: e && e.name === 'AbortError' ? 'slow' : '' }; }
-      document.querySelectorAll('.section a.site-btn').forEach(a => { if (a.href === u) paintRes(a); });
-      clearTimeout(resBarT); resBarT = setTimeout(renderResBar, 300);   // v19.1: 결과마다 말고 몰아서
-      schedulePreview();
+      try { got1(u, await checkFetch('/check?u=' + encodeURIComponent(u) + '&c=' + encodeURIComponent(resCtl[u] || '') + (jpTube.has(u) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(u) || ''))); }
+      catch (e) { resInfo[u] = { st: 'unk', why: e && e.name === 'AbortError' ? 'slow' : '' }; got1(u, resInfo[u]); }
     }
   };
   await Promise.all(Array.from({ length: 12 }, worker));
+  }
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
   const koSyn = run === resRun ? [...koSynVariants(), ...fewVariants()] : [];   // v18.1: 한국어 사이트 같은 뜻 말 · v18.8: 결과 적은 나라 사이트는 영어로도
   if (run === resRun && (hardExtra().length || koSyn.length)) {
@@ -331,18 +361,19 @@ async function checkResults() {
       if (vs.length) HARD_VARS.set(u, vs);
     }
     for (const [u, vs] of koSyn) { HARD_VARS.set(u, [...(HARD_VARS.get(u) || []), ...vs]); for (const v of vs) if (!resInfo[v]) extra.push([v, u]); }
+    const got2 = (v, r) => { resInfo[v] = r ? { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' } : { st: 'unk' }; schedulePreview(); };
+    if (SRV121) await checkBatch(extra.map(([v, base]) => ({ u: v, c: '', o: jpTube.has(base) ? 1 : 0, w: HREF_Q.get(v) || '' })), got2, () => run === resRun);
+    else {
     let k = 0;
     const w2 = async () => {
       while (k < extra.length && run === resRun) {
         const [v, base] = extra[k++];
-        try {
-          const r = await checkFetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || ''));
-          resInfo[v] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
-        } catch { resInfo[v] = { st: 'unk' }; }
-        schedulePreview();
+        try { got2(v, await checkFetch('/check?u=' + encodeURIComponent(v) + (jpTube.has(base) ? '&o=1' : '') + '&w=' + encodeURIComponent(HREF_Q.get(v) || ''))); }
+        catch { got2(v, null); }
       }
     };
     await Promise.all(Array.from({ length: 12 }, w2));
+    }
   }
   if (run === resRun) recordSiteQuality();
   if (run === resRun) { seqKey = ''; renderSeqBar(); saveFavSnap(); document.querySelectorAll('.section.open').forEach(sortByRes); }
