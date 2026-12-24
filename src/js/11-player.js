@@ -835,7 +835,14 @@ function renderPreview0() {
     holdTip.append(auto, x);
     if (pvTipSig !== $('english').value) { pvTipSig = $('english').value; store.set('ms.holdTipN', store.get('ms.holdTipN', 0) + 1); }
   }
-  const parts = [head, ...(crow ? [crow] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(holdTip ? [holdTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
+  // v31.8: 결과는 받았는데 설정 때문에 전부 가려졌으면 '0개'만 보이지 않게 — 이유와 끄는 버튼을 바로 보여 줌
+  let allHid = null;
+  if (!allCards0.length && hidden) {
+    allHid = Object.assign(document.createElement('div'), { className: 'pv-hold-tip', textContent: `🙈 결과 ${hidden}개를 받았는데 설정 때문에 전부 가려졌어요 (${hidWhy()}) ` });
+    if (hidBy.dur) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: '⏱ 길이 필터 끄기' });
+      b.addEventListener('click', () => { $('fDur').value = '0'; $('fDur').dispatchEvent(new Event('change')); pvSig = ''; renderPreview(); }); allHid.append(b); }
+  }
+  const parts = [head, ...(crow ? [crow] : []), ...(allHid ? [allHid] : []), ...(tvBtn ? [tvBtn] : []), ...(momBtn ? [momBtn] : []), ...(pvSetOpen ? [frow] : sumFold ? [] : [summary]), ...(uncBox ? [uncBox] : []), srow, ...(zrow ? [zrow] : []), ...(jpTip ? [jpTip] : []), ...(holdTip ? [holdTip] : []), ...(dropBtn ? [dropBtn] : []), grid];
   if (cards.length > pvLimit) {
     const more = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary pv-more', textContent: `더 보기 (${cards.length - pvLimit}개 남음)` });
     more.addEventListener('click', () => { holdScroll(); pvLimit += 24; renderPreview(); });
