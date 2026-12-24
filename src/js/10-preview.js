@@ -715,6 +715,7 @@ function pvCard(c, label) {
     th.appendChild(mb);
   }
   if (favPrev && !favPrev.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: 'NEW' }));
+  else if (freshNew.has(c.href) && !seenMap[c.href]) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-new', textContent: '🆕' }));   // v32.4: 방금 새로 올라온 영상
   if (seenMap[c.href]) { a.classList.add('seen'); th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-seen', textContent: (watchPct[c.href] >= 95 ? '✓ 다 봄' : watchPct[c.href] >= 3 ? `✓ ${watchPct[c.href]}%` : '✓ 봄') })); }
   if (watchPct[c.href] >= 3) { const bar = Object.assign(document.createElement('span'), { className: 'pv-prog', title: `${watchPct[c.href]}%까지 봤어요` }); bar.appendChild(Object.assign(document.createElement('i'), { style: `width:${watchPct[c.href]}%` })); th.appendChild(bar); }   // v18.2: 📊 본 만큼 막대
   if (canPlayIn(c.href) && pvInline) th.appendChild(Object.assign(document.createElement('span'), { className: 'pv-play', textContent: '▶' }));

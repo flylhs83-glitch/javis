@@ -237,6 +237,29 @@ try:
 finally:
     S.judge = _jg; S.CACHE_FILE = _cf; S._cache.clear()
 eq('12.3: 동시에 5번 → 1번만 받음 · 파일로 기억했다 다시 읽음', (len(_calls), len(_out), all(o.get('st') == 'yes' for o in _out), _saved, _loaded, len(_calls), _again.get('st')), (1, 5, True, 1, 1, 1, 'yes'))
+# 12.4: 10분 지난 결과는 'stale' 표시로 주고 뒤에서 새로 받음 → wait_fresh 뒤엔 새 결과 · 한 사이트 동시 4개까지
+_jg = S.judge; _n = [0]
+def _j2(u, lang=None):
+    _n[0] += 1; time.sleep(0.2); return {'st': 'yes', 'n': _n[0], 'items': [{'href': u + '#' + str(_n[0]), 'title': 't'}]}
+S.judge = _j2; S._cache.clear()
+try:
+    S.cached_judge('https://st.example/q')
+    with S._cache_lock: S._cache['https://st.example/q'] = (time.time() - 700, S._cache['https://st.example/q'][1])
+    _old = S.cached_judge('https://st.example/q'); S.wait_fresh('https://st.example/q'); _new = S.cached_judge('https://st.example/q')
+finally:
+    S.judge = _jg; S._cache.clear()
+_of = S._fetch; _live = [0]; _peak = [0]; _lk = _th.Lock()
+def _slowf(u, lang=None):
+    with _lk: _live[0] += 1; _peak[0] = max(_peak[0], _live[0])
+    time.sleep(0.1)
+    with _lk: _live[0] -= 1
+    return 200, '', u
+S._fetch = _slowf
+try:
+    _ts = [_th.Thread(target=S.fetch, args=('https://one.example/p%d' % i,)) for i in range(12)]; [t.start() for t in _ts]; [t.join() for t in _ts]
+finally:
+    S._fetch = _of
+eq('12.4: 오래된 결과 stale 표시 → 새 결과 · 한 사이트 동시 4개', (_old.get('stale'), _old['n'], _new.get('stale'), _new['n'], _peak[0]), (1, 1, None, 2, 4))
 eq('일본어 주소는 %로', S._iri('https://fans-sokuhou.com/genres/人妻/'), 'https://fans-sokuhou.com/genres/%E4%BA%BA%E5%A6%BB/')
 eq('Upornia·VJAV는 TXXX 계열', ('upornia.com' in S.TXXX_NET, 'vjav.com' in S.TXXX_NET), (True, True))
 FS = ('<div class="item" data-id="1" data-tags="素人|ハメ撮り" data-mp4="https://video.twimg.com/a/1.mp4"><a class="th" href="/v/1/" title="――――" style="x"><img src="https://pbs.twimg.com/t/1.jpg" alt=""></a></div>'

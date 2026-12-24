@@ -2,6 +2,21 @@
 const CHECK_MAX_MS = 35000;
 // v32.0: 여러 곳을 한 번에 (/checks · 서버 12.1) — 브라우저는 같은 서버에 6개씩만 보내서 194곳이면 줄 서느라 27초 걸렸음
 //   서버가 16개씩 같이 확인하고 끝나는 대로 한 줄씩 보내 줌 → 받는 대로 onItem. 못 받은 곳은 끝에 'slow'로
+// v32.4: 🆕 새로 올라온 영상 덧붙이기 — 서버가 기억해 둔 결과를 먼저 보여 준 곳은, 서버가 뒤에서 새로 받은 결과를 한 번 더 받아서
+//   전에 없던 영상만 붙이고 🆕 표시 (기다리지 않게 화면은 그대로 두고 뒤에서)
+const freshNew = new Set();
+function freshMerge(urls, run, jpTube) {
+  checkBatch(urls.map(u => ({ u, c: resCtl[u] || '', o: jpTube && jpTube.has(u) ? 1 : 0, w: HREF_Q.get(u) || '', f: 1 })), (u, r) => {
+    const old = resInfo[u];
+    if (!r || r.st !== 'yes' || !old || !Array.isArray(r.items)) return;
+    const had = new Set((old.items || []).map(i => i.href));
+    let n = 0;
+    for (const it of r.items) if (!had.has(it.href)) { freshNew.add(it.href); n++; }
+    resInfo[u] = { ...old, st: 'yes', n: r.n || old.n, items: r.items, hid: r.hid || 0, hidk: r.hidk || null };
+    if (n) { freshCount += n; clearTimeout(freshT); freshT = setTimeout(() => { schedulePreview(); }, 300); }
+  }, () => run === resRun);
+}
+let freshCount = 0, freshT = 0;
 async function checkBatch(jobs, onItem, alive) {
   if (!jobs.length) return;
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), CHECK_MAX_MS + 25000), left = new Set(jobs.map(j => j.u));
@@ -323,7 +338,9 @@ async function checkResults() {
   const jpTube = new Set(regionSources().filter(x => /🇰🇷|🇯🇵|🇨🇳|🇹🇭|🇵🇭|🇻🇳|🇧🇷|🇨🇴|🇲🇽|🇨🇿|🇷🇺|🇺🇦/.test(x[0]) && /xvideos|xnxx/.test(x[2])).map(x => x[2]));   // 원래 제목(번역 전)으로 받기
   paintAllRes();
   HARD_VARS.clear();
+  const staleU = [];   // v32.4: 서버가 기억해 둔(10분~1시간 전) 결과를 준 곳 → 끝나고 새 결과를 다시 받아 덧붙임
   const got1 = (u, r) => {
+    if (r && r.stale) staleU.push(u);
     if (!r) resInfo[u] = { st: 'unk', why: 'slow' };
     else { resInfo[u] = { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' };
       if (r.st === 'unk' && (r.why === 'blocked' || r.why === 'reddit')) blockedHosts[hostOf(u)] = Date.now(); }
@@ -343,6 +360,7 @@ async function checkResults() {
   };
   await Promise.all(Array.from({ length: 12 }, worker));
   }
+  if (SRV124 && staleU.length && run === resRun) freshMerge(staleU.splice(0), run, jpTube);
   // 🔀 전체: 결과가 있던 사이트만 하드·극한 주소로 한 번 더 (검색어 끝에 강도 말을 붙인 주소)
   const koSyn = run === resRun ? [...koSynVariants(), ...fewVariants()] : [];   // v18.1: 한국어 사이트 같은 뜻 말 · v18.8: 결과 적은 나라 사이트는 영어로도
   if (run === resRun && (hardExtra().length || koSyn.length)) {
@@ -361,7 +379,7 @@ async function checkResults() {
       if (vs.length) HARD_VARS.set(u, vs);
     }
     for (const [u, vs] of koSyn) { HARD_VARS.set(u, [...(HARD_VARS.get(u) || []), ...vs]); for (const v of vs) if (!resInfo[v]) extra.push([v, u]); }
-    const got2 = (v, r) => { resInfo[v] = r ? { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' } : { st: 'unk' }; schedulePreview(); };
+    const got2 = (v, r) => { if (r && r.stale) staleU.push(v); resInfo[v] = r ? { st: r.st || 'unk', n: r.n || 0, items: r.items || [], hid: r.hid || 0, hidk: r.hidk || null, why: r.why || '', alt: r.alt || '' } : { st: 'unk' }; schedulePreview(); };
     if (SRV121) await checkBatch(extra.map(([v, base]) => ({ u: v, c: '', o: jpTube.has(base) ? 1 : 0, w: HREF_Q.get(v) || '' })), got2, () => run === resRun);
     else {
     let k = 0;
@@ -374,6 +392,7 @@ async function checkResults() {
     };
     await Promise.all(Array.from({ length: 12 }, w2));
     }
+    if (SRV124 && staleU.length && run === resRun) freshMerge(staleU.splice(0), run, jpTube);
   }
   if (run === resRun) recordSiteQuality();
   if (run === resRun) { seqKey = ''; renderSeqBar(); saveFavSnap(); document.querySelectorAll('.section.open').forEach(sortByRes); }

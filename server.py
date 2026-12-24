@@ -11,7 +11,7 @@ import urllib.parse, urllib.request, urllib.error
 from urllib.parse import urljoin, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER_VERSION = '12.3'
+SERVER_VERSION = '12.4'
 CHECKS_PAR = 32   # 12.1: /checks 한 번에 같이 확인하는 수 (실측 16 → 95% 6초 · 32 → 3~4초)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHARED = os.path.expanduser('~/storage/shared')
@@ -942,7 +942,31 @@ def age_cookie(host):
     return next((v for k, v in AGE_COOKIES.items() if h == k or h.endswith('.' + k)), '')
 
 
+HOST_PAR = 4   # 12.4: 한 사이트에 동시에 4개까지만 (여러 칸이 한꺼번에 같은 사이트를 두드려 차단당하지 않게)
+_host_sem = {}
+_host_sem_lock = threading.Lock()
+
+
+def _sem_for(host):
+    with _host_sem_lock:
+        sem = _host_sem.get(host)
+        if sem is None:
+            sem = _host_sem[host] = threading.BoundedSemaphore(HOST_PAR)
+        return sem
+
+
 def fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
+    host = (urllib.parse.urlsplit(_iri(url)).hostname or '').lower()
+    sem = _sem_for(host)
+    if not sem.acquire(timeout=20):   # 20초 넘게 밀리면 그냥 감 (멈추지 않게)
+        return _fetch(url, lang)
+    try:
+        return _fetch(url, lang)
+    finally:
+        sem.release()
+
+
+def _fetch(url, lang='ko-KR,ko;q=0.9,en;q=0.8,ja;q=0.7'):
     url = _iri(url)
     host = urllib.parse.urlsplit(url).hostname or ''
     if host in _old_hosts:
@@ -1912,6 +1936,18 @@ def _refresh_bg(key, url, lang):
             _refreshing.discard(key)
 
 
+def wait_fresh(url, lang=None, limit=25):
+    # 12.4: 뒤에서 새로 받는 중이면 끝날 때까지 기다림 → 이어서 부르는 check()는 새 결과를 받음
+    key = url + ('|' + lang if lang else '')
+    end = time.time() + limit
+    while time.time() < end:
+        with _cache_lock:
+            busy = key in _refreshing
+        if not busy:
+            return
+        time.sleep(0.2)
+
+
 _inflight = {}   # 12.3: 같은 주소를 동시에 두 번 받지 않음 (먼저 받는 쪽 결과를 같이 씀)
 STATS = {'start': time.time(), 'judge': 0, 'hit': 0, 'stale': 0, 'shared': 0, 'disk': 0}
 
@@ -1933,7 +1969,7 @@ def cached_judge(url, lang=None):
         if go:
             threading.Thread(target=_refresh_bg, args=(key, url, lang), daemon=True).start()
         STATS['stale'] += 1
-        return hit[1]
+        return {**hit[1], 'stale': 1}   # 12.4: 화면이 알고 뒤에서 새로 받은 걸 다시 물어봄 (새 영상 놓치지 않게)
     with _cache_lock:
         ev = _inflight.get(key)
         mine = ev is None
@@ -3270,6 +3306,8 @@ class Handler(SimpleHTTPRequestHandler):
         def one(j):
             u = j['u']
             try:
+                if j.get('f') and host_ok(u):   # 12.4: 새 결과 기다렸다 받기
+                    wait_fresh(u, '*' if j.get('o') and (urllib.parse.urlsplit(u).hostname or '').lower().endswith(ORIG_HOSTS) else None)
                 r = check(u, str(j.get('c') or ''), bool(j.get('o')), str(j.get('w') or '')) if host_ok(u) else {'st': 'unk', 'why': 'host-not-allowed'}
             except Exception:
                 r = {'st': 'unk', 'why': 'err'}
